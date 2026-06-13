@@ -1810,7 +1810,7 @@ function renderDashboard(d) {
     { label: 'Portfolio Value',val: kpi.totalPortfolio, icon: '📊', color: '#8B5CF6', change: '', up: true },
     { label: 'Cash Available', val: kpi.totalCash,      icon: '💵', color: '#22C55E', change: '', up: true },
     { label: 'Total Invested', val: kpi.totalInvested,  icon: '💰', color: '#F59E0B', change: '', up: true },
-    { label: 'Total Profit',   val: kpi.totalRealized,  icon: '📈', color: '#22C55E', change: '', up: kpi.totalRealized >= 0 },
+    { label: 'Total Profit', val: kpi.totalProfit, icon: '📈', color: '#22C55E', change: '', up: kpi.totalProfit >= 0 },
     { label: 'ROI',            val: kpi.roi + '%',      icon: '🎯', color: '#EF4444', change: '', up: kpi.roi >= 0, raw: true },
     { label: 'Passive Income', val: kpi.passiveIncome,  icon: '🔄', color: '#06B6D4', change: '', up: true },
     { label: 'Withdrawn',      val: kpi.totalWithdrawn, icon: '📤', color: '#94A3B8', change: '', up: true }

@@ -67,14 +67,21 @@ function getDashboardData() {
     });
 
     // ── KPIs ──
-    let totalPortfolio = 0, totalInvested = 0, totalRealized = 0, passiveIncome = 0, totalWithdrawn = 0;
+    let totalPortfolio = 0, totalInvested = 0, passiveIncome = 0, totalWithdrawn = 0;
     const activeAssets = assetData.filter(a => a[6] !== "Archived");
     activeAssets.forEach(a => {
       totalPortfolio += parseFloat(a[5]) || 0;
     });
     Object.values(assetPnl).forEach(p => {
       totalInvested  += p.invested;
-      totalRealized  += (p.returned + p.income - p.expense - p.invested);
+      const currPortfolio = activeAssets.reduce(
+ (s,a)=>s+(parseFloat(a[5])||0),0
+);
+
+const totalProfit =
+ currPortfolio +
+ passiveIncome -
+ totalInvested;
       passiveIncome  += p.income;
     });
     txnData.forEach(t => {
@@ -82,8 +89,13 @@ function getDashboardData() {
     });
 
     const totalCash = Object.values(walletMap).reduce((s, w) => s + (w.balance || 0), 0);
-    const netWorth  = totalPortfolio + totalCash;
-    const roi       = totalInvested > 0 ? ((totalRealized / totalInvested) * 100) : 0;
+const netWorth = totalPortfolio + totalCash;
+
+const totalProfit = totalPortfolio + passiveIncome - totalInvested;
+
+const roi = totalInvested > 0
+  ? ((totalProfit / totalInvested) * 100)
+  : 0;
 
     // ── MONTHLY COMPARISON ──
     function sumTxnInRange(types, from, to) {
@@ -178,7 +190,9 @@ function getDashboardData() {
     return {
       kpi: {
         netWorth, totalPortfolio, totalCash,
-        totalInvested, totalRealized, roi: roi.toFixed(1),
+        totalInvested,
+totalProfit,
+roi: roi.toFixed(1),
         passiveIncome, totalWithdrawn, monthlyGrowth
       },
       topAssets:   assetPerf.slice(0, 5),
