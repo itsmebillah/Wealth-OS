@@ -1772,6 +1772,7 @@ let _dashData = null;
 let _chartAlloc = null, _chartTrend = null, _chartIncExp = null;
 
 function loadDashboard() {
+  
   google.script.run
     .withSuccessHandler(function(data) {
       if (data.error) { toast('Dashboard error: ' + data.error, 'error'); return; }
@@ -1783,6 +1784,7 @@ function loadDashboard() {
 }
 
 function renderDashboard(d) {
+  
   const kpi = d.kpi;
 
   // ── HERO ──
@@ -1893,7 +1895,7 @@ function renderDashboard(d) {
 
   // ── WALLETS ──
   const wIcons = { Cash:'💵', Bank:'🏦', Broker:'📊', MFS:'📱' };
-  console.log('Dashboard Wallets:', d.wallets);
+  
   document.getElementById('wallet-list').innerHTML = d.wallets.length
     ? d.wallets.map(w => `
       <div class="wallet-item">
