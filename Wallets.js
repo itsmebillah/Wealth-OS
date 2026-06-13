@@ -8,17 +8,25 @@ function getWalletsDetailed() {
 
     return walletData.filter(w => w[7] === "Active").map(w => {
       const wid = w[0];
-      const recent = txnData.filter(t => t[3] === wid && new Date(t[1]) >= thirtyDaysAgo);
-      const incTypes = ["Deposit","Income","Dividend","Interest","Profit","Asset Sale","Sell","Bonus Share"];
-      let inFlow = 0, outFlow = 0;
-      recent.forEach(t => {
-        const amt = parseFloat(t[5]) || 0;
-        if (incTypes.includes(t[4])) inFlow += amt;
-        else outFlow += amt;
-      });
-      return {
+
+let balance = 0;
+
+txnData
+  .filter(t => t[3] === wid)
+  .forEach(t => {
+    const type = t[4];
+    const amt = parseFloat(t[5]) || 0;
+    const fee = parseFloat(t[8]) || 0;
+
+    if (["Deposit","Income","Dividend","Interest","Profit","Asset Sale","Sell","Bonus Share"].includes(type)) {
+      balance += amt - fee;
+    } else if (["Withdrawal","Expense","Buy","Asset Purchase","Maintenance Fee","Transfer"].includes(type)) {
+      balance -= (amt + fee);
+    }
+  });
+            return {
         id: w[0], name: w[1], type: w[2],
-        balance: parseFloat(w[3]) || 0, currency: w[4], notes: w[5],
+        balance: balance, currency: w[4], notes: w[5],
         inFlow, outFlow
       };
     });
