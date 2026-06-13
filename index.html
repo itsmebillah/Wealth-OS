@@ -1893,6 +1893,7 @@ function renderDashboard(d) {
 
   // ── WALLETS ──
   const wIcons = { Cash:'💵', Bank:'🏦', Broker:'📊', MFS:'📱' };
+  console.log('Dashboard Wallets:', d.wallets);
   document.getElementById('wallet-list').innerHTML = d.wallets.length
     ? d.wallets.map(w => `
       <div class="wallet-item">

@@ -181,6 +181,7 @@ const roi = totalInvested > 0
     const unreadNotif = notifData.filter(n => n[7] === "Unread").length;
 
     // ── WALLET LIST ──
+    console.log(walletMap);
     const wallets = Object.values(walletMap).map(w => ({
       name: w.name, type: w.type,
       balance: w.balance,
