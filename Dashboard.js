@@ -183,7 +183,7 @@ const roi = totalInvested > 0
     // ── WALLET LIST ──
     const wallets = Object.values(walletMap).map(w => ({
       name: w.name, type: w.type,
-      balance: Math.max(0, w.balance),
+      balance: w.balance,
       currency: w.currency
     }));
 
