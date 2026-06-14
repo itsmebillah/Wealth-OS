@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Wealth OS</title>
+
+<link rel="icon" type="image/png" sizes="32x32" href="https://i.postimg.cc/D0D3Wcg4/file-0000000004fc71fabac48aede894ce36.png">
+<link rel="icon" type="image/png" sizes="192x192" href="https://i.postimg.cc/D0D3Wcg4/file-0000000004fc71fabac48aede894ce36.png">
+<link rel="apple-touch-icon" sizes="180x180" href="https://i.postimg.cc/D0D3Wcg4/file-0000000004fc71fabac48aede894ce36.png">
+
+<meta name="theme-color" content="#6366F1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Wealth OS">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+
+<div id="auth-wrapper">
+  <div class="auth-box">
+    <div class="auth-logo">
+      <div class="auth-logo-icon">💎</div>
+      <h1>Wealth OS</h1>
+      <p>Your Personal Wealth Intelligence Platform</p>
+    </div>
+
+    <div class="auth-card auth-screen show" id="s-pass">
+      <h2>Welcome back</h2>
+      <p>Sign in to your wealth dashboard</p>
+      <div class="form-group">
+        <label>Password</label>
+        <input class="form-input" type="password" id="inp-pass" placeholder="Enter password" autocomplete="current-password">
+      </div>
+      <button class="btn-primary" id="btn-login" onclick="doLogin()">Sign In</button>
+      <div class="err-msg" id="err-pass"></div>
+    </div>
+
+    <div class="auth-card auth-screen" id="s-pin">
+      <h2>Verify PIN</h2>
+      <p id="pin-sub">Enter your 4-digit PIN</p>
+      <div class="pin-row">
+        <input type="password" class="pin-box" maxlength="1" id="p1" oninput="pm(this,null,'p2')" onkeydown="pb(event,this,null)">
+        <input type="password" class="pin-box" maxlength="1" id="p2" oninput="pm(this,'p1','p3')" onkeydown="pb(event,this,'p1')">
+        <input type="password" class="pin-box" maxlength="1" id="p3" oninput="pm(this,'p2','p4')" onkeydown="pb(event,this,'p2')">
+        <input type="password" class="pin-box" maxlength="1" id="p4" oninput="pm(this,'p3',null)" onkeydown="pb(event,this,'p3')">
+      </div>
+      <button class="btn-primary" id="btn-pin" onclick="doPin()">Verify</button>
+      <div class="err-msg" id="err-pin"></div>
+    </div>
+  </div>
+</div>
+
+<div id="app-wrapper">
+
+  <nav id="sidebar">
+    <div class="sidebar-header">
+      <div class="sidebar-logo-icon">💎</div>
+      <span class="sidebar-logo-text">Wealth OS</span>
+    </div>
+    <div class="sidebar-nav">
+      <div class="nav-section-label">Main</div>
+      <a class="nav-item active" onclick="showPage('dashboard')">
+        <span class="nav-icon"><i class="fa-solid fa-house"></i></span>
+        <span class="nav-label">Dashboard</span>
+      </a>
+      <a class="nav-item" onclick="showPage('assets')">
+        <span class="nav-icon"><i class="fa-solid fa-coins"></i></span>
+        <span class="nav-label">Assets</span>
+      </a>
+      <a class="nav-item" onclick="showPage('transactions')">
+        <span class="nav-icon"><i class="fa-solid fa-right-left"></i></span>
+        <span class="nav-label">Transactions</span>
+      </a>
+      <a class="nav-item" onclick="showPage('wallets')">
+        <span class="nav-icon"><i class="fa-solid fa-wallet"></i></span>
+        <span class="nav-label">Wallets</span>
+      </a>
+
+      <div class="nav-section-label">Insights</div>
+      <a class="nav-item" onclick="showPage('analytics')">
+        <span class="nav-icon"><i class="fa-solid fa-chart-line"></i></span>
+        <span class="nav-label">Analytics</span>
+      </a>
+      <a class="nav-item" onclick="showPage('goals')">
+        <span class="nav-icon"><i class="fa-solid fa-bullseye"></i></span>
+        <span class="nav-label">Goals</span>
+      </a>
+      <a class="nav-item" onclick="showPage('reports')">
+        <span class="nav-icon"><i class="fa-solid fa-file-chart-column"></i></span>
+        <span class="nav-label">Reports</span>
+      </a>
+
+      <div class="nav-section-label">Management</div>
+      <a class="nav-item" onclick="showPage('recurring')">
+        <span class="nav-icon"><i class="fa-solid fa-arrows-rotate"></i></span>
+        <span class="nav-label">Recurring</span>
+      </a>
+      <a class="nav-item" onclick="showPage('documents')">
+        <span class="nav-icon"><i class="fa-solid fa-folder-open"></i></span>
+        <span class="nav-label">Documents</span>
+      </a>
+      <a class="nav-item" onclick="showPage('notifications')">
+        <span class="nav-icon"><i class="fa-solid fa-bell"></i></span>
+        <span class="nav-label">Notifications</span>
+        <span class="nav-badge" id="notif-count">0</span>
+      </a>
+      <a class="nav-item" onclick="showPage('settings')">
+        <span class="nav-icon"><i class="fa-solid fa-gear"></i></span>
+        <span class="nav-label">Settings</span>
+      </a>
+    </div>
+    <div class="sidebar-footer">
+      <div class="sidebar-toggle" onclick="toggleSidebar()">
+        <span class="nav-icon"><i class="fa-solid fa-left-right" id="toggle-icon"></i></span>
+        <span class="nav-label">Collapse</span>
+      </div>
+    </div>
+  </nav>
+
+  <div id="main-area">
+    <div id="topbar">
+      <button class="topbar-btn" id="mob-menu-btn" onclick="toggleMobileMenu()" style="display:none;">
+        <i class="fa-solid fa-bars"></i>
+      </button>
+      <div class="search-wrap">
+        <i class="fa-solid fa-magnifying-glass"></i>
+        <input class="search-input" type="text" placeholder="Search assets, transactions, wallets..." id="global-search" oninput="globalSearch(this.value)">
+      </div>
+      <div class="topbar-right">
+        <span class="topbar-date" id="topbar-date"></span>
+        <button class="topbar-btn" onclick="toggleTheme()" title="Toggle theme">
+          <i class="fa-solid fa-moon" id="theme-icon"></i>
+        </button>
+        <button class="topbar-btn" onclick="showPage('notifications')" title="Notifications">
+          <i class="fa-solid fa-bell"></i>
+          <span class="notif-dot" id="notif-dot" style="display:none;"></span>
+        </button>
+        <div class="topbar-user">
+          <div class="user-avatar" id="user-avatar">M</div>
+          <span class="user-name" id="user-name-display">User</span>
+        </div>
+      </div>
+    </div>
+
+    <div id="page-content">
+      <div class="page active" id="page-dashboard">
+
+<div id="dash-hero" class="hero-card">
+  <div class="hero-left">
+    <div class="hero-greeting" id="hero-greeting">Good Morning</div>
+    <div class="hero-name" id="hero-name">Loading...</div>
+    <div class="hero-networth-label">Total Net Worth</div>
+    <div class="hero-networth" id="hero-networth">৳ —</div>
+    <div class="hero-growth" id="hero-growth">
+      <span id="hero-growth-val">—</span> this month
+    </div>
+  </div>
+  <div class="hero-right">
+    <div class="hero-stat-card">
+      <span class="hsc-label">Best Asset</span>
+      <span class="hsc-val" id="hero-best">—</span>
+    </div>
+    <div class="hero-stat-card">
+      <span class="hsc-label">Worst Asset</span>
+      <span class="hsc-val danger" id="hero-worst">—</span>
+    </div>
+    <div class="hero-stat-card">
+      <span class="hsc-label">Cash Available</span>
+      <span class="hsc-val success" id="hero-cash">—</span>
+    </div>
+  </div>
+</div>
+
+<div class="kpi-grid" id="kpi-grid">
+  <div class="kpi-card skeleton-card"><div class="skeleton" style="height:80px;border-radius:12px;"></div></div>
+  <div class="kpi-card skeleton-card"><div class="skeleton" style="height:80px;border-radius:12px;"></div></div>
+  <div class="kpi-card skeleton-card"><div class="skeleton" style="height:80px;border-radius:12px;"></div></div>
+  <div class="kpi-card skeleton-card"><div class="skeleton" style="height:80px;border-radius:12px;"></div></div>
+  <div class="kpi-card skeleton-card"><div class="skeleton" style="height:80px;border-radius:12px;"></div></div>
+  <div class="kpi-card skeleton-card"><div class="skeleton" style="height:80px;border-radius:12px;"></div></div>
+  <div class="kpi-card skeleton-card"><div class="skeleton" style="height:80px;border-radius:12px;"></div></div>
+  <div class="kpi-card skeleton-card"><div class="skeleton" style="height:80px;border-radius:12px;"></div></div>
+</div>
+
+<div class="dash-row">
+  <div class="dash-col card-panel">
+    <div class="panel-header">
+      <span class="panel-title">Portfolio Allocation</span>
+    </div>
+    <div class="chart-wrap" style="height:240px;">
+      <canvas id="chart-alloc"></canvas>
+    </div>
+  </div>
+  <div class="dash-col card-panel">
+    <div class="panel-header"><span class="panel-title">Wallets</span></div>
+    <div id="wallet-list"></div>
+  </div>
+</div>
+
+<div class="card-panel" style="margin-bottom:20px;">
+  <div class="panel-header">
+    <span class="panel-title">Net Worth Trend</span>
+    <div class="panel-filters">
+      <button class="filter-btn active" onclick="filterTrend(this,'6m')">6M</button>
+      <button class="filter-btn" onclick="filterTrend(this,'3m')">3M</button>
+      <button class="filter-btn" onclick="filterTrend(this,'1m')">1M</button>
+    </div>
+  </div>
+  <div class="chart-wrap" style="height:220px;">
+    <canvas id="chart-trend"></canvas>
+  </div>
+</div>
+
+<div class="dash-row">
+  <div class="dash-col card-panel">
+    <div class="panel-header"><span class="panel-title">Income vs Expense</span></div>
+    <div class="chart-wrap" style="height:220px;">
+      <canvas id="chart-incexp"></canvas>
+    </div>
+  </div>
+  <div class="dash-col card-panel">
+    <div class="panel-header"><span class="panel-title">Recent Activity</span></div>
+    <div id="recent-txn-list"></div>
+  </div>
+</div>
+
+<div class="dash-row">
+  <div class="dash-col card-panel">
+    <div class="panel-header"><span class="panel-title">🏆 Top Performers</span></div>
+    <div id="top-assets-list"></div>
+  </div>
+  <div class="dash-col card-panel">
+    <div class="panel-header"><span class="panel-title">📉 Worst Performers</span></div>
+    <div id="worst-assets-list"></div>
+  </div>
+</div>
+
+<div class="card-panel" style="margin-bottom:20px;">
+  <div class="panel-header"><span class="panel-title">Goals Progress</span></div>
+  <div id="goals-list" class="goals-grid"></div>
+</div>
+
+</div>
+
+<div class="page" id="page-assets">
+  <div class="page-header-row">
+    <h2 class="page-title">Assets</h2>
+    <div class="page-actions">
+      <div class="filter-chips" id="asset-cat-filters"></div>
+      <button class="btn-primary btn-sm" onclick="openAssetForm('')"><i class="fa-solid fa-plus"></i> Add Asset</button>
+    </div>
+  </div>
+  <div id="assets-grid" class="assets-grid"></div>
+</div>
+
+<div class="page" id="page-transactions">
+  <div class="page-header-row">
+    <h2 class="page-title">Transactions</h2>
+    <div class="page-actions">
+      <input class="form-input search-sm" id="txn-search" placeholder="Search transactions..." oninput="loadTransactionsList()">
+      <select class="form-input search-sm" id="txn-type-filter" onchange="loadTransactionsList()">
+        <option value="">All Types</option>
+      </select>
+      <button class="btn-primary btn-sm" onclick="openTxnForm()"><i class="fa-solid fa-plus"></i> Add</button>
+    </div>
+  </div>
+  <div class="card-panel" style="padding:0;">
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr><th>Date</th><th>Type</th><th>Asset/Wallet</th><th>Description</th><th>Amount</th><th>Fee</th><th></th></tr>
+        </thead>
+        <tbody id="txn-table-body"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="page" id="page-wallets">
+  <div class="page-header-row">
+    <h2 class="page-title">Wallets</h2>
+    <button class="btn-primary btn-sm" onclick="openModal('modal-add-wallet')"><i class="fa-solid fa-plus"></i> Add Wallet</button>
+  </div>
+  <div id="wallets-grid" class="wallets-grid"></div>
+</div>
+
+<div class="page" id="page-analytics">
+  <div class="page-header-row">
+    <h2 class="page-title">Analytics</h2>
+    <div class="panel-filters">
+      <button class="filter-btn active" onclick="loadAnalytics(30,this)">30D</button>
+      <button class="filter-btn" onclick="loadAnalytics(90,this)">90D</button>
+      <button class="filter-btn" onclick="loadAnalytics(180,this)">6M</button>
+      <button class="filter-btn" onclick="loadAnalytics(365,this)">1Y</button>
+    </div>
+  </div>
+
+  <div class="dash-row">
+    <div class="card-panel">
+      <div class="panel-header"><span class="panel-title">Investment Health Score</span></div>
+      <div style="display:flex;align-items:center;gap:24px;">
+        <div id="health-score-circle" class="health-circle">--</div>
+        <div style="flex:1;" id="health-bars"></div>
+      </div>
+      <div id="health-recommendations" style="margin-top:14px;"></div>
+    </div>
+    <div class="card-panel">
+      <div class="panel-header"><span class="panel-title">Portfolio Allocation</span></div>
+      <div class="chart-wrap" style="height:230px;"><canvas id="an-chart-alloc"></canvas></div>
+    </div>
+  </div>
+
+  <div class="card-panel" style="margin-bottom:20px;">
+    <div class="panel-header"><span class="panel-title">Cash Flow (Monthly)</span></div>
+    <div class="chart-wrap" style="height:230px;"><canvas id="an-chart-cashflow"></canvas></div>
+  </div>
+
+  <div class="dash-row">
+    <div class="card-panel">
+      <div class="panel-header"><span class="panel-title">Income Breakdown</span></div>
+      <div class="chart-wrap" style="height:220px;"><canvas id="an-chart-income"></canvas></div>
+    </div>
+    <div class="card-panel">
+      <div class="panel-header"><span class="panel-title">Expense Breakdown</span></div>
+      <div class="chart-wrap" style="height:220px;"><canvas id="an-chart-expense"></canvas></div>
+    </div>
+  </div>
+
+  <div class="dash-row">
+    <div class="card-panel">
+      <div class="panel-header"><span class="panel-title">Asset Performance Ranking</span></div>
+      <div id="an-asset-ranking"></div>
+    </div>
+    <div class="card-panel">
+      <div class="panel-header"><span class="panel-title">Wallet Ranking</span></div>
+      <div id="an-wallet-ranking"></div>
+    </div>
+  </div>
+</div>
+      
+<div class="page" id="page-goals">
+  <div class="page-header-row">
+    <h2 class="page-title">Goals</h2>
+    <button class="btn-primary btn-sm" onclick="openGoalForm()"><i class="fa-solid fa-plus"></i> Add Goal</button>
+  </div>
+  <div id="goals-page-grid" class="goals-page-grid"></div>
+</div>
+
+<div class="page" id="page-reports">
+  <div class="page-header-row">
+    <h2 class="page-title">Reports</h2>
+    <div class="page-actions">
+      <select class="form-input search-sm" id="report-month"></select>
+      <select class="form-input search-sm" id="report-year"></select>
+      <button class="btn-primary btn-sm" onclick="loadMonthlyReport()"><i class="fa-solid fa-chart-column"></i> Generate</button>
+    </div>
+  </div>
+  <div id="report-content">
+    <div class="empty-state"><i class="fa-solid fa-file-chart-column"></i>Select a month and click Generate</div>
+  </div>
+
+  <div class="card-panel" style="margin-top:24px;">
+    <div class="panel-header"><span class="panel-title">Backup & Export</span></div>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;">
+      <button class="btn-secondary" onclick="downloadBackup('json')"><i class="fa-solid fa-file-code"></i> Full Backup (JSON)</button>
+      <button class="btn-secondary" onclick="downloadBackup('csv')"><i class="fa-solid fa-file-csv"></i> Transactions (CSV)</button>
+    </div>
+  </div>
+</div>
+      
+<div class="page" id="page-recurring">
+  <div class="page-header-row">
+    <h2 class="page-title">Recurring Rules</h2>
+    <div class="page-actions">
+      <button class="btn-secondary btn-sm" onclick="runAutomationNow()"><i class="fa-solid fa-play"></i> Run Now</button>
+      <button class="btn-primary btn-sm" onclick="openRuleForm()"><i class="fa-solid fa-plus"></i> Add Rule</button>
+    </div>
+  </div>
+  <div class="card-panel" style="padding:0;">
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr><th>Name</th><th>Type</th><th>Amount</th><th>Frequency</th><th>Next Run</th><th>Mode</th><th>Status</th><th></th></tr>
+        </thead>
+        <tbody id="rules-table-body"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="page" id="page-documents">
+  <div class="page-header-row">
+    <h2 class="page-title">Documents</h2>
+    <div class="page-actions">
+      <input class="form-input search-sm" id="doc-search" placeholder="Search documents..." oninput="renderDocuments()">
+      <button class="btn-primary btn-sm" onclick="openModal('modal-upload-doc')"><i class="fa-solid fa-upload"></i> Upload</button>
+    </div>
+  </div>
+  <div id="docs-grid" class="docs-grid"></div>
+</div>
+
+<div class="page" id="page-notifications">
+  <div class="page-header-row">
+    <h2 class="page-title">Notifications</h2>
+    <div class="page-actions">
+      <button class="btn-secondary btn-sm" onclick="genSmartNotifs()"><i class="fa-solid fa-wand-magic-sparkles"></i> Generate</button>
+      <button class="btn-secondary btn-sm" onclick="markAllNotifRead()"><i class="fa-solid fa-check-double"></i> Mark All Read</button>
+    </div>
+  </div>
+  <div id="notif-list"></div>
+</div>
+
+<div class="page" id="page-settings">
+  <div style="max-width:500px;margin:0 auto;padding:20px 0;">
+    <h2 style="font-size:22px;font-weight:700;margin-bottom:24px;">Settings</h2>
+    <div style="background:var(--card);border-radius:var(--radius);padding:24px;border:1px solid var(--border);">
+      <p style="font-size:14px;color:var(--text-secondary);margin-bottom:20px;">Security</p>
+      <button class="btn-primary" onclick="doLogout()" style="max-width:200px;">
+        <i class="fa-solid fa-right-from-bracket"></i> Logout
+      </button>
+    </div>
+  </div>
+</div>
+    </div>
+  </div>
+</div>
+
+<div class="mobile-overlay" id="mob-overlay" onclick="toggleMobileMenu()"></div>
+
+<button id="fab" onclick="toggleFab()" title="Quick Add">
+  <i class="fa-solid fa-plus" id="fab-icon"></i>
+</button>
+<div id="fab-menu">
+  <div class="fab-item" onclick="openAssetForm('')">
+    <span class="fab-item-label">Add Asset</span>
+    <span class="fab-item-icon"><i class="fa-solid fa-coins"></i></span>
+  </div>
+  <div class="fab-item" onclick="openTxnForm()">
+    <span class="fab-item-label">Add Transaction</span>
+    <span class="fab-item-icon"><i class="fa-solid fa-right-left"></i></span>
+  </div>
+  <div class="fab-item" onclick="openGoalForm('')">
+    <span class="fab-item-label">Add Goal</span>
+    <span class="fab-item-icon"><i class="fa-solid fa-bullseye"></i></span>
+  </div>
+  <div class="fab-item" onclick="openModal('modal-add-wallet')">
+    <span class="fab-item-label">Add Wallet</span>
+    <span class="fab-item-icon"><i class="fa-solid fa-wallet"></i></span>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+
+<div class="modal-overlay" id="modal-add-asset">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="asset-modal-title">Add Asset</h3>
+      <button class="modal-close" onclick="closeModal('modal-add-asset')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="asset-id">
+      
+      <div class="form-group">
+        <label>Asset Name</label>
+        <input type="text" class="form-input" id="asset-name" placeholder="e.g., Apple Inc, Mutual Fund, Gold">
+      </div>
+      
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Category</label>
+          <select class="form-input" id="asset-category"></select>
+        </div>
+        <div class="form-group" id="asset-wallet-group">
+          <label>Wallet Linked</label>
+          <select class="form-input" id="asset-wallet"></select>
+        </div>
+      </div>
+
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Purchase Value (৳)</label>
+          <input type="number" class="form-input" id="asset-purchase-value" placeholder="0.00">
+        </div>
+        <div class="form-group">
+          <label>Current Value (৳)</label>
+          <input type="number" class="form-input" id="asset-current-value" placeholder="0.00">
+        </div>
+      </div>
+
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Purchase Date</label>
+          <input type="date" class="form-input" id="asset-date">
+        </div>
+        <div class="form-group">
+          <label>Risk Level</label>
+          <select class="form-input" id="asset-risk">
+            <option value="Low">Low</option>
+            <option value="Medium" selected>Medium</option>
+            <option value="High">High</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Status</label>
+          <select class="form-input" id="asset-status">
+            <option value="Active">Active</option>
+            <option value="Matured">Matured</option>
+            <option value="Sold">Sold</option>
+            <option value="Closed">Closed</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Tags</label>
+          <input type="text" class="form-input" id="asset-tags" placeholder="comma separated">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Notes</label>
+        <input type="text" class="form-input" id="asset-notes" placeholder="Extra remarks...">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="filter-btn" style="padding: 10px 20px;" onclick="closeModal('modal-add-asset')">Cancel</button>
+      <button class="btn-primary" id="save-asset-btn" style="width: auto; padding: 10px 24px;" onclick="saveAsset()">Save Asset</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-add-txn">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>💸 Record Transaction</h3>
+      <button class="modal-close" onclick="closeModal('modal-add-txn')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Transaction Type</label>
+          <select class="form-input" id="txn-type"></select>
+        </div>
+        <div class="form-group">
+          <label>Date</label>
+          <input type="date" class="form-input" id="txn-date">
+        </div>
+      </div>
+
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Amount (৳)</label>
+          <input type="number" class="form-input" id="txn-amount" placeholder="0.00">
+        </div>
+        <div class="form-group">
+          <label>Asset Relation</label>
+          <select class="form-input" id="txn-asset"></select>
+        </div>
+      </div>
+
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Wallet Layer</label>
+          <select class="form-input" id="txn-wallet"></select>
+        </div>
+        <div class="form-group" id="txn-to-wallet-group" style="display:none;">
+          <label>To Wallet (Transfer Only)</label>
+          <select class="form-input" id="txn-to-wallet"></select>
+        </div>
+      </div>
+
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Fee (৳)</label>
+          <input type="number" class="form-input" id="txn-fee" placeholder="0.00" value="0">
+        </div>
+        <div class="form-group">
+          <label>Tax (৳)</label>
+          <input type="number" class="form-input" id="txn-tax" placeholder="0.00" value="0">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Description</label>
+        <input type="text" class="form-input" id="txn-desc" placeholder="What was this for?">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="filter-btn" style="padding: 10px 20px;" onclick="closeModal('modal-add-txn')">Cancel</button>
+      <button class="btn-primary" id="save-txn-btn" style="width: auto; padding: 10px 24px;" onclick="saveTransaction()">Save Transaction</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-add-goal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="goal-modal-title">Add Goal</h3>
+      <button class="modal-close" onclick="closeModal('modal-add-goal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="goal-id">
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Goal Name</label>
+          <input class="form-input" id="goal-name" placeholder="e.g. Emergency Fund">
+        </div>
+        <div class="form-group">
+          <label>Priority</label>
+          <select class="form-input" id="goal-priority">
+            <option>Low</option><option selected>Medium</option><option>High</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Target Amount (৳)</label>
+          <input class="form-input" type="number" id="goal-target" placeholder="0">
+        </div>
+        <div class="form-group">
+          <label>Current Amount (৳)</label>
+          <input class="form-input" type="number" id="goal-current" placeholder="0">
+        </div>
+        <div class="form-group">
+          <label>Target Date</label>
+          <input class="form-input" type="date" id="goal-date">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Notes</label>
+        <input class="form-input" id="goal-notes" placeholder="Optional">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" onclick="closeModal('modal-add-goal')">Cancel</button>
+      <button class="btn-primary" onclick="saveGoal()" id="save-goal-btn">Save Goal</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-add-wallet">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>💳 Configure New Wallet</h3>
+      <button class="modal-close" onclick="closeModal('modal-add-wallet')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label>Wallet / Institution Name</label>
+        <input type="text" class="form-input" id="wallet-name" placeholder="e.g., City Bank, bKash Personal">
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Wallet Type</label>
+          <select class="form-input" id="wallet-type">
+            <option value="Bank">🏦 Bank Account</option>
+            <option value="MFS">📱 Mobile Financial Service (MFS)</option>
+            <option value="Cash">💵 Cash Layer</option>
+            <option value="Broker">📊 Broker Account</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Starting Balance (৳)</label>
+          <input type="number" class="form-input" id="wallet-balance" placeholder="0.00">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Notes</label>
+        <input type="text" class="form-input" id="wallet-notes" placeholder="Wallet remarks...">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="filter-btn" style="padding: 10px 20px;" onclick="closeModal('modal-add-wallet')">Cancel</button>
+      <button class="btn-primary" style="width: auto; padding: 10px 24px;" onclick="saveWallet()">Create Wallet</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-add-rule">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Add Recurring Rule</h3>
+      <button class="modal-close" onclick="closeModal('modal-add-rule')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Rule Name</label>
+          <input class="form-input" id="rule-name" placeholder="e.g. Monthly DPS">
+        </div>
+        <div class="form-group">
+          <label>Transaction Type</label>
+          <select class="form-input" id="rule-type"></select>
+        </div>
+        <div class="form-group">
+          <label>Asset (optional)</label>
+          <select class="form-input" id="rule-asset"><option value="">— None —</option></select>
+        </div>
+        <div class="form-group">
+          <label>Wallet</label>
+          <select class="form-input" id="rule-wallet"></select>
+        </div>
+        <div class="form-group">
+          <label>Amount (৳)</label>
+          <input class="form-input" type="number" id="rule-amount" placeholder="0">
+        </div>
+        <div class="form-group">
+          <label>Frequency</label>
+          <select class="form-input" id="rule-frequency">
+            <option>Daily</option><option>Weekly</option><option selected>Monthly</option><option>Quarterly</option><option>Yearly</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Start Date</label>
+          <input class="form-input" type="date" id="rule-start">
+        </div>
+        <div class="form-group">
+          <label>End Date (optional)</label>
+          <input class="form-input" type="date" id="rule-end">
+        </div>
+      </div>
+      <div class="form-group" style="display:flex;gap:24px;margin-top:10px;">
+        <label style="display:flex;align-items:center;gap:8px;text-transform:none;font-size:14px;color:var(--text);">
+          <input type="checkbox" id="rule-autogen" checked> Auto Generate
+        </label>
+        <label style="display:flex;align-items:center;gap:8px;text-transform:none;font-size:14px;color:var(--text);">
+          <input type="checkbox" id="rule-autoconfirm"> Auto Confirm
+        </label>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" onclick="closeModal('modal-add-rule')">Cancel</button>
+      <button class="btn-primary" onclick="saveRule()">Save Rule</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-asset-detail">
+  <div class="modal" style="max-width:760px;">
+    <div class="modal-header">
+      <h3 id="ad-title">Asset Detail</h3>
+      <button class="modal-close" onclick="closeModal('modal-asset-detail')">✕</button>
+    </div>
+    <div class="modal-body" id="ad-body">
+      <div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Loading...</div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-upload-doc">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Upload Document</h3>
+      <button class="modal-close" onclick="closeModal('modal-upload-doc')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label>File</label>
+        <input class="form-input" type="file" id="doc-file">
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Document Type</label>
+          <select class="form-input" id="doc-type">
+            <option>Receipt</option><option>Invoice</option><option>Contract</option><option>Photo</option><option>PDF</option><option>Statement</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Link to Asset (optional)</label>
+          <select class="form-input" id="doc-asset"><option value="">— None —</option></select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Notes</label>
+        <input class="form-input" id="doc-notes" placeholder="Optional">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" onclick="closeModal('modal-upload-doc')">Cancel</button>
+      <button class="btn-primary" id="upload-doc-btn" onclick="uploadDocFn()">Upload</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/api.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

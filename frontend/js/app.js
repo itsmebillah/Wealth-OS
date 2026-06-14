@@ -1,0 +1,1274 @@
+/* ════ STATE ════ */
+let _userId = "", _userName = "", _theme = "dark", _sidebarCollapsed = false;
+
+/* ════ AUTH ════ */
+document.getElementById('inp-pass').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin();});
+
+function doLogin(){
+  const pass = document.getElementById('inp-pass').value.trim();
+  if(!pass) return showErr('err-pass','Enter your password');
+  const btn = document.getElementById('btn-login');
+  btn.disabled=true; btn.innerHTML='<span class="spinner"></span>Signing in...';
+  google.script.run
+    .withSuccessHandler(res=>{
+      btn.disabled=false; btn.innerHTML='Sign In';
+      if(res.success){
+        _userId=res.userId; _userName=res.name; _theme=res.theme||'dark';
+        document.getElementById('pin-sub').textContent='Hi '+res.name+'! Enter your 4-digit PIN';
+        showAuthScreen('s-pin');
+        document.getElementById('p1').focus();
+      } else showErr('err-pass', res.message||'Incorrect password');
+    })
+    .withFailureHandler(()=>{btn.disabled=false;btn.innerHTML='Sign In';showErr('err-pass','Connection error');})
+    .verifyPassword(pass);
+}
+
+function doPin(){
+  const pin=['p1','p2','p3','p4'].map(id=>document.getElementById(id).value).join('');
+  if(pin.length!==4) return showErr('err-pin','Enter all 4 digits');
+  const btn=document.getElementById('btn-pin');
+  btn.disabled=true; btn.innerHTML='<span class="spinner"></span>Verifying...';
+  google.script.run
+    .withSuccessHandler(res=>{
+      btn.disabled=false; btn.innerHTML='Verify';
+      if(res.success){
+        sessionStorage.setItem('wos_uid',_userId);
+        sessionStorage.setItem('wos_name',_userName);
+        sessionStorage.setItem('wos_theme',_theme);
+        bootApp();
+      } else { clearPin(); showErr('err-pin',res.message||'Incorrect PIN'); }
+    })
+    .withFailureHandler(()=>{btn.disabled=false;btn.innerHTML='Verify';showErr('err-pin','Connection error');})
+    .verifyPin(_userId, pin);
+}
+
+function pm(el,prevId,nextId){
+  el.classList.toggle('has-val',el.value!=='');
+  if(el.value&&nextId) document.getElementById(nextId).focus();
+  if(el.value&&!nextId) doPin();
+}
+function pb(e,el,prevId){if(e.key==='Backspace'&&!el.value&&prevId)document.getElementById(prevId).focus();}
+function clearPin(){['p1','p2','p3','p4'].forEach(id=>{const e=document.getElementById(id);e.value='';e.classList.remove('has-val');});document.getElementById('p1').focus();}
+function showAuthScreen(id){document.querySelectorAll('.auth-screen').forEach(s=>s.classList.remove('show'));document.getElementById(id).classList.add('show');}
+function showErr(id,msg){const e=document.getElementById(id);e.textContent=msg;e.style.display='block';setTimeout(()=>e.style.display='none',4000);}
+
+/* ════ BOOT APP ════ */
+function bootApp(){
+  _userId=sessionStorage.getItem('wos_uid')||_userId;
+  _userName=sessionStorage.getItem('wos_name')||_userName;
+  _theme=sessionStorage.getItem('wos_theme')||'dark';
+  document.getElementById('auth-wrapper').style.display='none';
+  document.getElementById('app-wrapper').classList.add('show');
+  document.getElementById('user-name-display').textContent=_userName;
+  document.getElementById('user-avatar').textContent=(_userName||'U')[0].toUpperCase();
+  applyTheme(_theme);
+  updateTopbarDate();
+  checkMobile();
+  showPage('dashboard');
+}
+
+/* ════ THEME ════ */
+function applyTheme(t){
+  _theme=t;
+  document.body.classList.toggle('light-mode',t==='light');
+  document.getElementById('theme-icon').className=t==='light'?'fa-solid fa-sun':'fa-solid fa-moon';
+  sessionStorage.setItem('wos_theme',t);
+}
+function toggleTheme(){
+  const next=_theme==='dark'?'light':'dark';
+  applyTheme(next);
+  if(_userId) google.script.run.saveTheme(_userId,next);
+}
+
+/* ════ SIDEBAR ════ */
+function toggleSidebar(){
+  _sidebarCollapsed=!_sidebarCollapsed;
+  document.getElementById('sidebar').classList.toggle('collapsed',_sidebarCollapsed);
+  document.getElementById('toggle-icon').className=_sidebarCollapsed?'fa-solid fa-right-left':'fa-solid fa-left-right';
+}
+function toggleMobileMenu(){
+  const sb=document.getElementById('sidebar');
+  const ov=document.getElementById('mob-overlay');
+  sb.classList.toggle('mobile-open');
+  ov.classList.toggle('show');
+}
+function checkMobile(){
+  const mob=window.innerWidth<=768;
+  document.getElementById('mob-menu-btn').style.display=mob?'flex':'none';
+}
+window.addEventListener('resize',checkMobile);
+
+/* ════ NAVIGATION ════ */
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  const pg = document.getElementById('page-' + name);
+  if (pg) pg.classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n => {
+    if (n.getAttribute('onclick') && n.getAttribute('onclick').includes("'" + name + "'"))
+      n.classList.add('active');
+  });
+  document.getElementById('sidebar').classList.remove('mobile-open');
+  document.getElementById('mob-overlay').classList.remove('show');
+
+  if (name === 'dashboard' && _dashData === null) loadDashboard();
+  if (name === 'assets') loadAssetsPage();
+  if (name === 'transactions') loadTransactionsPage();
+  if (name === 'wallets') loadWalletsPage();
+  if (name === 'goals') loadGoalsPage();
+  if (name === 'recurring') loadRecurringPage();
+  if (name === 'analytics') loadAnalyticsPage();
+  if (name === 'notifications') loadNotificationsPage();
+  if (name === 'documents') loadDocumentsPage();
+  if (name === 'reports') loadReportsPage();
+}
+
+/* ════ FAB ════ */
+let fabOpen=false;
+function toggleFab(){
+  fabOpen=!fabOpen;
+  document.getElementById('fab-menu').classList.toggle('open',fabOpen);
+  document.getElementById('fab-icon').className=fabOpen?'fa-solid fa-xmark':'fa-solid fa-plus';
+}
+document.addEventListener('click',e=>{
+  if(fabOpen&&!e.target.closest('#fab')&&!e.target.closest('#fab-menu')){
+    fabOpen=false;
+    document.getElementById('fab-menu').classList.remove('open');
+    document.getElementById('fab-icon').className='fa-solid fa-plus';
+  }
+});
+
+/* ════ MODAL ════ */
+function openModal(id){
+  document.getElementById(id).classList.add('open');
+  if(fabOpen) toggleFab();
+}
+function closeModal(id){document.getElementById(id).classList.remove('open');}
+document.querySelectorAll('.modal-overlay').forEach(m=>{
+  m.addEventListener('click',e=>{if(e.target===m)m.classList.remove('open');});
+});
+
+/* ════ TOAST ════ */
+function toast(msg,type='info',dur=3000){
+  const t=document.createElement('div');
+  t.className='toast '+type; t.textContent=msg;
+  document.getElementById('toast-container').appendChild(t);
+  setTimeout(()=>t.remove(),dur);
+}
+
+/* ════ DATE ════ */
+function updateTopbarDate(){
+  const now=new Date();
+  const opts={weekday:'short',month:'short',day:'numeric'};
+  document.getElementById('topbar-date').textContent=now.toLocaleDateString('en-US',opts);
+}
+
+/* ════ SEARCH ════ */
+function globalSearch(q){
+  if(q.length<2) return;
+}
+
+/* ════ LOGOUT ════ */
+function doLogout(){
+  sessionStorage.clear();
+  document.getElementById('app-wrapper').classList.remove('show');
+  document.getElementById('auth-wrapper').style.display='flex';
+  document.getElementById('inp-pass').value='';
+  clearPin();
+  showAuthScreen('s-pass');
+  toast('Logged out','info');
+}
+
+/* ════ DASHBOARD ════ */
+let _dashData = null;
+let _chartAlloc = null, _chartTrend = null, _chartIncExp = null;
+
+function loadDashboard() {
+  
+  google.script.run
+    .withSuccessHandler(function(data) {
+      if (data.error) { toast('Dashboard error: ' + data.error, 'error'); return; }
+      _dashData = data;
+      renderDashboard(data);
+    })
+    .withFailureHandler(function(e) { toast('Failed to load dashboard', 'error'); })
+    .getDashboardData();
+}
+
+function renderDashboard(d) {
+  
+  const kpi = d.kpi;
+
+  // ── HERO ──
+  const hr = new Date().getHours();
+  let greet = 'Good Evening 🌙';
+  if (hr < 12) {
+    greet = 'Good Morning ☀️';
+  } else if (hr < 17) {
+    greet = 'Good Afternoon 🌤️';
+  }
+  
+  document.getElementById('hero-greeting').textContent = greet;
+  document.getElementById('hero-name').textContent = _userName || 'User';
+  document.getElementById('hero-networth').textContent = '৳ ' + fmt(kpi.netWorth);
+  const mg = parseFloat(kpi.monthlyGrowth);
+  document.getElementById('hero-growth').innerHTML =
+    `<span style="color:${mg>=0?'#86EFAC':'#FCA5A5'}">${mg>=0?'▲':'▼'} ${Math.abs(mg)}%</span> vs last month`;
+  document.getElementById('hero-best').textContent  = d.topAssets[0]   ? d.topAssets[0].name   : 'N/A';
+  document.getElementById('hero-worst').textContent = d.worstAssets[0] ? d.worstAssets[0].name : 'N/A';
+  document.getElementById('hero-cash').textContent  = '৳ ' + fmt(kpi.totalCash);
+
+  // ── KPI CARDS ──
+  const kpis = [
+    { label: 'Net Worth',      val: kpi.netWorth,      icon: '💎', color: '#6366F1', change: kpi.monthlyGrowth + '%', up: mg >= 0 },
+    { label: 'Portfolio Value',val: kpi.totalPortfolio, icon: '📊', color: '#8B5CF6', change: '', up: true },
+    { label: 'Cash Available', val: kpi.totalCash,      icon: '💵', color: '#22C55E', change: '', up: true },
+    { label: 'Total Invested', val: kpi.totalInvested,  icon: '💰', color: '#F59E0B', change: '', up: true },
+    { label: 'Total Profit', val: kpi.totalProfit, icon: '📈', color: '#22C55E', change: '', up: kpi.totalProfit >= 0 },
+    { label: 'ROI',            val: kpi.roi + '%',      icon: '🎯', color: '#EF4444', change: '', up: kpi.roi >= 0, raw: true },
+    { label: 'Passive Income', val: kpi.passiveIncome,  icon: '🔄', color: '#06B6D4', change: '', up: true },
+    { label: 'Withdrawn',      val: kpi.totalWithdrawn, icon: '📤', color: '#94A3B8', change: '', up: true }
+  ];
+  const grid = document.getElementById('kpi-grid');
+  grid.innerHTML = kpis.map(k => `
+    <div class="kpi-card" onclick="">
+      <div class="kpi-icon" style="background:${k.color}22; color:${k.color};">${k.icon}</div>
+      <div class="kpi-label">${k.label}</div>
+      <div class="kpi-value">${k.raw ? k.val : '৳ ' + fmt(k.val)}</div>
+      ${k.change ? `<div class="kpi-change ${k.up?'up':'down'}">${k.up?'▲':'▼'} ${k.change}</div>` : '<div class="kpi-change neutral">—</div>'}
+    </div>`).join('');
+
+  // ── ALLOCATION CHART ──
+  const allocLabels = Object.keys(d.allocation);
+  const allocVals   = Object.values(d.allocation);
+  const colors = ['#6366F1','#8B5CF6','#22C55E','#F59E0B','#EF4444','#06B6D4','#F97316','#A855F7','#14B8A6','#64748B'];
+  if (_chartAlloc) _chartAlloc.destroy();
+  if (allocLabels.length) {
+    _chartAlloc = new Chart(document.getElementById('chart-alloc'), {
+      type: 'doughnut',
+      data: {
+        labels: allocLabels,
+        datasets: [{ data: allocVals, backgroundColor: colors, borderWidth: 0, hoverOffset: 8 }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false, cutout: '65%',
+        plugins: {
+          legend: { position: 'right', labels: { color: getComputedStyle(document.documentElement).getPropertyValue('--text').trim() || '#fff', padding: 12, font: { size: 12 } } },
+          tooltip: { callbacks: { label: ctx => ` ${ctx.label}: ৳${fmt(ctx.raw)} (${((ctx.raw / allocVals.reduce((a,b)=>a+b,0))*100).toFixed(1)}%)` } }
+        }
+      }
+    });
+  } else {
+    document.getElementById('chart-alloc').parentElement.innerHTML = '<div class="empty-state"><i class="fa-solid fa-chart-pie"></i>No assets yet</div>';
+  }
+
+  // ── TREND CHART ──
+  if (_chartTrend) _chartTrend.destroy();
+  _chartTrend = new Chart(document.getElementById('chart-trend'), {
+    type: 'line',
+    data: {
+      labels: d.trend.map(t => t.label),
+      datasets: [{
+        label: 'Net Worth', data: d.trend.map(t => t.value),
+        borderColor: '#6366F1', backgroundColor: 'rgba(99,102,241,.1)',
+        tension: 0.4, fill: true, pointRadius: 4, pointBackgroundColor: '#6366F1'
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => '৳ ' + fmt(ctx.raw) } } },
+      scales: {
+        x: { grid: { color: 'rgba(255,255,255,.05)' }, ticks: { color: '#64748B' } },
+        y: { grid: { color: 'rgba(255,255,255,.05)' }, ticks: { color: '#64748B', callback: v => '৳' + fmt(v) } }
+      }
+    }
+  });
+
+  // ── INCOME vs EXPENSE ──
+  if (_chartIncExp) _chartIncExp.destroy();
+  _chartIncExp = new Chart(document.getElementById('chart-incexp'), {
+    type: 'bar',
+    data: {
+      labels: d.incExpLabels,
+      datasets: [
+        { label: 'Income',  data: d.incData, backgroundColor: 'rgba(34,197,94,.7)',  borderRadius: 6 },
+        { label: 'Expense', data: d.expData, backgroundColor: 'rgba(239,68,68,.7)',  borderRadius: 6 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { labels: { color: '#94A3B8' } }, tooltip: { callbacks: { label: ctx => ctx.dataset.label + ': ৳' + fmt(ctx.raw) } } },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: '#64748B' } },
+        y: { grid: { color: 'rgba(255,255,255,.05)' }, ticks: { color: '#64748B', callback: v => '৳' + fmt(v) } }
+      }
+    }
+  });
+
+  // ── WALLETS ──
+  const wIcons = { Cash:'💵', Bank:'🏦', Broker:'📊', MFS:'📱' };
+  
+  document.getElementById('wallet-list').innerHTML = d.wallets.length
+    ? d.wallets.map(w => `
+      <div class="wallet-item">
+        <div class="wallet-icon">${wIcons[w.type] || '💳'}</div>
+        <div class="wallet-info">
+          <div class="wallet-name">${w.name}</div>
+          <div class="wallet-type">${w.type}</div>
+        </div>
+        <div class="wallet-bal">৳ ${fmt(w.balance)}</div>
+      </div>`).join('')
+    : '<div class="empty-state"><i class="fa-solid fa-wallet"></i>No wallets</div>';
+
+  // ── RECENT TXN ──
+  const incTypes = ['Dividend','Interest','Profit','Income','Sell','Asset Sale'];
+  document.getElementById('recent-txn-list').innerHTML = d.recentTxn.length
+    ? d.recentTxn.map(t => {
+        const isInc = incTypes.includes(t.type);
+        return `
+        <div class="txn-item">
+          <div class="txn-dot" style="background:${isInc?'#22C55E':'#EF4444'}"></div>
+          <div class="txn-info">
+            <div class="txn-desc">${t.desc}${t.assetName?' — '+t.assetName:''}</div>
+            <div class="txn-date">${t.date} · ${t.type}</div>
+          </div>
+          <div class="txn-amount ${isInc?'income':'expense'}">৳${fmt(t.amount)}</div>
+        </div>`;}).join('')
+    : '<div class="empty-state"><i class="fa-solid fa-receipt"></i>No transactions yet</div>';
+
+  // ── TOP / WORST ──
+  function assetPerfHTML(list) {
+    if (!list.length) return '<div class="empty-state"><i class="fa-solid fa-chart-bar"></i>No data</div>';
+    return list.map((a, i) => `
+      <div class="asset-perf-item">
+        <div class="asset-rank">${i+1}</div>
+        <div class="asset-perf-info">
+          <div class="asset-perf-name">${a.name}</div>
+          <div class="asset-perf-val">৳ ${fmt(a.currentValue)}</div>
+        </div>
+        <div class="asset-perf-roi" style="color:${a.roi>=0?'#22C55E':'#EF4444'}">${a.roi>=0?'+':''}${parseFloat(a.roi).toFixed(1)}%</div>
+      </div>`).join('');
+  }
+  document.getElementById('top-assets-list').innerHTML   = assetPerfHTML(d.topAssets);
+  document.getElementById('worst-assets-list').innerHTML = assetPerfHTML(d.worstAssets);
+
+  // ── GOALS ──
+  document.getElementById('goals-list').innerHTML = d.goalsProgress.length
+    ? d.goalsProgress.map(g => `
+      <div class="goal-card">
+        <div class="goal-name">${g.name}</div>
+        <div class="goal-amounts">
+          <span>৳ ${fmt(g.current)}</span>
+          <span>৳ ${fmt(g.target)}</span>
+        </div>
+        <div class="goal-bar-bg"><div class="goal-bar-fill" style="width:${g.pct}%"></div></div>
+        <div class="goal-pct">${g.pct}% complete</div>
+      </div>`).join('')
+    : '<div class="empty-state"><i class="fa-solid fa-bullseye"></i>No goals yet. Add one!</div>';
+
+  // ── NOTIF BADGE ──
+  document.getElementById('notif-count').textContent = d.unreadNotif || 0;
+  document.getElementById('notif-dot').style.display = d.unreadNotif > 0 ? 'block' : 'none';
+}
+
+function filterTrend(btn, range) {
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  toast('Filter: ' + range, 'info');
+}
+
+function fmt(n) {
+  if (!n && n !== 0) return '0';
+  const num = parseFloat(n);
+  if (isNaN(num)) return n;
+  if (num >= 10000000) return (num/10000000).toFixed(2) + 'Cr';
+  if (num >= 100000)   return (num/100000).toFixed(2)   + 'L';
+  if (num >= 1000)     return (num/1000).toFixed(1)     + 'K';
+  return num.toFixed(0);
+}
+
+/* ════ INIT ════ */
+window.addEventListener('load',()=>{
+  const uid=sessionStorage.getItem('wos_uid');
+  if(uid){ _userId=uid; bootApp(); }
+  updateTopbarDate();
+  checkMobile();
+});
+
+/* ════ ASSETS PAGE ════ */
+let _assetsData = [], _categories = [], _wallets = [], _activeAssetCat = '';
+function loadAssetsPage() {
+  google.script.run.withSuccessHandler(cats => {
+    _categories = cats;
+    populateAssetCategorySelect();
+    renderAssetFilters();
+    loadAssetsList();
+  }).getCategories();
+  loadWalletsForSelects();
+}
+
+function loadWalletsForSelects() {
+  google.script.run.withSuccessHandler(w => {
+    _wallets = w;
+    populateWalletSelects();
+  }).getWallets();
+}
+
+function renderAssetFilters() {
+  const html = ['<div class="chip active" onclick="filterAssetCat(\'\',this)">All</div>']
+    .concat(_categories.map(c => `<div class="chip" onclick="filterAssetCat('${c.id}',this)">${c.icon} ${c.name}</div>`));
+  document.getElementById('asset-cat-filters').innerHTML = html.join('');
+}
+function filterAssetCat(catId, el) {
+  _activeAssetCat = catId;
+  document.querySelectorAll('#asset-cat-filters .chip').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  renderAssets();
+}
+
+function loadAssetsList() {
+  document.getElementById('assets-grid').innerHTML = `<div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Loading...</div>`;
+  google.script.run.withSuccessHandler(data => {
+    if (data.error) { toast(data.error,'error'); return; }
+    _assetsData = data;
+    renderAssets();
+  }).getAssets();
+}
+
+function renderAssets() {
+  let list = _assetsData.filter(a => a.status !== 'Archived');
+  if (_activeAssetCat) list = list.filter(a => a.categoryId === _activeAssetCat);
+  if (!list.length) {
+    document.getElementById('assets-grid').innerHTML = `<div class="empty-state" style="grid-column:1/-1;"><i class="fa-solid fa-coins"></i>No assets yet. Click "Add Asset" to get started.</div>`;
+    return;
+  }
+  document.getElementById('assets-grid').innerHTML = list.map(a => `
+    <div class="asset-card" onclick="openAssetDetail('${a.id}')">
+      <div class="asset-card-top">
+        <span class="asset-cat-badge">${a.categoryIcon} ${a.categoryName}</span>
+        <span class="asset-fav" style="margin-left:8px;" onclick="event.stopPropagation();openAssetForm('${a.id}')">
+          <i class="fa-solid fa-pen"></i>
+        </span>
+        <span class="asset-fav ${a.favorite?'active':''}" onclick="event.stopPropagation();toggleFav('${a.id}',this)">
+          <i class="fa-${a.favorite?'solid':'regular'} fa-star"></i>
+        </span>
+      </div>
+      <div class="asset-card-name">${a.name}</div>
+      <div class="asset-card-value">৳ ${fmt(a.currentValue)}</div>
+      <div class="asset-card-roi" style="color:${a.roi>=0?'#22C55E':'#EF4444'}">
+        ${a.roi>=0?'▲':'▼'} ${Math.abs(a.roi)}% &nbsp; ৳${fmt(a.profit)}
+      </div>
+      <span class="asset-status-badge status-${a.status}">${a.status}</span>
+    </div>`).join('');
+}
+
+function toggleFav(id, el) {
+  google.script.run.withSuccessHandler(r => {
+    if (r.success) {
+      el.classList.toggle('active', r.favorite);
+      el.querySelector('i').className = `fa-${r.favorite?'solid':'regular'} fa-star`;
+      const a = _assetsData.find(x=>x.id===id); if(a) a.favorite = r.favorite;
+    }
+  }).toggleFavorite(id);
+}
+
+function populateAssetCategorySelect() {
+  document.getElementById('asset-category').innerHTML =
+    _categories.map(c => `<option value="${c.id}">${c.icon} ${c.name}</option>`).join('');
+}
+
+function populateWalletSelects() {
+  const opts = _wallets.map(w => `<option value="${w.id}">${w.name}</option>`).join('');
+  ['asset-wallet','txn-wallet','txn-to-wallet'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = opts;
+  });
+}
+
+function openAssetForm(assetId) {
+  document.getElementById('asset-modal-title').textContent = assetId ? 'Edit Asset' : 'Add Asset';
+  document.getElementById('asset-id').value = assetId || '';
+  document.getElementById('asset-wallet-group').style.display = assetId ? 'none' : 'block';
+
+  if (assetId) {
+    const a = _assetsData.find(x => x.id === assetId);
+    document.getElementById('asset-name').value = a.name;
+    document.getElementById('asset-category').value = a.categoryId;
+    document.getElementById('asset-date').value = a.purchaseDate;
+    document.getElementById('asset-purchase-value').value = a.purchaseValue;
+    document.getElementById('asset-current-value').value = a.currentValue;
+    document.getElementById('asset-risk').value = a.riskLevel;
+    document.getElementById('asset-status').value = a.status;
+    document.getElementById('asset-tags').value = a.tags;
+    document.getElementById('asset-notes').value = a.notes;
+  } else {
+    ['asset-name','asset-purchase-value','asset-current-value','asset-tags','asset-notes'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('asset-date').value = new Date().toISOString().split('T')[0];
+    document.getElementById('asset-risk').value = 'Medium';
+    document.getElementById('asset-status').value = 'Active';
+    if (_categories.length) document.getElementById('asset-category').value = _categories[0].id;
+  }
+  openModal('modal-add-asset');
+}
+
+function saveAsset() {
+  const id = document.getElementById('asset-id').value;
+  const payload = {
+    id: id,
+    name: document.getElementById('asset-name').value.trim(),
+    categoryId: document.getElementById('asset-category').value,
+    purchaseDate: document.getElementById('asset-date').value,
+    purchaseValue: document.getElementById('asset-purchase-value').value || 0,
+    currentValue: document.getElementById('asset-current-value').value || 0,
+    riskLevel: document.getElementById('asset-risk').value,
+    status: document.getElementById('asset-status').value,
+    tags: document.getElementById('asset-tags').value,
+    notes: document.getElementById('asset-notes').value,
+    walletId: document.getElementById('asset-wallet').value,
+    logValuation: !!id
+  };
+  if (!payload.name) return toast('Asset name required','error');
+
+  const btn = document.getElementById('save-asset-btn');
+  btn.disabled = true; btn.textContent = 'Saving...';
+  const fn = id ? 'updateAsset' : 'addAsset';
+  google.script.run.withSuccessHandler(r => {
+    btn.disabled = false; btn.textContent = 'Save Asset';
+    if (r.success) {
+      toast(id ? 'Asset updated' : 'Asset added','success');
+      closeModal('modal-add-asset');
+      loadAssetsList();
+      _dashData = null;
+    } else toast(r.message || 'Failed','error');
+  }).withFailureHandler(()=>{btn.disabled=false;btn.textContent='Save Asset';toast('Error saving','error');})[fn](payload);
+}
+
+/* ════ TRANSACTIONS PAGE ════ */
+let _txnTypes = [];
+function loadTransactionsPage() {
+  google.script.run.withSuccessHandler(types => {
+    _txnTypes = types;
+    document.getElementById('txn-type-filter').innerHTML =
+      '<option value="">All Types</option>' + types.map(t=>`<option value="${t}">${t}</option>`).join('');
+    document.getElementById('txn-type').innerHTML = types.map(t=>`<option value="${t}">${t}</option>`).join('');
+  }).getTransactionTypes();
+  if (!_categories.length) {
+    google.script.run.withSuccessHandler(cats => { _categories = cats; }).getCategories();
+  }
+  if (!_wallets.length) loadWalletsForSelects();
+  if (!_assetsData.length) {
+    google.script.run.withSuccessHandler(d => {
+      _assetsData = d;
+      document.getElementById('txn-asset').innerHTML = '<option value="">— None —</option>' +
+        d.filter(a=>a.status!=='Archived').map(a=>`<option value="${a.id}">${a.name}</option>`).join('');
+    }).getAssets();
+  } else {
+    document.getElementById('txn-asset').innerHTML = '<option value="">— None —</option>' +
+      _assetsData.filter(a=>a.status!=='Archived').map(a=>`<option value="${a.id}">${a.name}</option>`).join('');
+  }
+
+  loadTransactionsList();
+}
+
+function loadTransactionsList() {
+  const filters = {
+    type: document.getElementById('txn-type-filter').value,
+    search: document.getElementById('txn-search').value
+  };
+  document.getElementById('txn-table-body').innerHTML = `<tr><td colspan="7" class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Loading...</td></tr>`;
+  google.script.run.withSuccessHandler(data => {
+    if (data.error) { toast(data.error,'error'); return; }
+    renderTransactions(data);
+  }).getTransactions(filters);
+}
+
+const INCOME_TYPES = ['Deposit','Income','Dividend','Interest','Profit','Asset Sale','Sell','Bonus Share'];
+function renderTransactions(list) {
+  if (!list.length) {
+    document.getElementById('txn-table-body').innerHTML = `<tr><td colspan="7" class="empty-state"><i class="fa-solid fa-receipt"></i>No transactions found</td></tr>`;
+    return;
+  }
+  document.getElementById('txn-table-body').innerHTML = list.map(t => {
+    const isInc = INCOME_TYPES.includes(t.type);
+    return `<tr>
+      <td>${t.dateDisplay}</td>
+      <td><span class="txn-type-badge">${t.type}</span></td>
+      <td>${t.assetName !== '—' ? t.assetName : t.walletName}</td>
+      <td>${t.description || '—'}</td>
+      <td class="${isInc?'amt-pos':'amt-neg'}">${isInc?'+':'-'}৳${fmt(t.amount)}</td>
+      <td>${t.fee ? '৳'+fmt(t.fee) : '—'}</td>
+      <td><button class="row-action-btn" onclick="removeTxn('${t.id}')"><i class="fa-solid fa-trash"></i></button></td>
+    </tr>`;
+  }).join('');
+}
+
+function removeTxn(id) {
+  if (!confirm('Delete this transaction? This will also reverse the wallet balance.')) return;
+  google.script.run.withSuccessHandler(r => {
+    if (r.success) { toast('Deleted','success'); loadTransactionsList(); _dashData = null; }
+    else toast(r.message||'Failed','error');
+  }).deleteTransaction(id);
+}
+
+document.getElementById('txn-type') && document.getElementById('txn-type').addEventListener('change', function() {
+  document.getElementById('txn-to-wallet-group').style.display = this.value === 'Transfer' ? 'block' : 'none';
+});
+
+function openTxnForm() {
+  document.getElementById('txn-date').value = new Date().toISOString().split('T')[0];
+  document.getElementById('txn-amount').value = '';
+  document.getElementById('txn-fee').value = 0;
+  document.getElementById('txn-tax').value = 0;
+  document.getElementById('txn-desc').value = '';
+  document.getElementById('txn-asset').value = '';
+  if (_wallets.length) document.getElementById('txn-wallet').value = _wallets[0].id;
+  openModal('modal-add-txn');
+}
+
+function saveTransaction() {
+  const payload = {
+    transactionDate: document.getElementById('txn-date').value,
+    assetId: document.getElementById('txn-asset').value,
+    walletId: document.getElementById('txn-wallet').value,
+    toWalletId: document.getElementById('txn-to-wallet').value,
+    transactionType: document.getElementById('txn-type').value,
+    amount: document.getElementById('txn-amount').value || 0,
+    fee: document.getElementById('txn-fee').value || 0,
+    tax: document.getElementById('txn-tax').value || 0,
+    description: document.getElementById('txn-desc').value
+  };
+  if (!payload.amount || payload.amount <= 0) return toast('Enter a valid amount','error');
+
+  const btn = document.getElementById('save-txn-btn');
+  btn.disabled = true; btn.textContent = 'Saving...';
+  google.script.run.withSuccessHandler(r => {
+    btn.disabled = false; btn.textContent = 'Save Transaction';
+    if (r.success) {
+      toast('Transaction saved','success');
+      closeModal('modal-add-txn');
+      loadTransactionsList();
+      _dashData = null;
+    } else toast(r.message||'Failed','error');
+  }).withFailureHandler(()=>{btn.disabled=false;btn.textContent='Save Transaction';toast('Error','error');}).addTransaction(payload);
+}
+
+/* ════ WALLETS PAGE ════ */
+function loadWalletsPage() {
+  document.getElementById('wallets-grid').innerHTML = `<div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Loading...</div>`;
+  google.script.run.withSuccessHandler(data => {
+    if (data.error) { toast(data.error,'error'); return; }
+    renderWallets(data);
+    loadWalletsForSelects();
+  }).getWalletsDetailed();
+}
+
+const W_ICONS = { Cash:'💵', Bank:'🏦', Broker:'📊', MFS:'📱' };
+function renderWallets(list) {
+  if (!list.length) {
+    document.getElementById('wallets-grid').innerHTML = `<div class="empty-state" style="grid-column:1/-1;"><i class="fa-solid fa-wallet"></i>No wallets yet.</div>`;
+    return;
+  }
+  document.getElementById('wallets-grid').innerHTML = list.map(w => `
+    <div class="wallet-card">
+      <div class="wallet-card-icon">${W_ICONS[w.type]||'💳'}</div>
+      <div class="wallet-card-name">${w.name}</div>
+      <div class="wallet-card-type">${w.type} · ${w.currency}</div>
+      <div class="wallet-card-balance">৳ ${fmt(w.balance)}</div>
+      <div class="wallet-flows">
+        <span class="wallet-flow-in">▲ ৳${fmt(w.inFlow)}</span>
+        <span class="wallet-flow-out">▼ ৳${fmt(w.outFlow)}</span>
+      </div>
+    </div>`).join('');
+}
+
+function saveWallet() {
+  const payload = {
+    name: document.getElementById('wallet-name').value.trim(),
+    type: document.getElementById('wallet-type').value,
+    balance: document.getElementById('wallet-balance').value || 0,
+    notes: document.getElementById('wallet-notes').value
+  };
+  if (!payload.name) return toast('Wallet name required','error');
+  google.script.run.withSuccessHandler(r => {
+    if (r.success) {
+      toast('Wallet added','success');
+      closeModal('modal-add-wallet');
+      ['wallet-name','wallet-balance','wallet-notes'].forEach(id=>document.getElementById(id).value='');
+      loadWalletsPage();
+      _dashData = null;
+    } else toast(r.message||'Failed','error');
+  }).addWallet(payload);
+}
+
+/* ════ GOALS PAGE ════ */
+let _goalsData = [];
+function loadGoalsPage() {
+  document.getElementById('goals-page-grid').innerHTML = `<div class="empty-state" style="grid-column:1/-1;"><i class="fa-solid fa-spinner fa-spin"></i>Loading...</div>`;
+  google.script.run.withSuccessHandler(data => {
+    if (data.error) { toast(data.error,'error'); return; }
+    _goalsData = data;
+    renderGoalsPage();
+  }).getGoals();
+}
+
+function renderGoalsPage() {
+  if (!_goalsData.length) {
+    document.getElementById('goals-page-grid').innerHTML = `<div class="empty-state" style="grid-column:1/-1;"><i class="fa-solid fa-bullseye"></i>No goals yet.</div>`;
+    return;
+  }
+  document.getElementById('goals-page-grid').innerHTML = _goalsData.map(g => `
+    <div class="goal-page-card">
+      <div class="goal-name">${g.name}<span class="goal-priority priority-${g.priority}">${g.priority}</span></div>
+      <div class="goal-amounts">
+        <span>৳ ${fmt(g.current)}</span>
+        <span>৳ ${fmt(g.target)}</span>
+      </div>
+      <div class="goal-bar-bg"><div class="goal-bar-fill" style="width:${g.pct}%"></div></div>
+      <div class="goal-pct">${g.pct}% complete ${g.status==='Completed'?'🎉':''}</div>
+      ${g.targetDate ? `<div class="goal-target-date"><i class="fa-regular fa-calendar"></i> Target: ${new Date(g.targetDate).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'})}</div>` : ''}
+      <div class="goal-card-actions">
+        <button class="btn-secondary" onclick="quickAddToGoal('${g.id}')"><i class="fa-solid fa-plus"></i> Add Funds</button>
+        <button class="btn-secondary" onclick="openGoalForm('${g.id}')"><i class="fa-solid fa-pen"></i> Edit</button>
+      </div>
+    </div>`).join('');
+}
+
+function quickAddToGoal(goalId) {
+  const amt = prompt('Add amount to this goal (৳):');
+  if (!amt || isNaN(amt) || amt<=0) return;
+  google.script.run.withSuccessHandler(r => {
+    if (r.success) { toast('Goal updated','success'); loadGoalsPage(); }
+    else toast('Failed','error');
+  }).addToGoal(goalId, amt);
+}
+
+function openGoalForm(goalId) {
+  document.getElementById('goal-modal-title').textContent = goalId ? 'Edit Goal' : 'Add Goal';
+  document.getElementById('goal-id').value = goalId || '';
+  if (goalId) {
+    const g = _goalsData.find(x=>x.id===goalId);
+    document.getElementById('goal-name').value = g.name;
+    document.getElementById('goal-priority').value = g.priority;
+    document.getElementById('goal-target').value = g.target;
+    document.getElementById('goal-current').value = g.current;
+    document.getElementById('goal-date').value = g.targetDate;
+    document.getElementById('goal-notes').value = g.notes;
+  } else {
+    ['goal-name','goal-target','goal-current','goal-notes'].forEach(id=>document.getElementById(id).value='');
+    document.getElementById('goal-priority').value = 'Medium';
+    document.getElementById('goal-current').value = 0;
+    const d = new Date(); d.setFullYear(d.getFullYear()+1);
+    document.getElementById('goal-date').value = d.toISOString().split('T')[0];
+  }
+  openModal('modal-add-goal');
+}
+
+function saveGoal() {
+  const id = document.getElementById('goal-id').value;
+  const payload = {
+    id: id,
+    name: document.getElementById('goal-name').value.trim(),
+    target: document.getElementById('goal-target').value || 0,
+    current: document.getElementById('goal-current').value || 0,
+    targetDate: document.getElementById('goal-date').value,
+    priority: document.getElementById('goal-priority').value,
+    notes: document.getElementById('goal-notes').value
+  };
+  if (!payload.name) return toast('Goal name required','error');
+  const fn = id ? 'updateGoal' : 'addGoal';
+  google.script.run.withSuccessHandler(r => {
+    if (r.success) {
+      toast(id?'Goal updated':'Goal added','success');
+      closeModal('modal-add-goal');
+      loadGoalsPage();
+      _dashData = null;
+    } else toast(r.message||'Failed','error');
+  })[fn](payload);
+}
+
+/* ════ RECURRING PAGE ════ */
+function loadRecurringPage() {
+  if (!_txnTypes.length) {
+    google.script.run.withSuccessHandler(types => {
+      _txnTypes = types;
+      document.getElementById('rule-type').innerHTML = types.map(t=>`<option value="${t}">${t}</option>`).join('');
+    }).getTransactionTypes();
+  } else {
+    document.getElementById('rule-type').innerHTML = _txnTypes.map(t=>`<option value="${t}">${t}</option>`).join('');
+  }
+  if (!_wallets.length) loadWalletsForSelects();
+  else document.getElementById('rule-wallet').innerHTML = _wallets.map(w=>`<option value="${w.id}">${w.name}</option>`).join('');
+
+  if (_assetsData.length) {
+    document.getElementById('rule-asset').innerHTML = '<option value="">— None —</option>' +
+      _assetsData.filter(a=>a.status!=='Archived').map(a=>`<option value="${a.id}">${a.name}</option>`).join('');
+  } else {
+    google.script.run.withSuccessHandler(d => {
+      _assetsData = d;
+      document.getElementById('rule-asset').innerHTML = '<option value="">— None —</option>' +
+        d.filter(a=>a.status!=='Archived').map(a=>`<option value="${a.id}">${a.name}</option>`).join('');
+    }).getAssets();
+  }
+
+  document.getElementById('rules-table-body').innerHTML = `<tr><td colspan="8" class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Loading...</td></tr>`;
+  google.script.run.withSuccessHandler(data => {
+    if (data.error) { toast(data.error,'error'); return; }
+    renderRules(data);
+  }).getRecurringRules();
+}
+
+function renderRules(list) {
+  if (!list.length) {
+    document.getElementById('rules-table-body').innerHTML = `<tr><td colspan="8" class="empty-state"><i class="fa-solid fa-arrows-rotate"></i>No recurring rules yet.</td></tr>`;
+    return;
+  }
+  document.getElementById('rules-table-body').innerHTML = list.map(r => `
+    <tr>
+      <td>${r.name}</td>
+      <td><span class="txn-type-badge">${r.type}</span></td>
+      <td>৳${fmt(r.amount)}</td>
+      <td>${r.frequency}</td>
+      <td>${r.nextRunDate ? new Date(r.nextRunDate).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}) : '—'}</td>
+      <td>${r.autoConfirm ? '🤖 Auto-Confirm' : '👁 Approval'}</td>
+      <td><span class="status-toggle ${r.status==='Active'?'active':'inactive'}" onclick="toggleRule('${r.id}',this)"></span></td>
+      <td><button class="row-action-btn" onclick="removeRule('${r.id}')"><i class="fa-solid fa-trash"></i></button></td>
+    </tr>`).join('');
+}
+
+function toggleRule(id, el) {
+  google.script.run.withSuccessHandler(r => {
+    if (r.success) el.className = `status-toggle ${r.status==='Active'?'active':'inactive'}`;
+  }).toggleRuleStatus(id);
+}
+
+function removeRule(id) {
+  if (!confirm('Delete this recurring rule?')) return;
+  google.script.run.withSuccessHandler(r => {
+    if (r.success) { toast('Deleted','success'); loadRecurringPage(); }
+  }).deleteRecurringRule(id);
+}
+
+function openRuleForm() {
+  document.getElementById('rule-start').value = new Date().toISOString().split('T')[0];
+  ['rule-name','rule-amount','rule-end'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('rule-autogen').checked = true;
+  document.getElementById('rule-autoconfirm').checked = false;
+  openModal('modal-add-rule');
+}
+
+function saveRule() {
+  const payload = {
+    name: document.getElementById('rule-name').value.trim(),
+    type: document.getElementById('rule-type').value,
+    assetId: document.getElementById('rule-asset').value,
+    walletId: document.getElementById('rule-wallet').value,
+    amount: document.getElementById('rule-amount').value || 0,
+    frequency: document.getElementById('rule-frequency').value,
+    startDate: document.getElementById('rule-start').value,
+    endDate: document.getElementById('rule-end').value,
+    autoGenerate: document.getElementById('rule-autogen').checked,
+    autoConfirm: document.getElementById('rule-autoconfirm').checked
+  };
+  if (!payload.name || !payload.amount) return toast('Name and amount required','error');
+  google.script.run.withSuccessHandler(r => {
+    if (r.success) { toast('Rule added','success'); closeModal('modal-add-rule'); loadRecurringPage(); }
+    else toast(r.message||'Failed','error');
+  }).addRecurringRule(payload);
+}
+
+function runAutomationNow() {
+  toast('Running automation...','info');
+  google.script.run.withSuccessHandler(r => {
+    if (r.success) { toast(`Generated ${r.generated} transaction(s)`,'success'); loadRecurringPage(); _dashData=null; }
+    else toast(r.message||'Failed','error');
+  }).runRecurringAutomation();
+}
+
+/* ════ ASSET DETAIL MODAL ════ */
+function openAssetDetail(assetId) {
+  document.getElementById('ad-title').textContent = 'Loading...';
+  document.getElementById('ad-body').innerHTML = `<div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Loading...</div>`;
+  openModal('modal-asset-detail');
+  google.script.run.withSuccessHandler(d => {
+    if (d.error) { toast(d.error,'error'); return; }
+    renderAssetDetail(d);
+  }).getAssetDetail(assetId);
+}
+
+function renderAssetDetail(d) {
+  const a = d.asset;
+  document.getElementById('ad-title').textContent = a.name;
+  const profit = (a.currentValue - a.purchaseValue);
+  const roi = a.purchaseValue>0 ? ((profit/a.purchaseValue)*100).toFixed(1) : 0;
+
+  document.getElementById('ad-body').innerHTML = `
+    <div class="ad-stat-row">
+      <div class="ad-stat"><div class="ad-stat-val">৳${fmt(a.currentValue)}</div><div class="ad-stat-label">Current Value</div></div>
+      <div class="ad-stat"><div class="ad-stat-val">৳${fmt(a.purchaseValue)}</div><div class="ad-stat-label">Invested</div></div>
+      <div class="ad-stat"><div class="ad-stat-val" style="color:${profit>=0?'#22C55E':'#EF4444'}">৳${fmt(profit)}</div><div class="ad-stat-label">Profit/Loss</div></div>
+      <div class="ad-stat"><div class="ad-stat-val" style="color:${roi>=0?'#22C55E':'#EF4444'}">${roi}%</div><div class="ad-stat-label">ROI</div></div>
+    </div>
+    <div class="ad-tabs">
+      <div class="ad-tab active" onclick="adTab(this,'transactions')">Transactions</div>
+      <div class="ad-tab" onclick="adTab(this,'notes')">Notes</div>
+      <div class="ad-tab" onclick="adTab(this,'valuation')">Valuation History</div>
+    </div>
+    <div class="ad-tab-content active" id="ad-transactions">
+      ${d.transactions.length ? d.transactions.map(t=>`
+        <div class="txn-item">
+          <div class="txn-dot" style="background:${INCOME_TYPES.includes(t.type)?'#22C55E':'#EF4444'}"></div>
+          <div class="txn-info"><div class="txn-desc">${t.description||t.type}</div><div class="txn-date">${t.date} · ${t.type}</div></div>
+          <div class="txn-amount ${INCOME_TYPES.includes(t.type)?'income':'expense'}">৳${fmt(t.amount)}</div>
+        </div>`).join('') : '<div class="empty-state">No transactions yet</div>'}
+    </div>
+    <div class="ad-tab-content" id="ad-notes">
+      <div style="display:flex;gap:8px;margin-bottom:14px;">
+        <input class="form-input" id="ad-note-input" placeholder="Add a note...">
+        <button class="btn-primary btn-sm" onclick="addAssetNoteFn('${a.id}')">Add</button>
+      </div>
+      <div id="ad-notes-list">
+        ${d.notes.length ? d.notes.map(n=>`<div class="note-item">${n.text}<div class="note-date">${n.date}</div></div>`).join('') : '<div class="empty-state">No notes yet</div>'}
+      </div>
+    </div>
+    <div class="ad-tab-content" id="ad-valuation">
+      ${d.valuations.length ? `<div class="chart-wrap" style="height:200px;"><canvas id="ad-val-chart"></canvas></div>` : '<div class="empty-state">No valuation history yet</div>'}
+    </div>
+  `;
+
+  if (d.valuations.length) {
+    setTimeout(() => {
+      new Chart(document.getElementById('ad-val-chart'), {
+        type: 'line',
+        data: { labels: d.valuations.map(v=>v.date), datasets:[{label:'Value',data:d.valuations.map(v=>v.value),borderColor:'#6366F1',backgroundColor:'rgba(99,102,241,.1)',tension:.4,fill:true}] },
+        options: { responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{x:{ticks:{color:'#64748B'},grid:{display:false}},y:{ticks:{color:'#64748B'},grid:{color:'rgba(255,255,255,.05)'}}} }
+      });
+    }, 50);
+  }
+}
+
+function adTab(el, name) {
+  document.querySelectorAll('.ad-tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.ad-tab-content').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('ad-'+name).classList.add('active');
+}
+
+function addAssetNoteFn(assetId) {
+  const text = document.getElementById('ad-note-input').value.trim();
+  if (!text) return;
+  google.script.run.withSuccessHandler(r => {
+    if (r.success) { toast('Note added','success'); openAssetDetail(assetId); }
+  }).addAssetNote(assetId, text);
+}
+
+/* ════ NOTIFICATIONS PAGE ════ */
+let _notifData = [];
+function loadNotificationsPage() {
+  document.getElementById('notif-list').innerHTML = `<div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Loading...</div>`;
+  google.script.run.withSuccessHandler(data => {
+    if (data.error) { toast(data.error,'error'); return; }
+    _notifData = data;
+    renderNotifications();
+  }).getNotifications();
+}
+
+const NOTIF_ICONS = { Recurring:'fa-arrows-rotate', Goal:'fa-bullseye', Financial:'fa-coins', Asset:'fa-chart-line', System:'fa-gear' };
+function renderNotifications() {
+  if (!_notifData.length) {
+    document.getElementById('notif-list').innerHTML = `<div class="empty-state"><i class="fa-solid fa-bell"></i>No notifications. Click "Generate" to create smart alerts.</div>`;
+    return;
+  }
+  document.getElementById('notif-list').innerHTML = _notifData.map(n => `
+    <div class="notif-item ${n.readStatus==='Unread'?'unread':''}">
+      <div class="notif-icon ${n.priority}"><i class="fa-solid ${NOTIF_ICONS[n.type]||'fa-bell'}"></i></div>
+      <div class="notif-body">
+        <div class="notif-title">${n.title}</div>
+        <div class="notif-msg">${n.message}</div>
+        <div class="notif-meta">${n.dueDate ? 'Due: '+new Date(n.dueDate).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}) : n.createdAt} · ${n.priority}</div>
+      </div>
+      <div class="notif-actions">
+        ${n.readStatus==='Unread'?`<button class="row-action-btn" onclick="markRead('${n.id}')"><i class="fa-solid fa-check"></i></button>`:''}
+        <button class="row-action-btn" onclick="removeNotif('${n.id}')"><i class="fa-solid fa-trash"></i></button>
+      </div>
+    </div>`).join('');
+}
+
+function markRead(id) {
+  google.script.run.withSuccessHandler(r => { if(r.success) loadNotificationsPage(); }).markNotificationRead(id);
+}
+function markAllNotifRead() {
+  google.script.run.withSuccessHandler(r => { if(r.success){ toast('All marked read','success'); loadNotificationsPage(); _dashData=null;} }).markAllRead();
+}
+function removeNotif(id) {
+  google.script.run.withSuccessHandler(r => { if(r.success) loadNotificationsPage(); }).deleteNotification(id);
+}
+function genSmartNotifs() {
+  toast('Generating notifications...','info');
+  google.script.run.withSuccessHandler(r => {
+    if (r.success) { toast(`${r.created} new notification(s)`,'success'); loadNotificationsPage(); }
+    else toast(r.message||'Failed','error');
+  }).generateSmartNotifications();
+}
+
+/* ════ DOCUMENTS PAGE ════ */
+let _docsData = [];
+function loadDocumentsPage() {
+  document.getElementById('docs-grid').innerHTML = `<div class="empty-state" style="grid-column:1/-1;"><i class="fa-solid fa-spinner fa-spin"></i>Loading...</div>`;
+  google.script.run.withSuccessHandler(data => {
+    if (data.error) { toast(data.error,'error'); return; }
+    _docsData = data;
+    renderDocuments();
+  }).getDocuments();
+
+  if (_assetsData.length) {
+    document.getElementById('doc-asset').innerHTML = '<option value="">— None —</option>' +
+      _assetsData.filter(a=>a.status!=='Archived').map(a=>`<option value="${a.id}">${a.name}</option>`).join('');
+  } else {
+    google.script.run.withSuccessHandler(d=>{
+      _assetsData = d;
+      document.getElementById('doc-asset').innerHTML = '<option value="">— None —</option>' +
+        d.filter(a=>a.status!=='Archived').map(a=>`<option value="${a.id}">${a.name}</option>`).join('');
+    }).getAssets();
+  }
+}
+
+const DOC_ICONS = { Receipt:'fa-receipt', Invoice:'fa-file-invoice', Contract:'fa-file-contract', Photo:'fa-image', PDF:'fa-file-pdf', Statement:'fa-file-lines' };
+function renderDocuments() {
+  const search = (document.getElementById('doc-search').value||'').toLowerCase();
+  let list = _docsData;
+  if (search) list = list.filter(d => d.name.toLowerCase().includes(search) || d.assetName.toLowerCase().includes(search));
+
+  if (!list.length) {
+    document.getElementById('docs-grid').innerHTML = `<div class="empty-state" style="grid-column:1/-1;"><i class="fa-solid fa-folder-open"></i>No documents found.</div>`;
+    return;
+  }
+  document.getElementById('docs-grid').innerHTML = list.map(d => `
+    <div class="doc-card">
+      <div class="doc-icon"><i class="fa-solid ${DOC_ICONS[d.type]||'fa-file'}"></i></div>
+      <div class="doc-name">${d.name}</div>
+      <div class="doc-meta">${d.type} · ${d.uploadDate}${d.assetName!=='—'?'<br>'+d.assetName:''}</div>
+      <div class="doc-actions">
+        <a class="doc-link" href="${d.link}" target="_blank">View</a>
+        <button class="row-action-btn" onclick="removeDoc('${d.id}')"><i class="fa-solid fa-trash"></i></button>
+      </div>
+    </div>`).join('');
+}
+
+function removeDoc(id) {
+  if (!confirm('Delete this document record? (File stays in Drive)')) return;
+  google.script.run.withSuccessHandler(r => { if(r.success){ toast('Deleted','success'); loadDocumentsPage(); } }).deleteDocument(id);
+}
+
+function uploadDocFn() {
+  const fileInput = document.getElementById('doc-file');
+  if (!fileInput.files.length) return toast('Select a file','error');
+  const file = fileInput.files[0];
+  const reader = new FileReader();
+  const btn = document.getElementById('upload-doc-btn');
+  btn.disabled = true; btn.textContent = 'Uploading...';
+
+  reader.onload = function(e) {
+    const base64 = e.target.result.split(',')[1];
+    google.script.run.withSuccessHandler(r => {
+      btn.disabled = false; btn.textContent = 'Upload';
+      if (r.success) {
+        toast('Document uploaded','success');
+        closeModal('modal-upload-doc');
+        fileInput.value = '';
+        loadDocumentsPage();
+      } else toast(r.message||'Failed','error');
+    }).withFailureHandler(()=>{btn.disabled=false;btn.textContent='Upload';toast('Upload failed','error');})
+    .uploadDocument(base64, file.name, file.type, document.getElementById('doc-type').value, document.getElementById('doc-asset').value, document.getElementById('doc-notes').value);
+  };
+  reader.readAsDataURL(file);
+}
+
+/* ════ REPORTS PAGE ════ */
+function loadReportsPage() {
+  const monthSel = document.getElementById('report-month');
+  const yearSel = document.getElementById('report-year');
+  if (!monthSel.options.length) {
+    const months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+    monthSel.innerHTML = months.map((m,i)=>`<option value="${i+1}">${m}</option>`).join('');
+    monthSel.value = new Date().getMonth()+1;
+    const yr = new Date().getFullYear();
+    yearSel.innerHTML = [yr,yr-1,yr-2].map(y=>`<option value="${y}">${y}</option>`).join('');
+  }
+}
+
+function loadMonthlyReport() {
+  const month = document.getElementById('report-month').value;
+  const year = document.getElementById('report-year').value;
+  document.getElementById('report-content').innerHTML = `<div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Generating...</div>`;
+  google.script.run.withSuccessHandler(r => {
+    if (r.error) { toast(r.error,'error'); return; }
+    renderReport(r);
+  }).generateMonthlyReport(year, month);
+}
+
+function renderReport(r) {
+  document.getElementById('report-content').innerHTML = `
+    <div class="report-hero">
+      <div style="font-size:13px;opacity:.8;">${r.period} Report</div>
+      <div style="font-size:32px;font-weight:800;margin-top:6px;">৳ ${fmt(r.netWorth)}</div>
+      <div style="font-size:13px;opacity:.8;">Net Worth at end of period</div>
+    </div>
+    <div class="report-stat-grid">
+      <div class="report-stat"><div class="report-stat-val" style="color:#22C55E;">৳${fmt(r.income)}</div><div class="report-stat-label">Income</div></div>
+      <div class="report-stat"><div class="report-stat-val" style="color:#EF4444;">৳${fmt(r.expense)}</div><div class="report-stat-label">Expenses</div></div>
+      <div class="report-stat"><div class="report-stat-val" style="color:${r.profit>=0?'#22C55E':'#EF4444'}">৳${fmt(r.profit)}</div><div class="report-stat-label">Net Profit</div></div>
+      <div class="report-stat"><div class="report-stat-val">৳${fmt(r.passiveIncome)}</div><div class="report-stat-label">Passive Income</div></div>
+    </div>
+    <div class="dash-row">
+      <div class="card-panel">
+        <div class="panel-header"><span class="panel-title">🏆 Top Asset Activity</span></div>
+        ${r.topAssets.length ? r.topAssets.map(a=>`<div class="report-list-item"><span>${a.name}</span><span style="color:${a.net>=0?'#22C55E':'#EF4444'}">৳${fmt(a.net)}</span></div>`).join('') : '<div class="empty-state">No activity</div>'}
+      </div>
+      <div class="card-panel">
+        <div class="panel-header"><span class="panel-title">Goal Progress</span></div>
+        ${r.goals.length ? r.goals.map(g=>`<div class="report-list-item"><span>${g.name}</span><span>${g.pct}%</span></div>`).join('') : '<div class="empty-state">No goals</div>'}
+      </div>
+    </div>
+    <div class="card-panel">
+      <div class="panel-header"><span class="panel-title">Summary</span></div>
+      <div class="report-list-item"><span>Total Transactions</span><span>${r.transactionCount}</span></div>
+    </div>
+  `;
+}
+
+/* ════ BACKUP/EXPORT ════ */
+function downloadBackup(type) {
+  toast('Preparing export...','info');
+  if (type === 'json') {
+    google.script.run.withSuccessHandler(r => {
+      if (r.success) downloadFile(r.data, 'wealthos-backup-'+new Date().toISOString().split('T')[0]+'.json', 'application/json');
+      else toast(r.message||'Failed','error');
+    }).exportFullBackupJSON();
+  } else {
+    google.script.run.withSuccessHandler(r => {
+      if (r.success) downloadFile(r.data, 'transactions-'+new Date().toISOString().split('T')[0]+'.csv', 'text/csv');
+      else toast(r.message||'Failed','error');
+    }).exportTransactionsCSV();
+  }
+}
+
+function downloadFile(content, filename, mime) {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  toast('Downloaded!','success');
+}
+
+/* ════ ANALYTICS PAGE ════ */
+let _anCharts = {};
+function loadAnalyticsPage() { loadAnalytics(180); }
+
+function loadAnalytics(days, btn) {
+  if (btn) {
+    document.querySelectorAll('#page-analytics .filter-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+  google.script.run.withSuccessHandler(d => {
+    if (d.error) { toast(d.error,'error'); return; }
+    renderAnalytics(d);
+  }).getAnalyticsData(days);
+}
+
+function renderAnalytics(d) {
+  // Health Score
+  const circle = document.getElementById('health-score-circle');
+  circle.style.setProperty('--pct', d.health.score);
+  circle.innerHTML = `<span>${d.health.score}</span>`;
+
+  const bars = [
+    ['Diversification', d.health.diversification],
+    ['Liquidity', d.health.liquidity],
+    ['Cash Reserve', d.health.cashReserve],
+    ['Profitability', d.health.profitability],
+    ['Growth Trend', d.health.growthTrend]
+  ];
+  document.getElementById('health-bars').innerHTML = bars.map(([l,v])=>`
+    <div class="health-bar-row">
+      <div class="health-bar-label">${l}</div>
+      <div class="health-bar-bg"><div class="health-bar-fill" style="width:${v}%"></div></div>
+      <div class="health-bar-val">${v}</div>
+    </div>`).join('');
+
+  document.getElementById('health-recommendations').innerHTML =
+    d.health.recommendations.map(r=>`<div class="rec-item"><i class="fa-solid fa-lightbulb"></i> ${r}</div>`).join('');
+
+  const colors = ['#6366F1','#8B5CF6','#22C55E','#F59E0B','#EF4444','#06B6D4','#F97316','#A855F7','#14B8A6','#64748B'];
+
+  // Allocation
+  destroyChart('alloc');
+  const allocLabels = Object.keys(d.allocation), allocVals = Object.values(d.allocation);
+  if (allocLabels.length) {
+    _anCharts.alloc = new Chart(document.getElementById('an-chart-alloc'), {
+      type:'doughnut',
+      data:{labels:allocLabels, datasets:[{data:allocVals, backgroundColor:colors, borderWidth:0}]},
+      options:{responsive:true,maintainAspectRatio:false,cutout:'65%',plugins:{legend:{position:'right',labels:{color:'#94A3B8',font:{size:11}}}}}
+    });
+  } else document.getElementById('an-chart-alloc').parentElement.innerHTML = '<div class="empty-state"><i class="fa-solid fa-chart-pie"></i>No data</div>';
+
+  // Cash Flow
+  destroyChart('cashflow');
+  _anCharts.cashflow = new Chart(document.getElementById('an-chart-cashflow'), {
+    type:'bar',
+    data:{labels:d.cashFlow.map(m=>m.label), datasets:[
+      {label:'Inflow',data:d.cashFlow.map(m=>m.inflow),backgroundColor:'rgba(34,197,94,.7)',borderRadius:6},
+      {label:'Outflow',data:d.cashFlow.map(m=>m.outflow),backgroundColor:'rgba(239,68,68,.7)',borderRadius:6}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:'#94A3B8'}}},
+      scales:{x:{grid:{display:false},ticks:{color:'#64748B'}},y:{grid:{color:'rgba(255,255,255,.05)'},ticks:{color:'#64748B',callback:v=>'৳'+fmt(v)}}}}
+  });
+
+  // Income breakdown
+  destroyChart('income');
+  const incLabels=Object.keys(d.incomeBreak), incVals=Object.values(d.incomeBreak);
+  if(incLabels.length){
+    _anCharts.income = new Chart(document.getElementById('an-chart-income'),{
+      type:'pie',
+      data:{labels:incLabels,datasets:[{data:incVals,backgroundColor:colors,borderWidth:0}]},
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{color:'#94A3B8',font:{size:11}}}}}
+    });
+  } else document.getElementById('an-chart-income').parentElement.innerHTML='<div class="empty-state"><i class="fa-solid fa-coins"></i>No income data</div>';
+
+  // Expense breakdown
+  destroyChart('expense');
+  const expLabels=Object.keys(d.expenseBreak), expVals=Object.values(d.expenseBreak);
+  if(expLabels.length){
+    _anCharts.expense = new Chart(document.getElementById('an-chart-expense'),{
+      type:'pie',
+      data:{labels:expLabels,datasets:[{data:expVals,backgroundColor:colors,borderWidth:0}]},
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{color:'#94A3B8',font:{size:11}}}}}
+    });
+  } else document.getElementById('an-chart-expense').parentElement.innerHTML='<div class="empty-state"><i class="fa-solid fa-receipt"></i>No expense data</div>';
+
+  // Asset Ranking
+  document.getElementById('an-asset-ranking').innerHTML = d.ranking.length
+    ? d.ranking.map((a,i)=>`
+      <div class="rank-item">
+        <div class="rank-num">${i+1}</div>
+        <div class="rank-info"><div class="rank-name">${a.name}</div><div class="rank-sub">${a.category} · ৳${fmt(a.value)}</div></div>
+        <div class="rank-val" style="color:${a.roi>=0?'#22C55E':'#EF4444'}">${a.roi>=0?'+':''}${a.roi}%</div>
+      </div>`).join('')
+    : '<div class="empty-state"><i class="fa-solid fa-chart-bar"></i>No assets</div>';
+
+  // Wallet Ranking
+  document.getElementById('an-wallet-ranking').innerHTML = d.walletRank.length
+    ? d.walletRank.map((w,i)=>`
+      <div class="rank-item">
+        <div class="rank-num">${i+1}</div>
+        <div class="rank-info"><div class="rank-name">${w.name}</div><div class="rank-sub">${w.type}</div></div>
+        <div class="rank-val">৳${fmt(w.balance)}</div>
+      </div>`).join('')
+    : '<div class="empty-state"><i class="fa-solid fa-wallet"></i>No wallets</div>';
+}
+
+function destroyChart(key) {
+  if (_anCharts[key]) { _anCharts[key].destroy(); _anCharts[key]=null; }
+}
