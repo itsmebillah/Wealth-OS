@@ -5,6 +5,6 @@
   window.WEALTH_OS_CONFIG = {
     apiBase: typeof globalConfig.apiBase === "string" && globalConfig.apiBase
       ? globalConfig.apiBase
-      : legacyApiBase
+      : (legacyApiBase || "https://script.google.com/macros/s/AKfycbwCu7w0JOadOcu0ggRopHfTBkIktI65wrwJmtdGA0tfaSRZ_D4aLke4s2DNS54BYFGC/exec")
   };
 })();
