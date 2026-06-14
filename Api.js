@@ -6,6 +6,10 @@ function doPost(e) {
   return handleApiRequest_("POST", e);
 }
 
+function doOptions(e) {
+  return optionsResponse_();
+}
+
 function handleApiRequest_(method, e) {
   try {
     var route = getRoute_(e);
@@ -165,9 +169,23 @@ function jsonResponse_(payload, statusCode) {
     .setMimeType(ContentService.MimeType.JSON);
 }
 
+function optionsResponse_() {
+  return ContentService
+    .createTextOutput(JSON.stringify({
+      success: true,
+      data: null,
+      error: null,
+      meta: {
+        status: 204,
+        cors: getCorsHeaders_()
+      }
+    }))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
 function getCorsHeaders_() {
   return {
-    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Origin": "https://wealth-os-sooty-six.vercel.app",
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type"
   };

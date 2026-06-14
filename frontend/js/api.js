@@ -98,12 +98,15 @@
     var url = API_BASE + path + buildQueryString_(config, args);
     var options = {
       method: config.method,
-      headers: {
-        "Content-Type": "application/json"
-      }
+      headers: {}
     };
 
-    if (config.method !== "GET" && config.method !== "DELETE") {
+    if (config.method === "POST") {
+      // Apps Script web apps are more reliable with simple cross-origin POSTs.
+      options.headers["Content-Type"] = "text/plain;charset=UTF-8";
+      options.body = JSON.stringify(buildBody_(config, args));
+    } else if (config.method !== "GET" && config.method !== "DELETE") {
+      options.headers["Content-Type"] = "application/json";
       options.body = JSON.stringify(buildBody_(config, args));
     }
 
