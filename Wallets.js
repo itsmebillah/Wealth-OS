@@ -10,6 +10,8 @@ function getWalletsDetailed() {
       const wid = w[0];
 
 let balance = 0;
+let inFlow = 0;
+let outFlow = 0;
 
 txnData
   .filter(t => t[3] === wid)
@@ -17,11 +19,15 @@ txnData
     const type = t[4];
     const amt = parseFloat(t[5]) || 0;
     const fee = parseFloat(t[8]) || 0;
+    const txnDate = t[1] ? new Date(t[1]) : null;
+    const isRecent = txnDate && txnDate >= thirtyDaysAgo;
 
     if (["Deposit","Income","Dividend","Interest","Profit","Asset Sale","Sell","Bonus Share"].includes(type)) {
       balance += amt - fee;
+      if (isRecent) inFlow += amt;
     } else if (["Withdrawal","Expense","Buy","Asset Purchase","Maintenance Fee","Transfer"].includes(type)) {
       balance -= (amt + fee);
+      if (isRecent) outFlow += amt;
     }
   });
             return {
