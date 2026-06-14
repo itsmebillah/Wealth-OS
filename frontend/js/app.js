@@ -274,7 +274,8 @@ function renderDashboard(d) {
   const colors = ['#6366F1','#8B5CF6','#22C55E','#F59E0B','#EF4444','#06B6D4','#F97316','#A855F7','#14B8A6','#64748B'];
   if (_chartAlloc) _chartAlloc.destroy();
   if (allocLabels.length) {
-    _chartAlloc = new Chart(document.getElementById('chart-alloc'), {
+    const allocCanvas = ensureChartCanvas('chart-alloc');
+    if (allocCanvas) _chartAlloc = new Chart(allocCanvas, {
       type: 'doughnut',
       data: {
         labels: allocLabels,
@@ -289,7 +290,7 @@ function renderDashboard(d) {
       }
     });
   } else {
-    document.getElementById('chart-alloc').parentElement.innerHTML = '<div class="empty-state"><i class="fa-solid fa-chart-pie"></i>No assets yet</div>';
+    showChartEmptyState('chart-alloc', '<i class="fa-solid fa-chart-pie"></i>No assets yet');
   }
 
   // ── TREND CHART ──
@@ -417,6 +418,31 @@ function fmt(n) {
   return num.toFixed(0);
 }
 
+function ensureChartCanvas(canvasId) {
+  const canvas = document.getElementById(canvasId);
+  if (!canvas) return null;
+  canvas.style.display = '';
+  const parent = canvas.parentElement;
+  if (!parent) return canvas;
+  const emptyState = parent.querySelector(`[data-chart-empty="${canvasId}"]`);
+  if (emptyState) emptyState.remove();
+  return canvas;
+}
+
+function showChartEmptyState(canvasId, html) {
+  const canvas = document.getElementById(canvasId);
+  if (!canvas || !canvas.parentElement) return;
+  canvas.style.display = 'none';
+  let emptyState = canvas.parentElement.querySelector(`[data-chart-empty="${canvasId}"]`);
+  if (!emptyState) {
+    emptyState = document.createElement('div');
+    emptyState.className = 'empty-state';
+    emptyState.setAttribute('data-chart-empty', canvasId);
+    canvas.parentElement.appendChild(emptyState);
+  }
+  emptyState.innerHTML = html;
+}
+
 /* ════ INIT ════ */
 async function initAuthSession(){
   updateTopbarDate();
@@ -440,8 +466,6 @@ async function initAuthSession(){
     showErr('err-auth', error && error.message ? error.message : 'Supabase configuration is incomplete');
   }
 }
-
-window.addEventListener('load', initAuthSession);
 
 /* ════ ASSETS PAGE ════ */
 let _assetsData = [], _categories = [], _wallets = [], _activeAssetCat = '';
@@ -1268,12 +1292,13 @@ function renderAnalytics(d) {
   destroyChart('alloc');
   const allocLabels = Object.keys(d.allocation), allocVals = Object.values(d.allocation);
   if (allocLabels.length) {
-    _anCharts.alloc = new Chart(document.getElementById('an-chart-alloc'), {
+    const allocCanvas = ensureChartCanvas('an-chart-alloc');
+    if (allocCanvas) _anCharts.alloc = new Chart(allocCanvas, {
       type:'doughnut',
       data:{labels:allocLabels, datasets:[{data:allocVals, backgroundColor:colors, borderWidth:0}]},
       options:{responsive:true,maintainAspectRatio:false,cutout:'65%',plugins:{legend:{position:'right',labels:{color:'#94A3B8',font:{size:11}}}}}
     });
-  } else document.getElementById('an-chart-alloc').parentElement.innerHTML = '<div class="empty-state"><i class="fa-solid fa-chart-pie"></i>No data</div>';
+  } else showChartEmptyState('an-chart-alloc', '<i class="fa-solid fa-chart-pie"></i>No data');
 
   // Cash Flow
   destroyChart('cashflow');
@@ -1291,23 +1316,25 @@ function renderAnalytics(d) {
   destroyChart('income');
   const incLabels=Object.keys(d.incomeBreak), incVals=Object.values(d.incomeBreak);
   if(incLabels.length){
-    _anCharts.income = new Chart(document.getElementById('an-chart-income'),{
+    const incomeCanvas = ensureChartCanvas('an-chart-income');
+    if (incomeCanvas) _anCharts.income = new Chart(incomeCanvas,{
       type:'pie',
       data:{labels:incLabels,datasets:[{data:incVals,backgroundColor:colors,borderWidth:0}]},
       options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{color:'#94A3B8',font:{size:11}}}}}
     });
-  } else document.getElementById('an-chart-income').parentElement.innerHTML='<div class="empty-state"><i class="fa-solid fa-coins"></i>No income data</div>';
+  } else showChartEmptyState('an-chart-income', '<i class="fa-solid fa-coins"></i>No income data');
 
   // Expense breakdown
   destroyChart('expense');
   const expLabels=Object.keys(d.expenseBreak), expVals=Object.values(d.expenseBreak);
   if(expLabels.length){
-    _anCharts.expense = new Chart(document.getElementById('an-chart-expense'),{
+    const expenseCanvas = ensureChartCanvas('an-chart-expense');
+    if (expenseCanvas) _anCharts.expense = new Chart(expenseCanvas,{
       type:'pie',
       data:{labels:expLabels,datasets:[{data:expVals,backgroundColor:colors,borderWidth:0}]},
       options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{color:'#94A3B8',font:{size:11}}}}}
     });
-  } else document.getElementById('an-chart-expense').parentElement.innerHTML='<div class="empty-state"><i class="fa-solid fa-receipt"></i>No expense data</div>';
+  } else showChartEmptyState('an-chart-expense', '<i class="fa-solid fa-receipt"></i>No expense data');
 
   // Asset Ranking
   document.getElementById('an-asset-ranking').innerHTML = d.ranking.length
