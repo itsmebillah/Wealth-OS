@@ -535,6 +535,31 @@ html,body{height:100%;font-family:'Inter',sans-serif;background:var(--bg);color:
 }
 .empty-state i { font-size: 32px;
   opacity: .3; display: block; margin-bottom: 10px; }
+.empty-state-title{font-size:15px;font-weight:700;color:var(--text);margin-bottom:6px;}
+.empty-state-copy{max-width:420px;margin:0 auto 14px;line-height:1.5;}
+.empty-state-actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;}
+
+.setup-panel{
+  background:var(--card);border:1px solid var(--border);border-radius:var(--radius);
+  padding:18px;margin:0 0 20px;
+}
+.setup-panel-header{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:14px;}
+.setup-panel-title{font-size:17px;font-weight:700;margin-bottom:4px;}
+.setup-panel-copy{font-size:13px;color:var(--text-secondary);line-height:1.5;}
+.setup-steps{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;}
+.setup-step{
+  border:1px solid var(--border2);border-radius:10px;padding:14px;
+  display:flex;flex-direction:column;gap:10px;min-height:150px;
+}
+.setup-step.done{opacity:.72;}
+.setup-step-top{display:flex;align-items:center;gap:10px;}
+.setup-step-icon{
+  width:34px;height:34px;border-radius:9px;display:flex;align-items:center;justify-content:center;
+  background:rgba(99,102,241,.16);color:var(--primary);
+}
+.setup-step-name{font-size:14px;font-weight:700;color:var(--text);}
+.setup-step-copy{font-size:12px;color:var(--text-secondary);line-height:1.45;flex:1;}
+.setup-step .btn-primary,.setup-step .btn-secondary{width:100%;justify-content:center;}
 
 /* ═══════════════════════════════════════════
    NEW CUSTOM STYLES (ADDED FROM INLINE INPUT)
@@ -761,6 +786,7 @@ html,body{height:100%;font-family:'Inter',sans-serif;background:var(--bg);color:
   .goals-page-grid{grid-template-columns:repeat(2,1fr);}
   .docs-grid{grid-template-columns:repeat(2,1fr);}
   .report-stat-grid{grid-template-columns:repeat(2,1fr);}
+  .setup-steps{grid-template-columns:1fr;}
 }
 @media(max-width:768px){
   .hero-card{ flex-direction:column; gap:20px; padding:24px; }
