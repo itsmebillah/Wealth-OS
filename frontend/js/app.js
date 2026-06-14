@@ -1,62 +1,91 @@
 /* ════ STATE ════ */
-let _userId = "", _userName = "", _theme = "dark", _sidebarCollapsed = false;
+let _userId = "", _userName = "", _theme = "dark", _sidebarCollapsed = false, _authMode = "login";
 
 /* ════ AUTH ════ */
+document.getElementById('inp-email').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin();});
 document.getElementById('inp-pass').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin();});
+document.getElementById('inp-name').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin();});
 
-function doLogin(){
-  const pass = document.getElementById('inp-pass').value.trim();
-  if(!pass) return showErr('err-pass','Enter your password');
+function toggleAuthMode(event){
+  if(event) event.preventDefault();
+  _authMode = _authMode === 'login' ? 'signup' : 'login';
+  const signup = _authMode === 'signup';
+  document.getElementById('auth-name-group').style.display = signup ? 'block' : 'none';
+  document.getElementById('auth-subtitle').textContent = signup ? 'Create your Wealth OS account' : 'Sign in to your wealth dashboard';
+  document.getElementById('btn-login').textContent = signup ? 'Create Account' : 'Sign In';
+  document.getElementById('btn-auth-toggle').textContent = signup ? 'Back To Sign In' : 'Create Account';
+  hideErr('err-auth');
+}
+
+async function doLogin(){
+  const email = document.getElementById('inp-email').value.trim();
+  const pass = document.getElementById('inp-pass').value;
+  const fullName = document.getElementById('inp-name').value.trim();
+  if(!email) return showErr('err-auth','Enter your email');
+  if(!pass) return showErr('err-auth','Enter your password');
+  if(_authMode === 'signup' && !fullName) return showErr('err-auth','Enter your full name');
+
   const btn = document.getElementById('btn-login');
-  btn.disabled=true; btn.innerHTML='<span class="spinner"></span>Signing in...';
-  google.script.run
-    .withSuccessHandler(res=>{
-      btn.disabled=false; btn.innerHTML='Sign In';
-      if(res.success){
-        _userId=res.userId; _userName=res.name; _theme=res.theme||'dark';
-        document.getElementById('pin-sub').textContent='Hi '+res.name+'! Enter your 4-digit PIN';
-        showAuthScreen('s-pin');
-        document.getElementById('p1').focus();
-      } else showErr('err-pass', res.message||'Incorrect password');
-    })
-    .withFailureHandler(()=>{btn.disabled=false;btn.innerHTML='Sign In';showErr('err-pass','Connection error');})
-    .verifyPassword(pass);
+  const defaultText = _authMode === 'signup' ? 'Create Account' : 'Sign In';
+  btn.disabled = true;
+  btn.innerHTML = _authMode === 'signup' ? '<span class="spinner"></span>Creating account...' : '<span class="spinner"></span>Signing in...';
+
+  try {
+    if(_authMode === 'signup') {
+      const signup = await window.wealthSupabase.signUp(email, pass, fullName);
+      if(!signup.session) {
+        btn.disabled = false;
+        btn.textContent = defaultText;
+        showErr('err-auth','Account created. Confirm your email if required, then sign in.');
+        if(_authMode === 'signup') toggleAuthMode();
+        return;
+      }
+    } else {
+      await window.wealthSupabase.signIn(email, pass);
+    }
+
+    const profile = await window.wealthSupabase.getCurrentProfile(true);
+    btn.disabled = false;
+    btn.textContent = defaultText;
+    clearAuthForm();
+    hideErr('err-auth');
+    bootApp(profile);
+  } catch(error) {
+    btn.disabled = false;
+    btn.textContent = defaultText;
+    showErr('err-auth', error && error.message ? error.message : 'Authentication failed');
+  }
 }
 
-function doPin(){
-  const pin=['p1','p2','p3','p4'].map(id=>document.getElementById(id).value).join('');
-  if(pin.length!==4) return showErr('err-pin','Enter all 4 digits');
-  const btn=document.getElementById('btn-pin');
-  btn.disabled=true; btn.innerHTML='<span class="spinner"></span>Verifying...';
-  google.script.run
-    .withSuccessHandler(res=>{
-      btn.disabled=false; btn.innerHTML='Verify';
-      if(res.success){
-        sessionStorage.setItem('wos_uid',_userId);
-        sessionStorage.setItem('wos_name',_userName);
-        sessionStorage.setItem('wos_theme',_theme);
-        bootApp();
-      } else { clearPin(); showErr('err-pin',res.message||'Incorrect PIN'); }
-    })
-    .withFailureHandler(()=>{btn.disabled=false;btn.innerHTML='Verify';showErr('err-pin','Connection error');})
-    .verifyPin(_userId, pin);
+function clearAuthForm(){
+  ['inp-name','inp-email','inp-pass'].forEach(id => {
+    const el = document.getElementById(id);
+    if(el) el.value = '';
+  });
 }
 
-function pm(el,prevId,nextId){
-  el.classList.toggle('has-val',el.value!=='');
-  if(el.value&&nextId) document.getElementById(nextId).focus();
-  if(el.value&&!nextId) doPin();
+function showLoggedOutState(){
+  document.getElementById('app-wrapper').classList.remove('show');
+  document.getElementById('auth-wrapper').style.display='flex';
 }
-function pb(e,el,prevId){if(e.key==='Backspace'&&!el.value&&prevId)document.getElementById(prevId).focus();}
-function clearPin(){['p1','p2','p3','p4'].forEach(id=>{const e=document.getElementById(id);e.value='';e.classList.remove('has-val');});document.getElementById('p1').focus();}
-function showAuthScreen(id){document.querySelectorAll('.auth-screen').forEach(s=>s.classList.remove('show'));document.getElementById(id).classList.add('show');}
-function showErr(id,msg){const e=document.getElementById(id);e.textContent=msg;e.style.display='block';setTimeout(()=>e.style.display='none',4000);}
+
+function showErr(id,msg){const e=document.getElementById(id);e.textContent=msg;e.style.display='block';}
+function hideErr(id){const e=document.getElementById(id);if(e)e.style.display='none';}
 
 /* ════ BOOT APP ════ */
-function bootApp(){
-  _userId=sessionStorage.getItem('wos_uid')||_userId;
-  _userName=sessionStorage.getItem('wos_name')||_userName;
-  _theme=sessionStorage.getItem('wos_theme')||'dark';
+function bootApp(profile){
+  if(profile){
+    _userId = profile.id;
+    _userName = profile.full_name || 'User';
+    _theme = profile.theme || 'dark';
+    sessionStorage.setItem('wos_uid',_userId);
+    sessionStorage.setItem('wos_name',_userName);
+    sessionStorage.setItem('wos_theme',_theme);
+  } else {
+    _userId=sessionStorage.getItem('wos_uid')||_userId;
+    _userName=sessionStorage.getItem('wos_name')||_userName;
+    _theme=sessionStorage.getItem('wos_theme')||'dark';
+  }
   document.getElementById('auth-wrapper').style.display='none';
   document.getElementById('app-wrapper').classList.add('show');
   document.getElementById('user-name-display').textContent=_userName;
@@ -77,7 +106,7 @@ function applyTheme(t){
 function toggleTheme(){
   const next=_theme==='dark'?'light':'dark';
   applyTheme(next);
-  if(_userId) google.script.run.saveTheme(_userId,next);
+  if(_userId) window.wealthData.saveTheme(next).catch(()=>toast('Theme sync failed','error'));
 }
 
 /* ════ SIDEBAR ════ */
@@ -170,12 +199,14 @@ function globalSearch(q){
 
 /* ════ LOGOUT ════ */
 function doLogout(){
+  window.wealthSupabase.signOut().catch(()=>null);
   sessionStorage.clear();
-  document.getElementById('app-wrapper').classList.remove('show');
-  document.getElementById('auth-wrapper').style.display='flex';
-  document.getElementById('inp-pass').value='';
-  clearPin();
-  showAuthScreen('s-pass');
+  _userId = "";
+  _userName = "";
+  _theme = "dark";
+  clearAuthForm();
+  hideErr('err-auth');
+  showLoggedOutState();
   toast('Logged out','info');
 }
 
@@ -183,16 +214,15 @@ function doLogout(){
 let _dashData = null;
 let _chartAlloc = null, _chartTrend = null, _chartIncExp = null;
 
-function loadDashboard() {
-  
-  google.script.run
-    .withSuccessHandler(function(data) {
-      if (data.error) { toast('Dashboard error: ' + data.error, 'error'); return; }
-      _dashData = data;
-      renderDashboard(data);
-    })
-    .withFailureHandler(function(e) { toast('Failed to load dashboard', 'error'); })
-    .getDashboardData();
+async function loadDashboard() {
+  try {
+    const data = await window.wealthData.getDashboardData();
+    if (data.error) { toast('Dashboard error: ' + data.error, 'error'); return; }
+    _dashData = data;
+    renderDashboard(data);
+  } catch (error) {
+    toast(error && error.message ? error.message : 'Failed to load dashboard', 'error');
+  }
 }
 
 function renderDashboard(d) {
@@ -388,30 +418,51 @@ function fmt(n) {
 }
 
 /* ════ INIT ════ */
-window.addEventListener('load',()=>{
-  const uid=sessionStorage.getItem('wos_uid');
-  if(uid){ _userId=uid; bootApp(); }
+async function initAuthSession(){
   updateTopbarDate();
   checkMobile();
-});
+  showLoggedOutState();
+
+  try {
+    window.wealthSupabase.onAuthStateChange((event, session) => {
+      if(!session){
+        sessionStorage.clear();
+        _dashData = null;
+        showLoggedOutState();
+      }
+    });
+
+    const session = await window.wealthSupabase.getSession();
+    if(!session) return;
+    const profile = await window.wealthSupabase.getCurrentProfile(true);
+    if(profile) bootApp(profile);
+  } catch(error) {
+    showErr('err-auth', error && error.message ? error.message : 'Supabase configuration is incomplete');
+  }
+}
+
+window.addEventListener('load', initAuthSession);
 
 /* ════ ASSETS PAGE ════ */
 let _assetsData = [], _categories = [], _wallets = [], _activeAssetCat = '';
-function loadAssetsPage() {
-  google.script.run.withSuccessHandler(cats => {
-    _categories = cats;
+async function loadAssetsPage() {
+  try {
+    _categories = await window.wealthData.getCategories();
     populateAssetCategorySelect();
     renderAssetFilters();
-    loadAssetsList();
-  }).getCategories();
-  loadWalletsForSelects();
+    await Promise.all([loadAssetsList(), loadWalletsForSelects()]);
+  } catch (error) {
+    toast(error && error.message ? error.message : 'Failed to load assets', 'error');
+  }
 }
 
-function loadWalletsForSelects() {
-  google.script.run.withSuccessHandler(w => {
-    _wallets = w;
+async function loadWalletsForSelects() {
+  try {
+    _wallets = await window.wealthData.getWallets();
     populateWalletSelects();
-  }).getWallets();
+  } catch (error) {
+    toast(error && error.message ? error.message : 'Failed to load wallets', 'error');
+  }
 }
 
 function renderAssetFilters() {
@@ -426,13 +477,16 @@ function filterAssetCat(catId, el) {
   renderAssets();
 }
 
-function loadAssetsList() {
+async function loadAssetsList() {
   document.getElementById('assets-grid').innerHTML = `<div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Loading...</div>`;
-  google.script.run.withSuccessHandler(data => {
+  try {
+    const data = await window.wealthData.getAssets();
     if (data.error) { toast(data.error,'error'); return; }
     _assetsData = data;
     renderAssets();
-  }).getAssets();
+  } catch (error) {
+    toast(error && error.message ? error.message : 'Failed to load assets', 'error');
+  }
 }
 
 function renderAssets() {
@@ -462,14 +516,17 @@ function renderAssets() {
     </div>`).join('');
 }
 
-function toggleFav(id, el) {
-  google.script.run.withSuccessHandler(r => {
+async function toggleFav(id, el) {
+  try {
+    const r = await window.wealthData.toggleFavorite(id);
     if (r.success) {
       el.classList.toggle('active', r.favorite);
       el.querySelector('i').className = `fa-${r.favorite?'solid':'regular'} fa-star`;
       const a = _assetsData.find(x=>x.id===id); if(a) a.favorite = r.favorite;
     }
-  }).toggleFavorite(id);
+  } catch (error) {
+    toast(error && error.message ? error.message : 'Failed', 'error');
+  }
 }
 
 function populateAssetCategorySelect() {
@@ -511,7 +568,7 @@ function openAssetForm(assetId) {
   openModal('modal-add-asset');
 }
 
-function saveAsset() {
+async function saveAsset() {
   const id = document.getElementById('asset-id').value;
   const payload = {
     id: id,
@@ -532,7 +589,8 @@ function saveAsset() {
   const btn = document.getElementById('save-asset-btn');
   btn.disabled = true; btn.textContent = 'Saving...';
   const fn = id ? 'updateAsset' : 'addAsset';
-  google.script.run.withSuccessHandler(r => {
+  try {
+    const r = await window.wealthData[fn](payload);
     btn.disabled = false; btn.textContent = 'Save Asset';
     if (r.success) {
       toast(id ? 'Asset updated' : 'Asset added','success');
@@ -540,7 +598,10 @@ function saveAsset() {
       loadAssetsList();
       _dashData = null;
     } else toast(r.message || 'Failed','error');
-  }).withFailureHandler(()=>{btn.disabled=false;btn.textContent='Save Asset';toast('Error saving','error');})[fn](payload);
+  } catch (error) {
+    btn.disabled = false; btn.textContent = 'Save Asset';
+    toast(error && error.message ? error.message : 'Error saving','error');
+  }
 }
 
 /* ════ TRANSACTIONS PAGE ════ */
@@ -1272,3 +1333,524 @@ function renderAnalytics(d) {
 function destroyChart(key) {
   if (_anCharts[key]) { _anCharts[key].destroy(); _anCharts[key]=null; }
 }
+
+/* Supabase override layer */
+function showErr(id,msg){const e=document.getElementById(id);if(e){e.textContent=msg;e.style.display='block';}}
+function hideErr(id){const e=document.getElementById(id);if(e)e.style.display='none';}
+
+function toggleAuthMode(event){
+  if(event) event.preventDefault();
+  _authMode = _authMode === 'login' ? 'signup' : 'login';
+  const signup = _authMode === 'signup';
+  document.getElementById('auth-name-group').style.display = signup ? 'block' : 'none';
+  document.getElementById('auth-subtitle').textContent = signup ? 'Create your Wealth OS account' : 'Sign in to your wealth dashboard';
+  document.getElementById('btn-login').textContent = signup ? 'Create Account' : 'Sign In';
+  document.getElementById('btn-auth-toggle').textContent = signup ? 'Back To Sign In' : 'Create Account';
+  hideErr('err-auth');
+}
+
+function clearAuthForm(){
+  ['inp-name','inp-email','inp-pass'].forEach(id => {
+    const el = document.getElementById(id);
+    if(el) el.value = '';
+  });
+}
+
+function showLoggedOutState(){
+  document.getElementById('app-wrapper').classList.remove('show');
+  document.getElementById('auth-wrapper').style.display = 'flex';
+}
+
+async function doLogin(){
+  const email = document.getElementById('inp-email').value.trim();
+  const pass = document.getElementById('inp-pass').value;
+  const fullName = document.getElementById('inp-name').value.trim();
+  if(!email) return showErr('err-auth','Enter your email');
+  if(!pass) return showErr('err-auth','Enter your password');
+  if(_authMode === 'signup' && !fullName) return showErr('err-auth','Enter your full name');
+
+  const btn = document.getElementById('btn-login');
+  const defaultText = _authMode === 'signup' ? 'Create Account' : 'Sign In';
+  btn.disabled = true;
+  btn.innerHTML = _authMode === 'signup' ? '<span class="spinner"></span>Creating account...' : '<span class="spinner"></span>Signing in...';
+
+  try {
+    if(_authMode === 'signup') {
+      const signup = await window.wealthSupabase.signUp(email, pass, fullName);
+      if(!signup.session) {
+        btn.disabled = false;
+        btn.textContent = defaultText;
+        showErr('err-auth','Account created. Confirm your email if required, then sign in.');
+        if(_authMode === 'signup') toggleAuthMode();
+        return;
+      }
+    } else {
+      await window.wealthSupabase.signIn(email, pass);
+    }
+    const profile = await window.wealthSupabase.getCurrentProfile(true);
+    btn.disabled = false;
+    btn.textContent = defaultText;
+    clearAuthForm();
+    hideErr('err-auth');
+    bootApp(profile);
+  } catch(error) {
+    btn.disabled = false;
+    btn.textContent = defaultText;
+    showErr('err-auth', error && error.message ? error.message : 'Authentication failed');
+  }
+}
+
+function bootApp(profile){
+  if(profile){
+    _userId = profile.id;
+    _userName = profile.full_name || 'User';
+    _theme = profile.theme || 'dark';
+    sessionStorage.setItem('wos_uid',_userId);
+    sessionStorage.setItem('wos_name',_userName);
+    sessionStorage.setItem('wos_theme',_theme);
+  } else {
+    _userId=sessionStorage.getItem('wos_uid')||_userId;
+    _userName=sessionStorage.getItem('wos_name')||_userName;
+    _theme=sessionStorage.getItem('wos_theme')||'dark';
+  }
+  document.getElementById('auth-wrapper').style.display='none';
+  document.getElementById('app-wrapper').classList.add('show');
+  document.getElementById('user-name-display').textContent=_userName;
+  document.getElementById('user-avatar').textContent=(_userName||'U')[0].toUpperCase();
+  applyTheme(_theme);
+  updateTopbarDate();
+  checkMobile();
+  showPage('dashboard');
+}
+
+function toggleTheme(){
+  const next=_theme==='dark'?'light':'dark';
+  applyTheme(next);
+  if(_userId) window.wealthData.saveTheme(next).catch(()=>toast('Theme sync failed','error'));
+}
+
+function doLogout(){
+  window.wealthSupabase.signOut().catch(()=>null);
+  sessionStorage.clear();
+  _userId = "";
+  _userName = "";
+  _theme = "dark";
+  clearAuthForm();
+  hideErr('err-auth');
+  showLoggedOutState();
+  toast('Logged out','info');
+}
+
+async function loadDashboard() {
+  try {
+    const data = await window.wealthData.getDashboardData();
+    if (data.error) { toast('Dashboard error: ' + data.error, 'error'); return; }
+    _dashData = data;
+    renderDashboard(data);
+  } catch (error) {
+    toast(error && error.message ? error.message : 'Failed to load dashboard', 'error');
+  }
+}
+
+async function loadAssetsPage() {
+  try {
+    _categories = await window.wealthData.getCategories();
+    populateAssetCategorySelect();
+    renderAssetFilters();
+    await Promise.all([loadAssetsList(), loadWalletsForSelects()]);
+  } catch (error) {
+    toast(error && error.message ? error.message : 'Failed to load assets','error');
+  }
+}
+
+async function loadWalletsForSelects() {
+  try {
+    _wallets = await window.wealthData.getWallets();
+    populateWalletSelects();
+  } catch (error) {
+    toast(error && error.message ? error.message : 'Failed to load wallets','error');
+  }
+}
+
+async function loadAssetsList() {
+  document.getElementById('assets-grid').innerHTML = `<div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Loading...</div>`;
+  try {
+    const data = await window.wealthData.getAssets();
+    if (data.error) { toast(data.error,'error'); return; }
+    _assetsData = data;
+    renderAssets();
+  } catch (error) {
+    toast(error && error.message ? error.message : 'Failed to load assets','error');
+  }
+}
+
+async function toggleFav(id, el) {
+  try {
+    const r = await window.wealthData.toggleFavorite(id);
+    if (r.success) {
+      el.classList.toggle('active', r.favorite);
+      el.querySelector('i').className = `fa-${r.favorite?'solid':'regular'} fa-star`;
+      const a = _assetsData.find(x=>x.id===id); if(a) a.favorite = r.favorite;
+    }
+  } catch (error) {
+    toast(error && error.message ? error.message : 'Failed','error');
+  }
+}
+
+async function loadTransactionsPage() {
+  try {
+    _txnTypes = await window.wealthData.getTransactionTypes();
+    document.getElementById('txn-type-filter').innerHTML =
+      '<option value="">All Types</option>' + _txnTypes.map(t=>`<option value="${t}">${t}</option>`).join('');
+    document.getElementById('txn-type').innerHTML = _txnTypes.map(t=>`<option value="${t}">${t}</option>`).join('');
+    if (!_categories.length) _categories = await window.wealthData.getCategories();
+    if (!_wallets.length) await loadWalletsForSelects();
+    if (!_assetsData.length) _assetsData = await window.wealthData.getAssets();
+    document.getElementById('txn-asset').innerHTML = '<option value="">â€” None â€”</option>' +
+      _assetsData.filter(a=>a.status!=='Archived').map(a=>`<option value="${a.id}">${a.name}</option>`).join('');
+    loadTransactionsList();
+  } catch (error) {
+    toast(error && error.message ? error.message : 'Failed to load transactions','error');
+  }
+}
+
+async function loadTransactionsList() {
+  const filters = {
+    type: document.getElementById('txn-type-filter').value,
+    search: document.getElementById('txn-search').value
+  };
+  document.getElementById('txn-table-body').innerHTML = `<tr><td colspan="7" class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Loading...</td></tr>`;
+  try {
+    const data = await window.wealthData.getTransactions(filters);
+    if (data.error) { toast(data.error,'error'); return; }
+    renderTransactions(data);
+  } catch (error) {
+    toast(error && error.message ? error.message : 'Failed to load transactions','error');
+  }
+}
+
+async function removeTxn(id) {
+  if (!confirm('Delete this transaction? This will also reverse the wallet balance.')) return;
+  try {
+    const r = await window.wealthData.deleteTransaction(id);
+    if (r.success) { toast('Deleted','success'); loadTransactionsList(); _dashData = null; }
+    else toast(r.message||'Failed','error');
+  } catch (error) {
+    toast(error && error.message ? error.message : 'Failed','error');
+  }
+}
+
+async function saveTransaction() {
+  const payload = {
+    transactionDate: document.getElementById('txn-date').value,
+    assetId: document.getElementById('txn-asset').value,
+    walletId: document.getElementById('txn-wallet').value,
+    toWalletId: document.getElementById('txn-to-wallet').value,
+    transactionType: document.getElementById('txn-type').value,
+    amount: document.getElementById('txn-amount').value || 0,
+    fee: document.getElementById('txn-fee').value || 0,
+    tax: document.getElementById('txn-tax').value || 0,
+    description: document.getElementById('txn-desc').value
+  };
+  if (!payload.amount || payload.amount <= 0) return toast('Enter a valid amount','error');
+
+  const btn = document.getElementById('save-txn-btn');
+  btn.disabled = true; btn.textContent = 'Saving...';
+  try {
+    const r = await window.wealthData.addTransaction(payload);
+    btn.disabled = false; btn.textContent = 'Save Transaction';
+    if (r.success) {
+      toast('Transaction saved','success');
+      closeModal('modal-add-txn');
+      loadTransactionsList();
+      _dashData = null;
+    } else toast(r.message||'Failed','error');
+  } catch (error) {
+    btn.disabled = false; btn.textContent = 'Save Transaction';
+    toast(error && error.message ? error.message : 'Error','error');
+  }
+}
+
+async function loadWalletsPage() {
+  document.getElementById('wallets-grid').innerHTML = `<div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Loading...</div>`;
+  try {
+    const data = await window.wealthData.getWalletsDetailed();
+    if (data.error) { toast(data.error,'error'); return; }
+    renderWallets(data);
+    loadWalletsForSelects();
+  } catch (error) {
+    toast(error && error.message ? error.message : 'Failed to load wallets','error');
+  }
+}
+
+async function saveWallet() {
+  const payload = {
+    name: document.getElementById('wallet-name').value.trim(),
+    type: document.getElementById('wallet-type').value,
+    balance: document.getElementById('wallet-balance').value || 0,
+    notes: document.getElementById('wallet-notes').value
+  };
+  if (!payload.name) return toast('Wallet name required','error');
+  try {
+    const r = await window.wealthData.addWallet(payload);
+    if (r.success) {
+      toast('Wallet added','success');
+      closeModal('modal-add-wallet');
+      ['wallet-name','wallet-balance','wallet-notes'].forEach(id=>document.getElementById(id).value='');
+      loadWalletsPage();
+      _dashData = null;
+    } else toast(r.message||'Failed','error');
+  } catch (error) {
+    toast(error && error.message ? error.message : 'Failed','error');
+  }
+}
+
+async function loadGoalsPage() {
+  document.getElementById('goals-page-grid').innerHTML = `<div class="empty-state" style="grid-column:1/-1;"><i class="fa-solid fa-spinner fa-spin"></i>Loading...</div>`;
+  try {
+    const data = await window.wealthData.getGoals();
+    if (data.error) { toast(data.error,'error'); return; }
+    _goalsData = data;
+    renderGoalsPage();
+  } catch (error) {
+    toast(error && error.message ? error.message : 'Failed to load goals','error');
+  }
+}
+
+async function quickAddToGoal(goalId) {
+  const amt = prompt('Add amount to this goal (à§³):');
+  if (!amt || isNaN(amt) || amt<=0) return;
+  try {
+    const r = await window.wealthData.addToGoal(goalId, amt);
+    if (r.success) { toast('Goal updated','success'); loadGoalsPage(); }
+    else toast('Failed','error');
+  } catch (error) {
+    toast(error && error.message ? error.message : 'Failed','error');
+  }
+}
+
+async function saveGoal() {
+  const id = document.getElementById('goal-id').value;
+  const payload = {
+    id: id,
+    name: document.getElementById('goal-name').value.trim(),
+    target: document.getElementById('goal-target').value || 0,
+    current: document.getElementById('goal-current').value || 0,
+    targetDate: document.getElementById('goal-date').value,
+    priority: document.getElementById('goal-priority').value,
+    notes: document.getElementById('goal-notes').value
+  };
+  if (!payload.name) return toast('Goal name required','error');
+  const fn = id ? 'updateGoal' : 'addGoal';
+  try {
+    const r = await window.wealthData[fn](payload);
+    if (r.success) {
+      toast(id?'Goal updated':'Goal added','success');
+      closeModal('modal-add-goal');
+      loadGoalsPage();
+      _dashData = null;
+    } else toast(r.message||'Failed','error');
+  } catch (error) {
+    toast(error && error.message ? error.message : 'Failed','error');
+  }
+}
+
+async function loadRecurringPage() {
+  if (!_txnTypes.length) _txnTypes = await window.wealthData.getTransactionTypes();
+  document.getElementById('rule-type').innerHTML = _txnTypes.map(t=>`<option value="${t}">${t}</option>`).join('');
+  if (!_wallets.length) await loadWalletsForSelects();
+  else document.getElementById('rule-wallet').innerHTML = _wallets.map(w=>`<option value="${w.id}">${w.name}</option>`).join('');
+  if (_assetsData.length) {
+    document.getElementById('rule-asset').innerHTML = '<option value="">â€” None â€”</option>' +
+      _assetsData.filter(a=>a.status!=='Archived').map(a=>`<option value="${a.id}">${a.name}</option>`).join('');
+  } else {
+    _assetsData = await window.wealthData.getAssets();
+    document.getElementById('rule-asset').innerHTML = '<option value="">â€” None â€”</option>' +
+      _assetsData.filter(a=>a.status!=='Archived').map(a=>`<option value="${a.id}">${a.name}</option>`).join('');
+  }
+  document.getElementById('rules-table-body').innerHTML = `<tr><td colspan="8" class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Loading...</td></tr>`;
+  const data = await window.wealthData.getRecurringRules();
+  if (data.error) { toast(data.error,'error'); return; }
+  renderRules(data);
+}
+
+async function toggleRule(id, el) {
+  const r = await window.wealthData.toggleRuleStatus(id);
+  if (r.success) el.className = `status-toggle ${r.status==='Active'?'active':'inactive'}`;
+  else if (r.message) toast(r.message,'error');
+}
+
+async function removeRule(id) {
+  if (!confirm('Delete this recurring rule?')) return;
+  const r = await window.wealthData.deleteRecurringRule(id);
+  if (r.success) { toast('Deleted','success'); loadRecurringPage(); }
+  else if (r.message) toast(r.message,'error');
+}
+
+async function saveRule() {
+  const payload = {
+    name: document.getElementById('rule-name').value.trim(),
+    type: document.getElementById('rule-type').value,
+    assetId: document.getElementById('rule-asset').value,
+    walletId: document.getElementById('rule-wallet').value,
+    amount: document.getElementById('rule-amount').value || 0,
+    frequency: document.getElementById('rule-frequency').value,
+    startDate: document.getElementById('rule-start').value,
+    endDate: document.getElementById('rule-end').value,
+    autoGenerate: document.getElementById('rule-autogen').checked,
+    autoConfirm: document.getElementById('rule-autoconfirm').checked
+  };
+  if (!payload.name || !payload.amount) return toast('Name and amount required','error');
+  const r = await window.wealthData.addRecurringRule(payload);
+  if (r.success) { toast('Rule added','success'); closeModal('modal-add-rule'); loadRecurringPage(); }
+  else toast(r.message||'Failed','error');
+}
+
+async function runAutomationNow() {
+  toast('Running automation...','info');
+  const r = await window.wealthData.runRecurringAutomation();
+  if (r.success) { toast(`Generated ${r.generated} transaction(s)`,'success'); loadRecurringPage(); _dashData=null; }
+  else toast(r.message||'Failed','error');
+}
+
+async function openAssetDetail(assetId) {
+  document.getElementById('ad-title').textContent = 'Loading...';
+  document.getElementById('ad-body').innerHTML = `<div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Loading...</div>`;
+  openModal('modal-asset-detail');
+  try {
+    const d = await window.wealthData.getAssetDetail(assetId);
+    if (d.error) { toast(d.error,'error'); return; }
+    renderAssetDetail(d);
+  } catch (error) {
+    toast(error && error.message ? error.message : 'Failed to load asset detail','error');
+  }
+}
+
+async function addAssetNoteFn(assetId) {
+  const text = document.getElementById('ad-note-input').value.trim();
+  if (!text) return;
+  const r = await window.wealthData.addAssetNote(assetId, text);
+  if (r.success) { toast('Note added','success'); openAssetDetail(assetId); }
+  else toast(r.message||'Failed','error');
+}
+
+async function loadNotificationsPage() {
+  document.getElementById('notif-list').innerHTML = `<div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Loading...</div>`;
+  const data = await window.wealthData.getNotifications();
+  if (data.error) { toast(data.error,'error'); return; }
+  _notifData = data;
+  renderNotifications();
+}
+
+async function markRead(id) {
+  const r = await window.wealthData.markNotificationRead(id);
+  if(r.success) loadNotificationsPage(); else if(r.message) toast(r.message,'error');
+}
+async function markAllNotifRead() {
+  const r = await window.wealthData.markAllRead();
+  if(r.success){ toast('All marked read','success'); loadNotificationsPage(); _dashData=null;} else if(r.message) toast(r.message,'error');
+}
+async function removeNotif(id) {
+  const r = await window.wealthData.deleteNotification(id);
+  if(r.success) loadNotificationsPage(); else if(r.message) toast(r.message,'error');
+}
+async function genSmartNotifs() {
+  toast('Generating notifications...','info');
+  const r = await window.wealthData.generateSmartNotifications();
+  if (r.success) { toast(`${r.created} new notification(s)`,'success'); loadNotificationsPage(); }
+  else toast(r.message||'Failed','error');
+}
+
+async function loadDocumentsPage() {
+  document.getElementById('docs-grid').innerHTML = `<div class="empty-state" style="grid-column:1/-1;"><i class="fa-solid fa-spinner fa-spin"></i>Loading...</div>`;
+  const data = await window.wealthData.getDocuments();
+  if (data.error) { toast(data.error,'error'); return; }
+  _docsData = data;
+  renderDocuments();
+  if (_assetsData.length) {
+    document.getElementById('doc-asset').innerHTML = '<option value="">â€” None â€”</option>' +
+      _assetsData.filter(a=>a.status!=='Archived').map(a=>`<option value="${a.id}">${a.name}</option>`).join('');
+  } else {
+    _assetsData = await window.wealthData.getAssets();
+    document.getElementById('doc-asset').innerHTML = '<option value="">â€” None â€”</option>' +
+      _assetsData.filter(a=>a.status!=='Archived').map(a=>`<option value="${a.id}">${a.name}</option>`).join('');
+  }
+}
+
+async function removeDoc(id) {
+  if (!confirm('Delete this document record?')) return;
+  const r = await window.wealthData.deleteDocument(id);
+  if(r.success){ toast('Deleted','success'); loadDocumentsPage(); }
+  else toast(r.message||'Failed','error');
+}
+
+async function uploadDocFn() {
+  const fileInput = document.getElementById('doc-file');
+  if (!fileInput.files.length) return toast('Select a file','error');
+  const file = fileInput.files[0];
+  const reader = new FileReader();
+  const btn = document.getElementById('upload-doc-btn');
+  btn.disabled = true; btn.textContent = 'Uploading...';
+
+  reader.onload = async function(e) {
+    const base64 = e.target.result.split(',')[1];
+    const r = await window.wealthData.uploadDocument(base64, file.name, file.type, document.getElementById('doc-type').value, document.getElementById('doc-asset').value, document.getElementById('doc-notes').value);
+    btn.disabled = false; btn.textContent = 'Upload';
+    if (r.success) {
+      toast('Document uploaded','success');
+      closeModal('modal-upload-doc');
+      fileInput.value = '';
+      loadDocumentsPage();
+    } else toast(r.message||'Failed','error');
+  };
+  reader.readAsDataURL(file);
+}
+
+async function loadMonthlyReport() {
+  const month = document.getElementById('report-month').value;
+  const year = document.getElementById('report-year').value;
+  document.getElementById('report-content').innerHTML = `<div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Generating...</div>`;
+  const r = await window.wealthData.generateMonthlyReport(year, month);
+  if (r.error) { toast(r.error,'error'); return; }
+  renderReport(r);
+}
+
+async function downloadBackup(type) {
+  toast('Preparing export...','info');
+  const r = type === 'json'
+    ? await window.wealthData.exportFullBackupJSON()
+    : await window.wealthData.exportTransactionsCSV();
+  if (r.success) downloadFile(r.data, type === 'json' ? 'wealthos-backup-'+new Date().toISOString().split('T')[0]+'.json' : 'transactions-'+new Date().toISOString().split('T')[0]+'.csv', type === 'json' ? 'application/json' : 'text/csv');
+  else toast(r.message||'Failed','error');
+}
+
+async function loadAnalytics(days, btn) {
+  if (btn) {
+    document.querySelectorAll('#page-analytics .filter-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+  const d = await window.wealthData.getAnalyticsData(days);
+  if (d.error) { toast(d.error,'error'); return; }
+  renderAnalytics(d);
+}
+
+window.addEventListener('load', async () => {
+  updateTopbarDate();
+  checkMobile();
+  showLoggedOutState();
+  try {
+    window.wealthSupabase.onAuthStateChange((event, session) => {
+      if(!session){
+        sessionStorage.clear();
+        _dashData = null;
+        showLoggedOutState();
+      }
+    });
+    const session = await window.wealthSupabase.getSession();
+    if(!session) return;
+    const profile = await window.wealthSupabase.getCurrentProfile(true);
+    if(profile) bootApp(profile);
+  } catch (error) {
+    showErr('err-auth', error && error.message ? error.message : 'Supabase configuration is incomplete');
+  }
+});

@@ -1,0 +1,1050 @@
+(function () {
+  var config = window.WEALTH_OS_CONFIG || {};
+  var supabaseUrl = typeof config.supabaseUrl === "string" ? config.supabaseUrl.trim() : "";
+  var supabaseAnonKey = typeof config.supabaseAnonKey === "string" ? config.supabaseAnonKey.trim() : "";
+  var client = null;
+  var cachedProfile = null;
+
+  var WALLET_TYPE_LABELS = { bank: "Bank", mfs: "MFS", cash: "Cash", broker: "Broker" };
+  var STATUS_LABELS = { active: "Active", archived: "Archived", inactive: "Inactive", matured: "Matured", sold: "Sold", closed: "Closed", completed: "Completed", cancelled: "Cancelled" };
+  var PRIORITY_LABELS = { low: "Low", medium: "Medium", high: "High" };
+  var RISK_LABELS = { low: "Low", medium: "Medium", high: "High" };
+  var TRANSACTION_LABELS = {
+    deposit: "Deposit",
+    withdrawal: "Withdrawal",
+    transfer: "Transfer",
+    buy: "Buy",
+    sell: "Sell",
+    dividend: "Dividend",
+    interest: "Interest",
+    expense: "Expense",
+    income: "Income",
+    maintenance_fee: "Maintenance Fee",
+    profit: "Profit",
+    adjustment: "Adjustment",
+    valuation_update: "Valuation Update",
+    bonus_share: "Bonus Share",
+    rights_share: "Rights Share",
+    asset_purchase: "Asset Purchase",
+    asset_sale: "Asset Sale"
+  };
+  var TRANSACTION_TYPES = Object.keys(TRANSACTION_LABELS);
+  var TRANSACTION_TYPE_LOOKUP = Object.keys(TRANSACTION_LABELS).reduce(function (acc, key) {
+    acc[TRANSACTION_LABELS[key]] = key;
+    return acc;
+  }, {});
+  var INCOME_TYPES = {
+    deposit: true,
+    income: true,
+    dividend: true,
+    interest: true,
+    profit: true,
+    asset_sale: true,
+    sell: true,
+    bonus_share: true
+  };
+  var EXPENSE_TYPES = {
+    withdrawal: true,
+    expense: true,
+    buy: true,
+    asset_purchase: true,
+    maintenance_fee: true,
+    transfer: true
+  };
+
+  if (window.supabase && supabaseUrl && supabaseAnonKey) {
+    client = window.supabase.createClient(supabaseUrl, supabaseAnonKey, {
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: true
+      }
+    });
+  }
+
+  function ensureClient() {
+    if (!client) {
+      throw new Error("Supabase is not configured. Add WEALTH_OS_CONFIG.supabaseAnonKey in frontend/js/config.js or at runtime.");
+    }
+    return client;
+  }
+
+  function pendingResult(message) {
+    return Promise.resolve({ success: false, message: message || "Migration pending." });
+  }
+
+  function toIsoDate(value) {
+    if (!value) return "";
+    var date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "";
+    return date.toISOString().split("T")[0];
+  }
+
+  function formatDisplayDate(value, withTime) {
+    if (!value) return "";
+    var date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "";
+    return date.toLocaleDateString("en-GB", withTime ? {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit"
+    } : {
+      day: "2-digit",
+      month: "short",
+      year: "numeric"
+    });
+  }
+
+  function titleCase(value) {
+    if (!value) return "";
+    return String(value)
+      .split("_")
+      .map(function (part) { return part.charAt(0).toUpperCase() + part.slice(1); })
+      .join(" ");
+  }
+
+  function displayStatus(value) {
+    return STATUS_LABELS[value] || titleCase(value);
+  }
+
+  function displayPriority(value) {
+    return PRIORITY_LABELS[value] || titleCase(value);
+  }
+
+  function displayRisk(value) {
+    return RISK_LABELS[value] || titleCase(value);
+  }
+
+  function displayWalletType(value) {
+    return WALLET_TYPE_LABELS[value] || titleCase(value);
+  }
+
+  function displayTransactionType(value) {
+    return TRANSACTION_LABELS[value] || titleCase(value);
+  }
+
+  function parseTags(value) {
+    if (Array.isArray(value)) return value;
+    if (typeof value !== "string" || !value.trim()) return [];
+    return value.split(",").map(function (tag) { return tag.trim(); }).filter(Boolean);
+  }
+
+  function deriveFullName(user, fallbackName) {
+    if (fallbackName) return fallbackName.trim();
+    if (user && user.user_metadata && typeof user.user_metadata.full_name === "string" && user.user_metadata.full_name.trim()) {
+      return user.user_metadata.full_name.trim();
+    }
+    if (user && typeof user.email === "string" && user.email.indexOf("@") > 0) {
+      return user.email.split("@")[0];
+    }
+    return "User";
+  }
+
+  async function getSession() {
+    var sb = ensureClient();
+    var response = await sb.auth.getSession();
+    if (response.error) throw response.error;
+    return response.data.session;
+  }
+
+  async function getUser() {
+    var session = await getSession();
+    return session ? session.user : null;
+  }
+
+  async function ensureProfile(user, options) {
+    var sb = ensureClient();
+    var fullName = deriveFullName(user, options && options.fullName);
+    var profileResponse = await sb
+      .from("users")
+      .select("id, auth_user_id, full_name, email, theme, status")
+      .eq("auth_user_id", user.id)
+      .maybeSingle();
+
+    if (profileResponse.error) throw profileResponse.error;
+
+    if (profileResponse.data) {
+      cachedProfile = profileResponse.data;
+      return cachedProfile;
+    }
+
+    var insertResponse = await sb
+      .from("users")
+      .insert({
+        auth_user_id: user.id,
+        full_name: fullName,
+        email: user.email,
+        theme: "dark",
+        status: "active"
+      })
+      .select("id, auth_user_id, full_name, email, theme, status")
+      .single();
+
+    if (insertResponse.error) throw insertResponse.error;
+    cachedProfile = insertResponse.data;
+    return cachedProfile;
+  }
+
+  async function getCurrentProfile(forceReload) {
+    if (!forceReload && cachedProfile) return cachedProfile;
+
+    var user = await getUser();
+    if (!user) return null;
+
+    return ensureProfile(user);
+  }
+
+  async function signIn(email, password) {
+    var sb = ensureClient();
+    var response = await sb.auth.signInWithPassword({ email: email, password: password });
+    if (response.error) throw response.error;
+    await ensureProfile(response.data.user);
+    return response.data;
+  }
+
+  async function signUp(email, password, fullName) {
+    var sb = ensureClient();
+    var response = await sb.auth.signUp({
+      email: email,
+      password: password,
+      options: {
+        data: {
+          full_name: fullName
+        }
+      }
+    });
+
+    if (response.error) throw response.error;
+
+    if (response.data.user) {
+      await ensureProfile(response.data.user, { fullName: fullName });
+    }
+
+    return response.data;
+  }
+
+  async function signOut() {
+    var sb = ensureClient();
+    cachedProfile = null;
+    var response = await sb.auth.signOut();
+    if (response.error) throw response.error;
+  }
+
+  function onAuthStateChange(callback) {
+    var sb = ensureClient();
+    return sb.auth.onAuthStateChange(callback);
+  }
+
+  async function saveTheme(theme) {
+    var sb = ensureClient();
+    var profile = await getCurrentProfile();
+    if (!profile) throw new Error("No user profile found.");
+    var response = await sb
+      .from("users")
+      .update({ theme: theme })
+      .eq("id", profile.id)
+      .select("id, auth_user_id, full_name, email, theme, status")
+      .single();
+    if (response.error) throw response.error;
+    cachedProfile = response.data;
+    return { success: true };
+  }
+
+  async function getCategories() {
+    var sb = ensureClient();
+    var response = await sb
+      .from("asset_categories")
+      .select("id, name, icon, sort_order, status")
+      .eq("status", "active")
+      .order("sort_order", { ascending: true })
+      .order("name", { ascending: true });
+    if (response.error) throw response.error;
+    return (response.data || []).map(function (row) {
+      return {
+        id: row.id,
+        name: row.name,
+        icon: row.icon || "📦"
+      };
+    });
+  }
+
+  async function getWalletRows() {
+    var sb = ensureClient();
+    var profile = await getCurrentProfile();
+    if (!profile) return [];
+    var response = await sb
+      .from("wallets")
+      .select("id, name, wallet_type, opening_balance, currency_code, notes, status, created_at")
+      .eq("user_id", profile.id)
+      .order("created_at", { ascending: true });
+    if (response.error) throw response.error;
+    return response.data || [];
+  }
+
+  async function getAssetRows() {
+    var sb = ensureClient();
+    var profile = await getCurrentProfile();
+    if (!profile) return [];
+    var response = await sb
+      .from("assets")
+      .select("id, category_id, name, purchase_date, purchase_value, current_value, status, risk_level, notes, tags, is_favorite, created_at")
+      .eq("user_id", profile.id)
+      .order("created_at", { ascending: false });
+    if (response.error) throw response.error;
+    return response.data || [];
+  }
+
+  async function getGoalRows() {
+    var sb = ensureClient();
+    var profile = await getCurrentProfile();
+    if (!profile) return [];
+    var response = await sb
+      .from("goals")
+      .select("id, name, target_amount, current_amount, target_date, priority, notes, status, created_at")
+      .eq("user_id", profile.id)
+      .order("created_at", { ascending: false });
+    if (response.error) throw response.error;
+    return response.data || [];
+  }
+
+  async function getTransactionRows() {
+    var sb = ensureClient();
+    var profile = await getCurrentProfile();
+    if (!profile) return [];
+    var response = await sb
+      .from("transactions")
+      .select("id, wallet_id, to_wallet_id, asset_id, transaction_date, transaction_type, amount, fee, tax, description, created_at")
+      .eq("user_id", profile.id)
+      .order("transaction_date", { ascending: false })
+      .order("created_at", { ascending: false });
+    if (response.error) throw response.error;
+    return response.data || [];
+  }
+
+  function computeWalletStats(walletRows, txnRows) {
+    var now = new Date();
+    var last30 = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+    var stats = {};
+
+    walletRows.forEach(function (wallet) {
+      stats[wallet.id] = {
+        balance: Number(wallet.opening_balance || 0),
+        inFlow: 0,
+        outFlow: 0
+      };
+    });
+
+    txnRows.forEach(function (txn) {
+      var amount = Number(txn.amount || 0);
+      var fee = Number(txn.fee || 0);
+      var type = txn.transaction_type;
+      var isRecent = txn.transaction_date && new Date(txn.transaction_date) >= last30;
+
+      if (txn.wallet_id && stats[txn.wallet_id]) {
+        if (INCOME_TYPES[type]) {
+          stats[txn.wallet_id].balance += amount - fee;
+          if (isRecent) stats[txn.wallet_id].inFlow += amount;
+        } else if (EXPENSE_TYPES[type]) {
+          stats[txn.wallet_id].balance -= amount + fee;
+          if (isRecent) stats[txn.wallet_id].outFlow += amount;
+        }
+      }
+
+      if (type === "transfer" && txn.to_wallet_id && stats[txn.to_wallet_id]) {
+        stats[txn.to_wallet_id].balance += amount;
+        if (isRecent) stats[txn.to_wallet_id].inFlow += amount;
+      }
+    });
+
+    return stats;
+  }
+
+  async function getWallets() {
+    var walletRows = await getWalletRows();
+    return walletRows
+      .filter(function (row) { return row.status === "active"; })
+      .map(function (row) {
+        return {
+          id: row.id,
+          name: row.name,
+          type: displayWalletType(row.wallet_type),
+          balance: Number(row.opening_balance || 0),
+          currency: row.currency_code || "BDT"
+        };
+      });
+  }
+
+  async function getWalletsDetailed() {
+    var walletRows = await getWalletRows();
+    var txnRows = await getTransactionRows();
+    var walletStats = computeWalletStats(walletRows, txnRows);
+
+    return walletRows
+      .filter(function (row) { return row.status === "active"; })
+      .map(function (row) {
+        var stats = walletStats[row.id] || { balance: 0, inFlow: 0, outFlow: 0 };
+        return {
+          id: row.id,
+          name: row.name,
+          type: displayWalletType(row.wallet_type),
+          balance: stats.balance,
+          currency: row.currency_code || "BDT",
+          notes: row.notes || "",
+          inFlow: stats.inFlow,
+          outFlow: stats.outFlow
+        };
+      });
+  }
+
+  function computeAssetMetrics(assetRow, txnRows, categoryMap) {
+    var invested = 0;
+    var returned = 0;
+    var income = 0;
+    var expense = 0;
+
+    txnRows
+      .filter(function (txn) { return txn.asset_id === assetRow.id; })
+      .forEach(function (txn) {
+        var amount = Number(txn.amount || 0);
+        var fee = Number(txn.fee || 0);
+
+        if (txn.transaction_type === "buy" || txn.transaction_type === "asset_purchase") {
+          invested += amount + fee;
+        }
+        if (txn.transaction_type === "sell" || txn.transaction_type === "asset_sale") {
+          returned += amount - fee;
+        }
+        if (txn.transaction_type === "dividend" || txn.transaction_type === "interest" || txn.transaction_type === "profit") {
+          income += amount;
+        }
+        if (txn.transaction_type === "expense" || txn.transaction_type === "maintenance_fee") {
+          expense += amount;
+        }
+      });
+
+    var currentValue = Number(assetRow.current_value || 0);
+    var purchaseValue = invested || Number(assetRow.purchase_value || 0);
+    var profit = (currentValue + returned + income) - (purchaseValue + expense);
+    var roi = purchaseValue > 0 ? (profit / purchaseValue) * 100 : 0;
+    var category = categoryMap[assetRow.category_id] || { name: "Other", icon: "📦" };
+
+    return {
+      id: assetRow.id,
+      name: assetRow.name,
+      categoryId: assetRow.category_id || "",
+      categoryName: category.name,
+      categoryIcon: category.icon,
+      purchaseDate: toIsoDate(assetRow.purchase_date),
+      purchaseValue: purchaseValue,
+      currentValue: currentValue,
+      status: displayStatus(assetRow.status),
+      riskLevel: displayRisk(assetRow.risk_level),
+      notes: assetRow.notes || "",
+      tags: parseTags(assetRow.tags).join(", "),
+      favorite: !!assetRow.is_favorite,
+      profit: profit,
+      roi: roi.toFixed(1)
+    };
+  }
+
+  async function getAssets() {
+    var categories = await getCategories();
+    var txnRows = await getTransactionRows();
+    var categoryMap = categories.reduce(function (acc, row) {
+      acc[row.id] = row;
+      return acc;
+    }, {});
+
+    return (await getAssetRows()).map(function (assetRow) {
+      return computeAssetMetrics(assetRow, txnRows, categoryMap);
+    });
+  }
+
+  async function toggleFavorite(assetId) {
+    var sb = ensureClient();
+    var response = await sb
+      .from("assets")
+      .select("id, is_favorite")
+      .eq("id", assetId)
+      .single();
+    if (response.error) throw response.error;
+
+    var updateResponse = await sb
+      .from("assets")
+      .update({ is_favorite: !response.data.is_favorite })
+      .eq("id", assetId)
+      .select("id, is_favorite")
+      .single();
+    if (updateResponse.error) throw updateResponse.error;
+    return { success: true, favorite: !!updateResponse.data.is_favorite };
+  }
+
+  async function addAsset(payload) {
+    var sb = ensureClient();
+    var profile = await getCurrentProfile();
+    if (!profile) throw new Error("You must be signed in.");
+
+    var insertResponse = await sb
+      .from("assets")
+      .insert({
+        user_id: profile.id,
+        category_id: payload.categoryId || null,
+        name: payload.name,
+        purchase_date: payload.purchaseDate || null,
+        purchase_value: Number(payload.purchaseValue || 0),
+        current_value: Number(payload.currentValue || 0),
+        status: (payload.status || "Active").toLowerCase(),
+        risk_level: (payload.riskLevel || "Medium").toLowerCase(),
+        notes: payload.notes || "",
+        tags: parseTags(payload.tags),
+        is_favorite: false
+      })
+      .select("id")
+      .single();
+    if (insertResponse.error) throw insertResponse.error;
+
+    if (payload.walletId && Number(payload.purchaseValue || 0) > 0) {
+      await sb.from("transactions").insert({
+        user_id: profile.id,
+        wallet_id: payload.walletId,
+        asset_id: insertResponse.data.id,
+        transaction_date: payload.purchaseDate || toIsoDate(new Date()),
+        transaction_type: "asset_purchase",
+        amount: Number(payload.purchaseValue || 0),
+        fee: 0,
+        tax: 0,
+        description: "Initial purchase: " + payload.name
+      });
+    }
+
+    return { success: true, id: insertResponse.data.id };
+  }
+
+  async function updateAsset(payload) {
+    var sb = ensureClient();
+    var response = await sb
+      .from("assets")
+      .update({
+        name: payload.name,
+        category_id: payload.categoryId || null,
+        purchase_date: payload.purchaseDate || null,
+        current_value: Number(payload.currentValue || 0),
+        status: (payload.status || "Active").toLowerCase(),
+        risk_level: (payload.riskLevel || "Medium").toLowerCase(),
+        notes: payload.notes || "",
+        tags: parseTags(payload.tags)
+      })
+      .eq("id", payload.id)
+      .select("id")
+      .single();
+    if (response.error) throw response.error;
+    return { success: true, id: response.data.id };
+  }
+
+  async function getAssetDetail(assetId) {
+    var sb = ensureClient();
+    var categories = await getCategories();
+    var txnRows = await getTransactionRows();
+    var categoryMap = categories.reduce(function (acc, row) {
+      acc[row.id] = row;
+      return acc;
+    }, {});
+    var assetRows = await getAssetRows();
+    var assetRow = assetRows.find(function (row) { return row.id === assetId; });
+
+    if (!assetRow) {
+      return { error: "Asset not found" };
+    }
+
+    var asset = computeAssetMetrics(assetRow, txnRows, categoryMap);
+    var transactions = txnRows
+      .filter(function (txn) { return txn.asset_id === assetId; })
+      .map(function (txn) {
+        return {
+          id: txn.id,
+          date: formatDisplayDate(txn.transaction_date, false),
+          type: displayTransactionType(txn.transaction_type),
+          amount: Number(txn.amount || 0),
+          fee: Number(txn.fee || 0),
+          description: txn.description || ""
+        };
+      });
+
+    return {
+      asset: asset,
+      transactions: transactions,
+      notes: [],
+      valuations: []
+    };
+  }
+
+  async function addAssetNote() {
+    return pendingResult("Asset notes migration is still pending.");
+  }
+
+  async function getTransactionTypes() {
+    return TRANSACTION_TYPES.map(displayTransactionType);
+  }
+
+  async function getTransactions(filters) {
+    var txnRows = await getTransactionRows();
+    var walletRows = await getWalletRows();
+    var assetRows = await getAssetRows();
+    var walletMap = walletRows.reduce(function (acc, row) {
+      acc[row.id] = row.name;
+      return acc;
+    }, {});
+    var assetMap = assetRows.reduce(function (acc, row) {
+      acc[row.id] = row.name;
+      return acc;
+    }, {});
+
+    var list = txnRows.map(function (txn) {
+      return {
+        id: txn.id,
+        dateDisplay: formatDisplayDate(txn.transaction_date, false),
+        type: displayTransactionType(txn.transaction_type),
+        assetName: txn.asset_id ? (assetMap[txn.asset_id] || "—") : "—",
+        walletName: txn.wallet_id ? (walletMap[txn.wallet_id] || "—") : "—",
+        description: txn.description || "",
+        amount: Number(txn.amount || 0),
+        fee: Number(txn.fee || 0)
+      };
+    });
+
+    if (filters && filters.type) {
+      list = list.filter(function (txn) { return txn.type === filters.type; });
+    }
+
+    if (filters && filters.search) {
+      var search = String(filters.search).toLowerCase();
+      list = list.filter(function (txn) {
+        return txn.type.toLowerCase().indexOf(search) >= 0
+          || txn.assetName.toLowerCase().indexOf(search) >= 0
+          || txn.walletName.toLowerCase().indexOf(search) >= 0
+          || txn.description.toLowerCase().indexOf(search) >= 0;
+      });
+    }
+
+    return list;
+  }
+
+  async function addTransaction(payload) {
+    var sb = ensureClient();
+    var profile = await getCurrentProfile();
+    if (!profile) throw new Error("You must be signed in.");
+
+    var type = TRANSACTION_TYPE_LOOKUP[payload.transactionType] || String(payload.transactionType || "").toLowerCase();
+    var response = await sb
+      .from("transactions")
+      .insert({
+        user_id: profile.id,
+        asset_id: payload.assetId || null,
+        wallet_id: payload.walletId || null,
+        to_wallet_id: type === "transfer" ? (payload.toWalletId || null) : null,
+        transaction_date: payload.transactionDate || toIsoDate(new Date()),
+        transaction_type: type,
+        amount: Number(payload.amount || 0),
+        fee: Number(payload.fee || 0),
+        tax: Number(payload.tax || 0),
+        description: payload.description || ""
+      })
+      .select("id")
+      .single();
+    if (response.error) throw response.error;
+    return { success: true, id: response.data.id };
+  }
+
+  async function deleteTransaction(id) {
+    var sb = ensureClient();
+    var response = await sb.from("transactions").delete().eq("id", id);
+    if (response.error) throw response.error;
+    return { success: true };
+  }
+
+  async function addWallet(payload) {
+    var sb = ensureClient();
+    var profile = await getCurrentProfile();
+    if (!profile) throw new Error("You must be signed in.");
+
+    var response = await sb
+      .from("wallets")
+      .insert({
+        user_id: profile.id,
+        name: payload.name,
+        wallet_type: String(payload.type || "Cash").toLowerCase(),
+        opening_balance: Number(payload.balance || 0),
+        currency_code: payload.currency || "BDT",
+        notes: payload.notes || "",
+        status: "active"
+      })
+      .select("id")
+      .single();
+    if (response.error) throw response.error;
+    return { success: true, id: response.data.id };
+  }
+
+  async function getGoals() {
+    return (await getGoalRows()).map(function (goal) {
+      var target = Number(goal.target_amount || 0);
+      var current = Number(goal.current_amount || 0);
+      var pct = target > 0 ? Math.min(100, Math.round((current / target) * 100)) : 0;
+      return {
+        id: goal.id,
+        name: goal.name,
+        target: target,
+        current: current,
+        pct: pct,
+        priority: displayPriority(goal.priority),
+        notes: goal.notes || "",
+        targetDate: toIsoDate(goal.target_date),
+        status: displayStatus(goal.status)
+      };
+    });
+  }
+
+  async function addGoal(payload) {
+    var sb = ensureClient();
+    var profile = await getCurrentProfile();
+    if (!profile) throw new Error("You must be signed in.");
+    var response = await sb
+      .from("goals")
+      .insert({
+        user_id: profile.id,
+        name: payload.name,
+        target_amount: Number(payload.target || 0),
+        current_amount: Number(payload.current || 0),
+        target_date: payload.targetDate || null,
+        priority: String(payload.priority || "Medium").toLowerCase(),
+        notes: payload.notes || "",
+        status: Number(payload.current || 0) >= Number(payload.target || 0) ? "completed" : "active"
+      })
+      .select("id")
+      .single();
+    if (response.error) throw response.error;
+    return { success: true, id: response.data.id };
+  }
+
+  async function updateGoal(payload) {
+    var sb = ensureClient();
+    var status = Number(payload.current || 0) >= Number(payload.target || 0) ? "completed" : "active";
+    var response = await sb
+      .from("goals")
+      .update({
+        name: payload.name,
+        target_amount: Number(payload.target || 0),
+        current_amount: Number(payload.current || 0),
+        target_date: payload.targetDate || null,
+        priority: String(payload.priority || "Medium").toLowerCase(),
+        notes: payload.notes || "",
+        status: status
+      })
+      .eq("id", payload.id)
+      .select("id")
+      .single();
+    if (response.error) throw response.error;
+    return { success: true, id: response.data.id };
+  }
+
+  async function addToGoal(goalId, amount) {
+    var sb = ensureClient();
+    var currentResponse = await sb
+      .from("goals")
+      .select("id, current_amount, target_amount")
+      .eq("id", goalId)
+      .single();
+    if (currentResponse.error) throw currentResponse.error;
+
+    var nextCurrent = Number(currentResponse.data.current_amount || 0) + Number(amount || 0);
+    var nextStatus = nextCurrent >= Number(currentResponse.data.target_amount || 0) ? "completed" : "active";
+
+    var response = await sb
+      .from("goals")
+      .update({
+        current_amount: nextCurrent,
+        status: nextStatus
+      })
+      .eq("id", goalId)
+      .select("id")
+      .single();
+    if (response.error) throw response.error;
+    return { success: true, id: response.data.id };
+  }
+
+  function monthKey(date) {
+    return date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0");
+  }
+
+  function monthLabel(date) {
+    return date.toLocaleDateString("en-US", { month: "short" });
+  }
+
+  function buildDashboard(walletRows, walletStats, assets, txnRows, goals) {
+    var totalCash = walletRows.reduce(function (sum, wallet) {
+      var stats = walletStats[wallet.id] || { balance: 0 };
+      return sum + Number(stats.balance || 0);
+    }, 0);
+    var totalPortfolio = assets.reduce(function (sum, asset) {
+      return sum + Number(asset.currentValue || 0);
+    }, 0);
+    var totalInvested = assets.reduce(function (sum, asset) {
+      return sum + Number(asset.purchaseValue || 0);
+    }, 0);
+    var totalProfit = assets.reduce(function (sum, asset) {
+      return sum + Number(asset.profit || 0);
+    }, 0);
+    var roi = totalInvested > 0 ? ((totalProfit / totalInvested) * 100).toFixed(1) : "0.0";
+    var passiveIncome = txnRows.reduce(function (sum, txn) {
+      if (txn.transaction_type === "dividend" || txn.transaction_type === "interest" || txn.transaction_type === "profit") {
+        return sum + Number(txn.amount || 0);
+      }
+      return sum;
+    }, 0);
+    var totalWithdrawn = txnRows.reduce(function (sum, txn) {
+      if (txn.transaction_type === "withdrawal" || txn.transaction_type === "expense") {
+        return sum + Number(txn.amount || 0);
+      }
+      return sum;
+    }, 0);
+
+    var monthlySeries = [];
+    var today = new Date();
+    for (var i = 5; i >= 0; i--) {
+      monthlySeries.push(new Date(today.getFullYear(), today.getMonth() - i, 1));
+    }
+
+    var netFlowByMonth = {};
+    var incomeByMonth = {};
+    var expenseByMonth = {};
+
+    txnRows.forEach(function (txn) {
+      if (!txn.transaction_date) return;
+      var date = new Date(txn.transaction_date);
+      if (Number.isNaN(date.getTime())) return;
+      var key = monthKey(date);
+      var amount = Number(txn.amount || 0);
+      var fee = Number(txn.fee || 0);
+      if (!netFlowByMonth[key]) netFlowByMonth[key] = 0;
+      if (!incomeByMonth[key]) incomeByMonth[key] = 0;
+      if (!expenseByMonth[key]) expenseByMonth[key] = 0;
+
+      if (INCOME_TYPES[txn.transaction_type]) {
+        netFlowByMonth[key] += amount - fee;
+        incomeByMonth[key] += amount;
+      } else if (EXPENSE_TYPES[txn.transaction_type]) {
+        netFlowByMonth[key] -= amount + fee;
+        expenseByMonth[key] += amount;
+      }
+
+      if (txn.transaction_type === "transfer" && txn.to_wallet_id) {
+        netFlowByMonth[key] += amount;
+        incomeByMonth[key] += amount;
+      }
+    });
+
+    var currentNetWorth = totalCash + totalPortfolio;
+    var trend = [];
+    var runningNetWorth = currentNetWorth;
+    for (var j = monthlySeries.length - 1; j >= 0; j--) {
+      var currentKey = monthKey(monthlySeries[j]);
+      trend.unshift({
+        label: monthLabel(monthlySeries[j]),
+        value: Math.max(0, runningNetWorth)
+      });
+      runningNetWorth -= Number(netFlowByMonth[currentKey] || 0);
+    }
+
+    var allocation = assets.reduce(function (acc, asset) {
+      acc[asset.categoryName] = (acc[asset.categoryName] || 0) + Number(asset.currentValue || 0);
+      return acc;
+    }, {});
+
+    var topAssets = assets.slice().sort(function (a, b) { return Number(b.roi) - Number(a.roi); }).slice(0, 3);
+    var worstAssets = assets.slice().sort(function (a, b) { return Number(a.roi) - Number(b.roi); }).slice(0, 3);
+    var recentTxn = txnRows.slice(0, 5).map(function (txn) {
+      return {
+        id: txn.id,
+        type: displayTransactionType(txn.transaction_type),
+        date: formatDisplayDate(txn.transaction_date, false),
+        amount: Number(txn.amount || 0),
+        desc: txn.description || displayTransactionType(txn.transaction_type),
+        assetName: ""
+      };
+    });
+
+    var monthlyGrowth = trend.length > 1 && trend[0].value > 0
+      ? (((trend[trend.length - 1].value - trend[0].value) / trend[0].value) * 100).toFixed(1)
+      : "0.0";
+
+    return {
+      kpi: {
+        netWorth: currentNetWorth,
+        monthlyGrowth: monthlyGrowth,
+        totalPortfolio: totalPortfolio,
+        totalCash: totalCash,
+        totalInvested: totalInvested,
+        totalProfit: totalProfit,
+        roi: roi,
+        passiveIncome: passiveIncome,
+        totalWithdrawn: totalWithdrawn
+      },
+      allocation: allocation,
+      wallets: walletRows
+        .filter(function (row) { return row.status === "active"; })
+        .map(function (wallet) {
+          var stats = walletStats[wallet.id] || { balance: 0 };
+          return {
+            id: wallet.id,
+            name: wallet.name,
+            type: displayWalletType(wallet.wallet_type),
+            balance: stats.balance
+          };
+        }),
+      trend: trend,
+      incExpLabels: monthlySeries.map(monthLabel),
+      incData: monthlySeries.map(function (date) { return Number(incomeByMonth[monthKey(date)] || 0); }),
+      expData: monthlySeries.map(function (date) { return Number(expenseByMonth[monthKey(date)] || 0); }),
+      recentTxn: recentTxn,
+      topAssets: topAssets,
+      worstAssets: worstAssets,
+      goalsProgress: goals.slice(0, 4).map(function (goal) {
+        return {
+          name: goal.name,
+          current: goal.current,
+          target: goal.target,
+          pct: goal.pct
+        };
+      }),
+      unreadNotif: 0
+    };
+  }
+
+  async function getDashboardData() {
+    var walletRows = await getWalletRows();
+    var txnRows = await getTransactionRows();
+    var assets = await getAssets();
+    var goals = await getGoals();
+    var walletStats = computeWalletStats(walletRows, txnRows);
+    return buildDashboard(walletRows, walletStats, assets, txnRows, goals);
+  }
+
+  async function getRecurringRules() {
+    return [];
+  }
+
+  async function addRecurringRule() {
+    return pendingResult("Recurring rules migration is still pending.");
+  }
+
+  async function toggleRuleStatus() {
+    return pendingResult("Recurring rules migration is still pending.");
+  }
+
+  async function deleteRecurringRule() {
+    return pendingResult("Recurring rules migration is still pending.");
+  }
+
+  async function runRecurringAutomation() {
+    return pendingResult("Recurring automation migration is still pending.");
+  }
+
+  async function getNotifications() {
+    return [];
+  }
+
+  async function markNotificationRead() {
+    return pendingResult("Notifications migration is still pending.");
+  }
+
+  async function markAllRead() {
+    return pendingResult("Notifications migration is still pending.");
+  }
+
+  async function deleteNotification() {
+    return pendingResult("Notifications migration is still pending.");
+  }
+
+  async function generateSmartNotifications() {
+    return pendingResult("Notifications migration is still pending.");
+  }
+
+  async function getDocuments() {
+    return [];
+  }
+
+  async function uploadDocument() {
+    return pendingResult("Documents migration is still pending.");
+  }
+
+  async function deleteDocument() {
+    return pendingResult("Documents migration is still pending.");
+  }
+
+  async function generateMonthlyReport() {
+    return { error: "Reports migration is still pending." };
+  }
+
+  async function exportFullBackupJSON() {
+    return pendingResult("Exports migration is still pending.");
+  }
+
+  async function exportTransactionsCSV() {
+    return pendingResult("Exports migration is still pending.");
+  }
+
+  async function getAnalyticsData() {
+    return { error: "Analytics migration is still pending." };
+  }
+
+  window.wealthSupabase = {
+    client: client,
+    signIn: signIn,
+    signUp: signUp,
+    signOut: signOut,
+    getSession: getSession,
+    getCurrentProfile: getCurrentProfile,
+    onAuthStateChange: onAuthStateChange
+  };
+
+  window.wealthData = {
+    saveTheme: saveTheme,
+    getDashboardData: getDashboardData,
+    getCategories: getCategories,
+    getWallets: getWallets,
+    getWalletsDetailed: getWalletsDetailed,
+    getAssets: getAssets,
+    toggleFavorite: toggleFavorite,
+    addAsset: addAsset,
+    updateAsset: updateAsset,
+    getAssetDetail: getAssetDetail,
+    addAssetNote: addAssetNote,
+    getTransactionTypes: getTransactionTypes,
+    getTransactions: getTransactions,
+    addTransaction: addTransaction,
+    deleteTransaction: deleteTransaction,
+    addWallet: addWallet,
+    getGoals: getGoals,
+    addGoal: addGoal,
+    updateGoal: updateGoal,
+    addToGoal: addToGoal,
+    getRecurringRules: getRecurringRules,
+    addRecurringRule: addRecurringRule,
+    toggleRuleStatus: toggleRuleStatus,
+    deleteRecurringRule: deleteRecurringRule,
+    runRecurringAutomation: runRecurringAutomation,
+    getNotifications: getNotifications,
+    markNotificationRead: markNotificationRead,
+    markAllRead: markAllRead,
+    deleteNotification: deleteNotification,
+    generateSmartNotifications: generateSmartNotifications,
+    getDocuments: getDocuments,
+    uploadDocument: uploadDocument,
+    deleteDocument: deleteDocument,
+    generateMonthlyReport: generateMonthlyReport,
+    exportFullBackupJSON: exportFullBackupJSON,
+    exportTransactionsCSV: exportTransactionsCSV,
+    getAnalyticsData: getAnalyticsData
+  };
+})();

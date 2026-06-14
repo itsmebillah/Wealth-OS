@@ -1,10 +1,14 @@
 (function () {
   var globalConfig = window.WEALTH_OS_CONFIG || {};
-  var legacyApiBase = typeof window.WEALTH_OS_API_BASE === "string" ? window.WEALTH_OS_API_BASE : "";
+  var runtimeSupabaseUrl = typeof window.WEALTH_OS_SUPABASE_URL === "string" ? window.WEALTH_OS_SUPABASE_URL : "";
+  var runtimeSupabaseAnonKey = typeof window.WEALTH_OS_SUPABASE_ANON_KEY === "string" ? window.WEALTH_OS_SUPABASE_ANON_KEY : "";
 
   window.WEALTH_OS_CONFIG = {
-    apiBase: typeof globalConfig.apiBase === "string" && globalConfig.apiBase
-      ? globalConfig.apiBase
-      : (legacyApiBase || "https://script.google.com/macros/s/AKfycbwCu7w0JOadOcu0ggRopHfTBkIktI65wrwJmtdGA0tfaSRZ_D4aLke4s2DNS54BYFGC/exec")
+    supabaseUrl: typeof globalConfig.supabaseUrl === "string" && globalConfig.supabaseUrl
+      ? globalConfig.supabaseUrl
+      : (runtimeSupabaseUrl || "https://sxprvxdvsaoywhafhuum.supabase.co"),
+    supabaseAnonKey: typeof globalConfig.supabaseAnonKey === "string" && globalConfig.supabaseAnonKey
+      ? globalConfig.supabaseAnonKey
+      : runtimeSupabaseAnonKey
   };
 })();
