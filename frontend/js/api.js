@@ -1,6 +1,10 @@
 (function () {
   var DEFAULT_API_BASE = "";
-  var API_BASE = (window.WEALTH_OS_API_BASE || DEFAULT_API_BASE).replace(/\/+$/, "");
+  var runtimeConfig = window.WEALTH_OS_CONFIG || {};
+  var configuredApiBase = typeof runtimeConfig.apiBase === "string" && runtimeConfig.apiBase
+    ? runtimeConfig.apiBase
+    : (typeof window.WEALTH_OS_API_BASE === "string" ? window.WEALTH_OS_API_BASE : DEFAULT_API_BASE);
+  var API_BASE = configuredApiBase.replace(/\/+$/, "");
 
   var endpointMap = {
     verifyPassword: { method: "POST", path: "/auth/login", body: ["password"] },
