@@ -409,16 +409,99 @@
     return stats;
   }
 
+  function isActiveWallet(row) {
+    return row && row.status === "active";
+  }
+
+  function isHeldAsset(asset) {
+    var status = String(asset && asset.status ? asset.status : "").toLowerCase();
+    if (status === "archived" || status === "sold" || status === "closed") return false;
+    return Number(asset && asset.currentValue ? asset.currentValue : 0) > 0;
+  }
+
+  function computeWalletExposure(walletRows, walletStats, assets) {
+    var exposure = {};
+
+    walletRows
+      .filter(isActiveWallet)
+      .forEach(function (wallet) {
+        var stats = walletStats[wallet.id] || { balance: 0, inFlow: 0, outFlow: 0 };
+        exposure[wallet.id] = {
+          id: wallet.id,
+          name: wallet.name,
+          type: displayWalletType(wallet.wallet_type),
+          walletTypeKey: wallet.wallet_type || "",
+          currency: wallet.currency_code || "BDT",
+          cashBalance: Number(stats.balance || 0),
+          inFlow: Number(stats.inFlow || 0),
+          outFlow: Number(stats.outFlow || 0),
+          custodyAssetCount: 0,
+          custodyCostBasis: 0,
+          custodyCurrentValue: 0,
+          heldAssets: []
+        };
+      });
+
+    (assets || []).forEach(function (asset) {
+      var custodyWalletId = asset.custodyWalletId || "";
+      if (!custodyWalletId || !exposure[custodyWalletId] || !isHeldAsset(asset)) return;
+
+      exposure[custodyWalletId].custodyAssetCount += 1;
+      exposure[custodyWalletId].custodyCostBasis += Number(asset.totalCostBasis || asset.purchaseValue || 0);
+      exposure[custodyWalletId].custodyCurrentValue += Number(asset.currentValue || 0);
+      exposure[custodyWalletId].heldAssets.push({
+        id: asset.id,
+        name: asset.name,
+        categoryName: asset.categoryName,
+        currentValue: Number(asset.currentValue || 0)
+      });
+    });
+
+    return Object.keys(exposure)
+      .map(function (walletId) {
+        var item = exposure[walletId];
+        item.totalEconomicValue = item.cashBalance + item.custodyCurrentValue;
+        return item;
+      })
+      .sort(function (a, b) {
+        return Number(b.totalEconomicValue || 0) - Number(a.totalEconomicValue || 0);
+      });
+  }
+
+  function computeCustodyExceptions(assets) {
+    return (assets || [])
+      .filter(function (asset) {
+        return !!asset.requiresCustodyWallet
+          && !asset.custodyWalletId
+          && isHeldAsset(asset);
+      })
+      .map(function (asset) {
+        return {
+          id: asset.id,
+          name: asset.name,
+          categoryName: asset.categoryName,
+          currentValue: Number(asset.currentValue || 0)
+        };
+      })
+      .sort(function (a, b) {
+        return Number(b.currentValue || 0) - Number(a.currentValue || 0);
+      });
+  }
+
   async function getWallets() {
     var walletRows = await getWalletRows();
+    var txnRows = await getTransactionRows();
+    var walletStats = computeWalletStats(walletRows, txnRows);
     return walletRows
-      .filter(function (row) { return row.status === "active"; })
+      .filter(isActiveWallet)
       .map(function (row) {
+        var stats = walletStats[row.id] || { balance: 0 };
         return {
           id: row.id,
           name: row.name,
           type: displayWalletType(row.wallet_type),
-          balance: Number(row.opening_balance || 0),
+          typeKey: row.wallet_type || "",
+          balance: Number(stats.balance || 0),
           currency: row.currency_code || "BDT"
         };
       });
@@ -427,17 +510,38 @@
   async function getWalletsDetailed() {
     var walletRows = await getWalletRows();
     var txnRows = await getTransactionRows();
+    var assets = await getAssets();
     var walletStats = computeWalletStats(walletRows, txnRows);
+    var walletExposure = computeWalletExposure(walletRows, walletStats, assets);
+    var exposureMap = walletExposure.reduce(function (acc, item) {
+      acc[item.id] = item;
+      return acc;
+    }, {});
 
     return walletRows
-      .filter(function (row) { return row.status === "active"; })
+      .filter(isActiveWallet)
       .map(function (row) {
-        var stats = walletStats[row.id] || { balance: 0, inFlow: 0, outFlow: 0 };
+        var stats = exposureMap[row.id] || {
+          cashBalance: 0,
+          inFlow: 0,
+          outFlow: 0,
+          custodyAssetCount: 0,
+          custodyCostBasis: 0,
+          custodyCurrentValue: 0,
+          totalEconomicValue: 0,
+          walletTypeKey: row.wallet_type || ""
+        };
         return {
           id: row.id,
           name: row.name,
           type: displayWalletType(row.wallet_type),
-          balance: stats.balance,
+          typeKey: stats.walletTypeKey || row.wallet_type || "",
+          balance: stats.cashBalance,
+          cashBalance: stats.cashBalance,
+          custodyAssetCount: stats.custodyAssetCount,
+          custodyCostBasis: stats.custodyCostBasis,
+          custodyCurrentValue: stats.custodyCurrentValue,
+          totalEconomicValue: stats.totalEconomicValue,
           currency: row.currency_code || "BDT",
           notes: row.notes || "",
           inFlow: stats.inFlow,
@@ -633,11 +737,15 @@
   }
 
   async function getAssetDetail(assetId) {
-    var sb = ensureClient();
     var categories = await getCategories();
+    var walletRows = await getWalletRows();
     var txnRows = await getTransactionRows();
     var categoryMap = categories.reduce(function (acc, row) {
       acc[row.id] = row;
+      return acc;
+    }, {});
+    var walletMap = walletRows.reduce(function (acc, row) {
+      acc[row.id] = row.name;
       return acc;
     }, {});
     var assetRows = await getAssetRows();
@@ -648,6 +756,8 @@
     }
 
     var asset = computeAssetMetrics(assetRow, txnRows, categoryMap);
+    asset.fundingWalletName = asset.fundingWalletId ? (walletMap[asset.fundingWalletId] || "") : "";
+    asset.custodyWalletName = asset.custodyWalletId ? (walletMap[asset.custodyWalletId] || "") : "";
     var transactions = txnRows
       .filter(function (txn) { return txn.asset_id === assetId; })
       .map(function (txn) {
@@ -1056,6 +1166,18 @@
       ? (((trend[trend.length - 1].value - trend[0].value) / trend[0].value) * 100).toFixed(1)
       : "0.0";
 
+    var walletExposure = computeWalletExposure(walletRows, walletStats, assets);
+    var brokerExposure = walletExposure.filter(function (wallet) {
+      return wallet.walletTypeKey === "broker" || wallet.custodyAssetCount > 0;
+    });
+    var custodyExceptions = computeCustodyExceptions(assets);
+    var totalBrokerCash = brokerExposure.reduce(function (sum, wallet) {
+      return sum + Number(wallet.cashBalance || 0);
+    }, 0);
+    var totalCustodiedValue = walletExposure.reduce(function (sum, wallet) {
+      return sum + Number(wallet.custodyCurrentValue || 0);
+    }, 0);
+
     return {
       kpi: {
         netWorth: currentNetWorth,
@@ -1066,20 +1188,27 @@
         totalProfit: totalProfit,
         roi: roi,
         passiveIncome: passiveIncome,
-        totalWithdrawn: totalWithdrawn
+        totalWithdrawn: totalWithdrawn,
+        brokerCash: totalBrokerCash,
+        custodiedValue: totalCustodiedValue
       },
       allocation: allocation,
-      wallets: walletRows
-        .filter(function (row) { return row.status === "active"; })
-        .map(function (wallet) {
-          var stats = walletStats[wallet.id] || { balance: 0 };
-          return {
-            id: wallet.id,
-            name: wallet.name,
-            type: displayWalletType(wallet.wallet_type),
-            balance: stats.balance
-          };
-        }),
+      wallets: walletExposure.map(function (wallet) {
+        return {
+          id: wallet.id,
+          name: wallet.name,
+          type: wallet.type,
+          typeKey: wallet.walletTypeKey,
+          balance: wallet.cashBalance,
+          cashBalance: wallet.cashBalance,
+          custodyCurrentValue: wallet.custodyCurrentValue,
+          custodyAssetCount: wallet.custodyAssetCount,
+          totalEconomicValue: wallet.totalEconomicValue
+        };
+      }),
+      walletExposure: walletExposure,
+      brokerExposure: brokerExposure,
+      custodyExceptions: custodyExceptions,
       trend: trend,
       incExpLabels: monthlySeries.map(monthLabel),
       incData: monthlySeries.map(function (date) { return Number(incomeByMonth[monthKey(date)] || 0); }),
@@ -1160,8 +1289,82 @@
     return pendingResult("Documents migration is still pending.");
   }
 
-  async function generateMonthlyReport() {
-    return { error: "Reports migration is still pending." };
+  async function generateMonthlyReport(year, month) {
+    var walletRows = await getWalletRows();
+    var txnRows = await getTransactionRows();
+    var assets = await getAssets();
+    var goals = await getGoals();
+    var walletStats = computeWalletStats(walletRows, txnRows);
+    var walletExposure = computeWalletExposure(walletRows, walletStats, assets);
+    var brokerExposure = walletExposure.filter(function (wallet) {
+      return wallet.walletTypeKey === "broker" || wallet.custodyAssetCount > 0;
+    });
+    var custodyExceptions = computeCustodyExceptions(assets);
+    var reportYear = Number(year || 0);
+    var reportMonth = Number(month || 0);
+    var filteredTxnRows = txnRows.filter(function (txn) {
+      if (!reportYear || !reportMonth || !txn.transaction_date) return true;
+      var date = new Date(txn.transaction_date);
+      return !Number.isNaN(date.getTime())
+        && date.getFullYear() === reportYear
+        && (date.getMonth() + 1) === reportMonth;
+    });
+    var totalCash = walletExposure.reduce(function (sum, wallet) {
+      return sum + Number(wallet.cashBalance || 0);
+    }, 0);
+    var totalPortfolio = assets.reduce(function (sum, asset) {
+      return sum + Number(asset.currentValue || 0);
+    }, 0);
+    var periodIncome = filteredTxnRows.reduce(function (sum, txn) {
+      if (txn.transaction_type === "deposit" || txn.transaction_type === "income" || txn.transaction_type === "dividend" || txn.transaction_type === "interest" || txn.transaction_type === "profit" || txn.transaction_type === "asset_sale" || txn.transaction_type === "sell" || txn.transaction_type === "bonus_share") {
+        return sum + Number(txn.amount || 0);
+      }
+      return sum;
+    }, 0);
+    var periodExpense = filteredTxnRows.reduce(function (sum, txn) {
+      if (txn.transaction_type === "withdrawal" || txn.transaction_type === "expense" || txn.transaction_type === "buy" || txn.transaction_type === "asset_purchase" || txn.transaction_type === "maintenance_fee" || txn.transaction_type === "transfer") {
+        return sum + Number(txn.amount || 0) + Number(txn.fee || 0);
+      }
+      return sum;
+    }, 0);
+    var passiveIncome = filteredTxnRows.reduce(function (sum, txn) {
+      if (txn.transaction_type === "dividend" || txn.transaction_type === "interest" || txn.transaction_type === "profit") {
+        return sum + Number(txn.amount || 0);
+      }
+      return sum;
+    }, 0);
+    var periodLabel = reportYear && reportMonth
+      ? new Date(reportYear, reportMonth - 1, 1).toLocaleDateString("en-US", { month: "long", year: "numeric" })
+      : "Current";
+
+    return {
+      period: periodLabel,
+      netWorth: totalCash + totalPortfolio,
+      income: periodIncome,
+      expense: periodExpense,
+      profit: periodIncome - periodExpense,
+      passiveIncome: passiveIncome,
+      transactionCount: filteredTxnRows.length,
+      topAssets: assets
+        .slice()
+        .sort(function (a, b) { return Number(b.currentValue || 0) - Number(a.currentValue || 0); })
+        .slice(0, 5)
+        .map(function (asset) {
+          return {
+            name: asset.name,
+            net: Number(asset.currentValue || 0)
+          };
+        }),
+      goals: goals.slice(0, 5).map(function (goal) {
+        return {
+          name: goal.name,
+          pct: goal.pct
+        };
+      }),
+      brokerExposure: brokerExposure,
+      custodyWallets: walletExposure.filter(function (wallet) { return wallet.custodyAssetCount > 0; }),
+      custodyExceptions: custodyExceptions
+    };
   }
 
   async function exportFullBackupJSON() {

@@ -348,11 +348,35 @@ function renderDashboard(d) {
         <div class="wallet-icon">${wIcons[w.type] || '💳'}</div>
         <div class="wallet-info">
           <div class="wallet-name">${w.name}</div>
-          <div class="wallet-type">${w.type}</div>
+          <div class="wallet-type">${w.type}${w.custodyAssetCount ? ` · ${w.custodyAssetCount} held asset${w.custodyAssetCount > 1 ? 's' : ''}` : ''}</div>
+          <div class="wallet-type">Cash: ৳ ${fmt(w.cashBalance || w.balance)}${w.custodyCurrentValue ? ` · Held: ৳ ${fmt(w.custodyCurrentValue)}` : ''}</div>
+          <div class="wallet-type">${w.type}${w.custodyAssetCount ? ` · ${w.custodyAssetCount} held asset${w.custodyAssetCount > 1 ? 's' : ''}` : ''}</div>
         </div>
         <div class="wallet-bal">৳ ${fmt(w.balance)}</div>
       </div>`).join('')
     : emptyStateHTML('fa-wallet', 'Create your first wallet', 'Wallets hold your cash, bank, MFS, or broker balances.', '<button class="btn-primary btn-sm" onclick="openModal(\'modal-add-wallet\')"><i class="fa-solid fa-plus"></i> Add Wallet</button>');
+
+  document.getElementById('broker-exposure-list').innerHTML = d.brokerExposure.length
+    ? d.brokerExposure.map(w => `
+      <div class="wallet-item">
+        <div class="wallet-icon">${wIcons[w.type] || 'ðŸ’³'}</div>
+        <div class="wallet-info">
+          <div class="wallet-name">${w.name}</div>
+          <div class="wallet-type">Cash à§³ ${fmt(w.cashBalance)} Â· Held à§³ ${fmt(w.custodyCurrentValue)} Â· Total à§³ ${fmt(w.totalEconomicValue)}</div>
+        </div>
+      </div>`).join('')
+    : emptyStateHTML('fa-building-columns', 'No broker or custody exposure yet', 'Assign a custody wallet or add a broker wallet to see exposure here.');
+
+  document.getElementById('custody-gap-list').innerHTML = d.custodyExceptions.length
+    ? d.custodyExceptions.map(a => `
+      <div class="wallet-item">
+        <div class="wallet-icon">âš ï¸</div>
+        <div class="wallet-info">
+          <div class="wallet-name">${a.name}</div>
+          <div class="wallet-type">${a.categoryName} Â· à§³ ${fmt(a.currentValue)}</div>
+        </div>
+      </div>`).join('')
+    : emptyStateHTML('fa-shield-check', 'No custody gaps', 'All custody-required active holdings are linked to a wallet.');
 
   // ── RECENT TXN ──
   const incTypes = ['Dividend','Interest','Profit','Income','Sell','Asset Sale'];
@@ -978,6 +1002,8 @@ function renderWallets(list) {
     <div class="wallet-card">
       <div class="wallet-card-icon">${W_ICONS[w.type]||'💳'}</div>
       <div class="wallet-card-name">${w.name}</div>
+      <div class="wallet-card-type">Cash: ৳ ${fmt(w.cashBalance || w.balance)}</div>
+      <div class="wallet-card-type">${w.custodyAssetCount ? `${w.custodyAssetCount} held asset${w.custodyAssetCount > 1 ? 's' : ''} · Held ৳ ${fmt(w.custodyCurrentValue)} · Total ৳ ${fmt(w.totalEconomicValue)}` : `Held ৳ 0 · Total ৳ ${fmt(w.totalEconomicValue || w.balance)}`}</div>
       <div class="wallet-card-type">${w.type} · ${w.currency}</div>
       <div class="wallet-card-balance">৳ ${fmt(w.balance)}</div>
       <div class="wallet-flows">
@@ -1214,6 +1240,12 @@ function renderAssetDetail(d) {
       <div class="ad-stat"><div class="ad-stat-val" style="color:${profit>=0?'#22C55E':'#EF4444'}">৳${fmt(profit)}</div><div class="ad-stat-label">Profit/Loss</div></div>
       <div class="ad-stat"><div class="ad-stat-val" style="color:${roi>=0?'#22C55E':'#EF4444'}">${roi}%</div><div class="ad-stat-label">ROI</div></div>
     </div>
+    <div class="card-panel" style="margin-bottom:16px;padding:16px;">
+      <div class="report-list-item"><span>Acquisition Mode</span><span>${a.acquisitionMode || 'imported'}</span></div>
+      <div class="report-list-item"><span>Funding Wallet</span><span>${a.fundingWalletName || 'Not derivable'}</span></div>
+      <div class="report-list-item"><span>Custody Wallet</span><span>${a.custodyWalletName || 'Not assigned'}</span></div>
+      <div class="report-list-item"><span>Total Cost Basis</span><span>à§³${fmt(a.totalCostBasis || a.purchaseValue)}</span></div>
+    </div>
     <div class="ad-tabs">
       <div class="ad-tab active" onclick="adTab(this,'transactions')">Transactions</div>
       <div class="ad-tab" onclick="adTab(this,'notes')">Notes</div>
@@ -1400,6 +1432,7 @@ function loadReportsPage() {
     const yr = new Date().getFullYear();
     yearSel.innerHTML = [yr,yr-1,yr-2].map(y=>`<option value="${y}">${y}</option>`).join('');
   }
+  loadMonthlyReport();
 }
 
 function loadMonthlyReport() {
@@ -1417,7 +1450,7 @@ function renderReport(r) {
     <div class="report-hero">
       <div style="font-size:13px;opacity:.8;">${r.period} Report</div>
       <div style="font-size:32px;font-weight:800;margin-top:6px;">৳ ${fmt(r.netWorth)}</div>
-      <div style="font-size:13px;opacity:.8;">Net Worth at end of period</div>
+      <div style="font-size:13px;opacity:.8;">Current net worth snapshot</div>
     </div>
     <div class="report-stat-grid">
       <div class="report-stat"><div class="report-stat-val" style="color:#22C55E;">৳${fmt(r.income)}</div><div class="report-stat-label">Income</div></div>
@@ -1435,9 +1468,21 @@ function renderReport(r) {
         ${r.goals.length ? r.goals.map(g=>`<div class="report-list-item"><span>${g.name}</span><span>${g.pct}%</span></div>`).join('') : '<div class="empty-state">No goals</div>'}
       </div>
     </div>
+    <div class="dash-row">
+      <div class="card-panel">
+        <div class="panel-header"><span class="panel-title">Broker Exposure</span></div>
+        ${r.brokerExposure && r.brokerExposure.length ? r.brokerExposure.map(w=>`<div class="report-list-item"><span>${w.name}</span><span>Cash à§³${fmt(w.cashBalance)} Â· Held à§³${fmt(w.custodyCurrentValue)}</span></div>`).join('') : '<div class="empty-state">No broker or custody exposure yet</div>'}
+      </div>
+      <div class="card-panel">
+        <div class="panel-header"><span class="panel-title">Custody Holdings</span></div>
+        ${r.custodyWallets && r.custodyWallets.length ? r.custodyWallets.map(w=>`<div class="report-list-item"><span>${w.name}</span><span>${w.custodyAssetCount} assets Â· à§³${fmt(w.custodyCurrentValue)}</span></div>`).join('') : '<div class="empty-state">No custody-linked holdings yet</div>'}
+      </div>
+    </div>
     <div class="card-panel">
       <div class="panel-header"><span class="panel-title">Summary</span></div>
       <div class="report-list-item"><span>Total Transactions</span><span>${r.transactionCount}</span></div>
+      <div class="report-list-item"><span>Custody Exceptions</span><span>${r.custodyExceptions ? r.custodyExceptions.length : 0}</span></div>
+      ${r.custodyExceptions && r.custodyExceptions.length ? r.custodyExceptions.map(a=>`<div class="report-list-item"><span>${a.name}</span><span>${a.categoryName} Â· à§³${fmt(a.currentValue)}</span></div>`).join('') : ''}
     </div>
   `;
 }
