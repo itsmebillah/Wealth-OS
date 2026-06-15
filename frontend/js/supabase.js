@@ -218,7 +218,9 @@
 
     if (response.error) throw response.error;
 
-    if (response.data.user) {
+    // With RLS enabled, profile creation must happen from an authenticated session.
+    // If email confirmation is required, we defer profile creation until first sign-in.
+    if (response.data.user && response.data.session) {
       await ensureProfile(response.data.user, { fullName: fullName });
     }
 
