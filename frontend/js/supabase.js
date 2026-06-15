@@ -282,7 +282,7 @@
     var sb = ensureClient();
     var typeResponse = await sb
       .from("asset_types")
-      .select("id, code, name, classification_category, income_profile, sort_order, status")
+      .select("id, code, name, classification_category, income_profile, requires_custody_wallet, sort_order, status")
       .eq("status", "active")
       .order("sort_order", { ascending: true })
       .order("name", { ascending: true });
@@ -295,6 +295,7 @@
           code: row.code || "",
           classificationCategory: row.classification_category || "",
           incomeProfile: row.income_profile || "appreciation_only",
+          requiresCustodyWallet: !!row.requires_custody_wallet,
           source: "asset_types"
         };
       });
@@ -311,7 +312,8 @@
       return {
         id: row.id,
         name: row.name,
-        icon: row.icon || "📦"
+        icon: row.icon || "📦",
+        requiresCustodyWallet: false
       };
     });
   }
@@ -335,7 +337,7 @@
     if (!profile) return [];
     var response = await sb
       .from("assets")
-      .select("id, category_id, asset_type_id, acquisition_mode, name, purchase_date, purchase_price, acquisition_costs, total_cost_basis, purchase_value, current_value, status, risk_level, notes, tags, is_favorite, created_at")
+      .select("id, category_id, asset_type_id, acquisition_mode, custody_wallet_id, name, purchase_date, purchase_price, acquisition_costs, total_cost_basis, purchase_value, current_value, status, risk_level, notes, tags, is_favorite, created_at")
       .eq("user_id", profile.id)
       .order("created_at", { ascending: false });
     if (response.error) throw response.error;
@@ -534,8 +536,34 @@
     var sb = ensureClient();
     var profile = await getCurrentProfile();
     if (!profile) throw new Error("You must be signed in.");
-    if ((payload.acquisitionMode || "imported") === "wallet_funded" && !payload.walletId) {
-      throw new Error("Wallet-funded assets require wallet selection.");
+    if ((payload.acquisitionMode || "imported") === "wallet_funded" && !payload.fundingWalletId) {
+      throw new Error("Wallet-funded assets require funding wallet.");
+    }
+    if (payload.requiresCustodyWallet && !payload.custodyWalletId) {
+      throw new Error("Selected asset type requires custody wallet.");
+    }
+
+    if ((payload.acquisitionMode || "imported") === "wallet_funded") {
+      if (Number(payload.totalCostBasis || 0) <= 0) {
+        throw new Error("Wallet-funded assets require total cost basis greater than zero.");
+      }
+
+      var rpcResponse = await sb.rpc("create_asset_with_funding", {
+        p_asset_type_id: payload.assetTypeId || null,
+        p_name: payload.name,
+        p_purchase_date: payload.purchaseDate || null,
+        p_purchase_price: Number(payload.purchasePrice || 0),
+        p_acquisition_costs: Number(payload.acquisitionCosts || 0),
+        p_current_value: Number(payload.currentValue || 0),
+        p_status: String(payload.status || "Active").toLowerCase(),
+        p_risk_level: String(payload.riskLevel || "Medium").toLowerCase(),
+        p_notes: payload.notes || "",
+        p_tags: parseTags(payload.tags),
+        p_funding_wallet_id: payload.fundingWalletId || null,
+        p_custody_wallet_id: payload.custodyWalletId || null
+      });
+      if (rpcResponse.error) throw rpcResponse.error;
+      return { success: true, id: rpcResponse.data };
     }
 
     var insertResponse = await sb
@@ -544,6 +572,7 @@
         user_id: profile.id,
         asset_type_id: payload.assetTypeId || null,
         acquisition_mode: payload.acquisitionMode || "imported",
+        custody_wallet_id: payload.custodyWalletId || null,
         name: payload.name,
         purchase_date: payload.purchaseDate || null,
         purchase_price: Number(payload.purchasePrice || 0),
@@ -560,24 +589,13 @@
       .single();
     if (insertResponse.error) throw insertResponse.error;
 
-    if (payload.acquisitionMode === "wallet_funded" && payload.walletId && Number(payload.totalCostBasis || 0) > 0) {
-      await sb.from("transactions").insert({
-        user_id: profile.id,
-        wallet_id: payload.walletId,
-        asset_id: insertResponse.data.id,
-        transaction_date: payload.purchaseDate || toIsoDate(new Date()),
-        transaction_type: "asset_purchase",
-        amount: Number(payload.totalCostBasis || 0),
-        fee: 0,
-        tax: 0,
-        description: "Initial purchase: " + payload.name
-      });
-    }
-
     return { success: true, id: insertResponse.data.id };
   }
 
   async function updateAsset(payload) {
+    if (payload.originalAcquisitionMode && payload.acquisitionMode !== payload.originalAcquisitionMode) {
+      throw new Error("Changing acquisition mode on an existing asset is not supported in Phase 9.");
+    }
     var sb = ensureClient();
     var response = await sb
       .from("assets")
@@ -585,6 +603,7 @@
         name: payload.name,
         asset_type_id: payload.assetTypeId || null,
         acquisition_mode: payload.acquisitionMode || "imported",
+        custody_wallet_id: payload.custodyWalletId || null,
         purchase_date: payload.purchaseDate || null,
         purchase_price: Number(payload.purchasePrice || 0),
         acquisition_costs: Number(payload.acquisitionCosts || 0),
@@ -678,6 +697,8 @@
       categoryId: classificationId,
       assetTypeId: assetRow.asset_type_id || "",
       acquisitionMode: assetRow.acquisition_mode || "imported",
+      custodyWalletId: assetRow.custody_wallet_id || "",
+      requiresCustodyWallet: !!category.requiresCustodyWallet,
       legacyCategoryId: assetRow.category_id || "",
       categoryName: category.name,
       categoryIcon: category.icon,

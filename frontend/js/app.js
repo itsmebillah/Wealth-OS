@@ -627,10 +627,39 @@ function updateAssetCostBasisPreview() {
   document.getElementById('asset-total-cost-basis').value = (purchasePrice + acquisitionCosts).toFixed(2);
 }
 
+function getSelectedAssetTypeMeta() {
+  const assetTypeId = document.getElementById('asset-category').value;
+  return _categories.find(c => c.id === assetTypeId) || null;
+}
+
+function syncCustodyWalletAutoFill(force) {
+  const fundingEl = document.getElementById('asset-funding-wallet');
+  const custodyEl = document.getElementById('asset-custody-wallet');
+  if (!fundingEl || !custodyEl) return;
+
+  const fundingWalletId = fundingEl.value || '';
+  const manualOverride = custodyEl.dataset.manualOverride === 'true';
+  if (force || !manualOverride || !custodyEl.value) {
+    custodyEl.value = fundingWalletId;
+    custodyEl.dataset.manualOverride = 'false';
+  }
+}
+
 function updateAssetAcquisitionModeUI() {
   const acquisitionMode = document.getElementById('asset-acquisition-mode').value;
-  const walletGroup = document.getElementById('asset-wallet-group');
-  if (walletGroup) walletGroup.style.display = acquisitionMode === 'wallet_funded' ? 'block' : 'none';
+  const isEdit = !!document.getElementById('asset-id').value;
+  const fundingGroup = document.getElementById('asset-funding-wallet-group');
+  const fundingSelect = document.getElementById('asset-funding-wallet');
+  const custodyGroup = document.getElementById('asset-custody-wallet-group');
+  const custodyLabel = document.getElementById('asset-custody-wallet-label');
+  const typeMeta = getSelectedAssetTypeMeta();
+  const requiresCustody = !!(typeMeta && typeMeta.requiresCustodyWallet);
+
+  if (fundingGroup) fundingGroup.style.display = !isEdit && acquisitionMode === 'wallet_funded' ? 'block' : 'none';
+  if (fundingSelect) fundingSelect.disabled = isEdit || acquisitionMode !== 'wallet_funded';
+  if (custodyGroup) custodyGroup.style.display = 'block';
+  if (custodyLabel) custodyLabel.textContent = requiresCustody ? 'Custody Wallet (Required)' : 'Custody Wallet';
+  if (!isEdit && acquisitionMode === 'wallet_funded') syncCustodyWalletAutoFill(false);
 }
 
 function normalizeAssetCostBasisLabels() {
@@ -646,13 +675,22 @@ function normalizeAssetCostBasisLabels() {
 }
 
 function populateWalletSelects() {
-  const opts = _wallets.length
+  const requiredOpts = _wallets.length
     ? _wallets.map(w => `<option value="${w.id}">${w.name}</option>`).join('')
     : '<option value="">Add a wallet first</option>';
-  ['asset-wallet','txn-wallet','txn-to-wallet'].forEach(id => {
-    const el = document.getElementById(id);
-    if (el) el.innerHTML = opts;
-  });
+  const optionalOpts = '<option value="">— None —</option>' + (_wallets.length
+    ? _wallets.map(w => `<option value="${w.id}">${w.name}</option>`).join('')
+    : '');
+
+  const fundingEl = document.getElementById('asset-funding-wallet');
+  const custodyEl = document.getElementById('asset-custody-wallet');
+  const txnWalletEl = document.getElementById('txn-wallet');
+  const txnToWalletEl = document.getElementById('txn-to-wallet');
+
+  if (fundingEl) fundingEl.innerHTML = requiredOpts;
+  if (custodyEl) custodyEl.innerHTML = optionalOpts;
+  if (txnWalletEl) txnWalletEl.innerHTML = requiredOpts;
+  if (txnToWalletEl) txnToWalletEl.innerHTML = requiredOpts;
 }
 
 function populateTransactionTypeSelects() {
@@ -692,12 +730,15 @@ async function openAssetForm(assetId) {
   normalizeAssetCostBasisLabels();
   document.getElementById('asset-modal-title').textContent = assetId ? 'Edit Asset' : 'Add Asset';
   document.getElementById('asset-id').value = assetId || '';
+  document.getElementById('asset-acquisition-mode').disabled = !!assetId;
+  document.getElementById('asset-custody-wallet').dataset.manualOverride = 'false';
 
   if (assetId) {
     const a = _assetsData.find(x => x.id === assetId);
     document.getElementById('asset-name').value = a.name;
     document.getElementById('asset-category').value = a.assetTypeId || a.categoryId;
     document.getElementById('asset-acquisition-mode').value = a.acquisitionMode || 'imported';
+    document.getElementById('asset-custody-wallet').value = a.custodyWalletId || '';
     document.getElementById('asset-date').value = a.purchaseDate;
     document.getElementById('asset-purchase-price').value = a.purchasePrice;
     document.getElementById('asset-acquisition-costs').value = a.acquisitionCosts;
@@ -706,6 +747,9 @@ async function openAssetForm(assetId) {
     document.getElementById('asset-status').value = a.status;
     document.getElementById('asset-tags').value = a.tags;
     document.getElementById('asset-notes').value = a.notes;
+    if (_wallets.length) {
+      document.getElementById('asset-funding-wallet').value = a.custodyWalletId || _wallets[0].id;
+    }
   } else {
     ['asset-name','asset-purchase-price','asset-acquisition-costs','asset-current-value','asset-tags','asset-notes'].forEach(id => document.getElementById(id).value = '');
     document.getElementById('asset-date').value = new Date().toISOString().split('T')[0];
@@ -713,9 +757,19 @@ async function openAssetForm(assetId) {
     document.getElementById('asset-status').value = 'Active';
     document.getElementById('asset-acquisition-mode').value = 'wallet_funded';
     if (_categories.length) document.getElementById('asset-category').value = _categories[0].id;
+    if (_wallets.length) {
+      document.getElementById('asset-funding-wallet').value = _wallets[0].id;
+    }
+    syncCustodyWalletAutoFill(true);
   }
+  const selectedType = getSelectedAssetTypeMeta();
   if (!assetId && document.getElementById('asset-acquisition-mode').value === 'wallet_funded' && !_wallets.length) {
     toast('Create a wallet before adding wallet-funded assets','info');
+    openModal('modal-add-wallet');
+    return;
+  }
+  if ((selectedType && selectedType.requiresCustodyWallet) && !_wallets.length) {
+    toast('Create a wallet before adding custody-tracked assets','info');
     openModal('modal-add-wallet');
     return;
   }
@@ -726,6 +780,7 @@ async function openAssetForm(assetId) {
 
 async function saveAsset() {
   const id = document.getElementById('asset-id').value;
+  const selectedType = getSelectedAssetTypeMeta();
   const payload = {
     id: id,
     name: document.getElementById('asset-name').value.trim(),
@@ -740,7 +795,10 @@ async function saveAsset() {
     status: document.getElementById('asset-status').value,
     tags: document.getElementById('asset-tags').value,
     notes: document.getElementById('asset-notes').value,
-    walletId: document.getElementById('asset-wallet').value,
+    fundingWalletId: document.getElementById('asset-funding-wallet').value,
+    custodyWalletId: document.getElementById('asset-custody-wallet').value,
+    requiresCustodyWallet: !!(selectedType && selectedType.requiresCustodyWallet),
+    originalAcquisitionMode: id ? ((_assetsData.find(x => x.id === id) || {}).acquisitionMode || '') : '',
     logValuation: !!id
   };
   if (!payload.name) return toast('Asset name required','error');
@@ -749,7 +807,9 @@ async function saveAsset() {
     openModal('modal-add-wallet');
     return;
   }
-  if (payload.acquisitionMode === 'wallet_funded' && !payload.walletId) return toast('Wallet-funded assets require wallet selection','error');
+  if (!payload.assetTypeId) return toast('Asset type required','error');
+  if (!id && payload.acquisitionMode === 'wallet_funded' && !payload.fundingWalletId) return toast('Wallet-funded assets require funding wallet','error');
+  if (payload.requiresCustodyWallet && !payload.custodyWalletId) return toast('Selected asset type requires custody wallet','error');
 
   const btn = document.getElementById('save-asset-btn');
   btn.disabled = true; btn.textContent = 'Saving...';
@@ -1770,6 +1830,16 @@ async function openTxnForm() {
 document.getElementById('asset-purchase-price') && document.getElementById('asset-purchase-price').addEventListener('input', updateAssetCostBasisPreview);
 document.getElementById('asset-acquisition-costs') && document.getElementById('asset-acquisition-costs').addEventListener('input', updateAssetCostBasisPreview);
 document.getElementById('asset-acquisition-mode') && document.getElementById('asset-acquisition-mode').addEventListener('change', updateAssetAcquisitionModeUI);
+document.getElementById('asset-category') && document.getElementById('asset-category').addEventListener('change', updateAssetAcquisitionModeUI);
+document.getElementById('asset-funding-wallet') && document.getElementById('asset-funding-wallet').addEventListener('change', function () {
+  syncCustodyWalletAutoFill(false);
+});
+document.getElementById('asset-custody-wallet') && document.getElementById('asset-custody-wallet').addEventListener('change', function () {
+  const fundingEl = document.getElementById('asset-funding-wallet');
+  const custodyEl = document.getElementById('asset-custody-wallet');
+  if (!fundingEl || !custodyEl) return;
+  custodyEl.dataset.manualOverride = custodyEl.value && custodyEl.value !== fundingEl.value ? 'true' : 'false';
+});
 
 async function loadTransactionsPage() {
   try {
