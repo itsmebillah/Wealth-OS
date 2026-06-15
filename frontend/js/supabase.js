@@ -335,7 +335,7 @@
     if (!profile) return [];
     var response = await sb
       .from("assets")
-      .select("id, category_id, asset_type_id, name, purchase_date, purchase_price, acquisition_costs, total_cost_basis, purchase_value, current_value, status, risk_level, notes, tags, is_favorite, created_at")
+      .select("id, category_id, asset_type_id, acquisition_mode, name, purchase_date, purchase_price, acquisition_costs, total_cost_basis, purchase_value, current_value, status, risk_level, notes, tags, is_favorite, created_at")
       .eq("user_id", profile.id)
       .order("created_at", { ascending: false });
     if (response.error) throw response.error;
@@ -444,7 +444,7 @@
       });
   }
 
-  function computeAssetMetrics(assetRow, txnRows, categoryMap) {
+  function computeAssetMetricsLegacyUnused(assetRow, txnRows, categoryMap) {
     var invested = 0;
     var returned = 0;
     var income = 0;
@@ -534,12 +534,16 @@
     var sb = ensureClient();
     var profile = await getCurrentProfile();
     if (!profile) throw new Error("You must be signed in.");
+    if ((payload.acquisitionMode || "imported") === "wallet_funded" && !payload.walletId) {
+      throw new Error("Wallet-funded assets require wallet selection.");
+    }
 
     var insertResponse = await sb
       .from("assets")
       .insert({
         user_id: profile.id,
         asset_type_id: payload.assetTypeId || null,
+        acquisition_mode: payload.acquisitionMode || "imported",
         name: payload.name,
         purchase_date: payload.purchaseDate || null,
         purchase_price: Number(payload.purchasePrice || 0),
@@ -556,7 +560,7 @@
       .single();
     if (insertResponse.error) throw insertResponse.error;
 
-    if (payload.walletId && Number(payload.totalCostBasis || 0) > 0) {
+    if (payload.acquisitionMode === "wallet_funded" && payload.walletId && Number(payload.totalCostBasis || 0) > 0) {
       await sb.from("transactions").insert({
         user_id: profile.id,
         wallet_id: payload.walletId,
@@ -580,6 +584,7 @@
       .update({
         name: payload.name,
         asset_type_id: payload.assetTypeId || null,
+        acquisition_mode: payload.acquisitionMode || "imported",
         purchase_date: payload.purchaseDate || null,
         purchase_price: Number(payload.purchasePrice || 0),
         acquisition_costs: Number(payload.acquisitionCosts || 0),
@@ -672,6 +677,7 @@
       name: assetRow.name,
       categoryId: classificationId,
       assetTypeId: assetRow.asset_type_id || "",
+      acquisitionMode: assetRow.acquisition_mode || "imported",
       legacyCategoryId: assetRow.category_id || "",
       categoryName: category.name,
       categoryIcon: category.icon,
@@ -748,6 +754,15 @@
     if (!profile) throw new Error("You must be signed in.");
 
     var type = TRANSACTION_TYPE_LOOKUP[payload.transactionType] || String(payload.transactionType || "").toLowerCase();
+    if (type === "transfer" && (!payload.walletId || !payload.toWalletId)) {
+      throw new Error("Transfer transactions require both source and destination wallets.");
+    }
+    if (type === "transfer" && payload.walletId === payload.toWalletId) {
+      throw new Error("Transfer source and destination wallets must differ.");
+    }
+    if ((type === "asset_purchase" || type === "asset_sale") && (!payload.walletId || !payload.assetId)) {
+      throw new Error(type + " transactions require both wallet and asset.");
+    }
     var response = await sb
       .from("transactions")
       .insert({

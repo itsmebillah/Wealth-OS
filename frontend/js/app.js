@@ -627,6 +627,12 @@ function updateAssetCostBasisPreview() {
   document.getElementById('asset-total-cost-basis').value = (purchasePrice + acquisitionCosts).toFixed(2);
 }
 
+function updateAssetAcquisitionModeUI() {
+  const acquisitionMode = document.getElementById('asset-acquisition-mode').value;
+  const walletGroup = document.getElementById('asset-wallet-group');
+  if (walletGroup) walletGroup.style.display = acquisitionMode === 'wallet_funded' ? 'block' : 'none';
+}
+
 function normalizeAssetCostBasisLabels() {
   const purchasePriceInput = document.getElementById('asset-purchase-price');
   const acquisitionCostsInput = document.getElementById('asset-acquisition-costs');
@@ -684,19 +690,14 @@ async function openAssetForm(assetId) {
     return;
   }
   normalizeAssetCostBasisLabels();
-  if (!assetId && !_wallets.length) {
-    toast('Create a wallet before adding assets','info');
-    openModal('modal-add-wallet');
-    return;
-  }
   document.getElementById('asset-modal-title').textContent = assetId ? 'Edit Asset' : 'Add Asset';
   document.getElementById('asset-id').value = assetId || '';
-  document.getElementById('asset-wallet-group').style.display = assetId ? 'none' : 'block';
 
   if (assetId) {
     const a = _assetsData.find(x => x.id === assetId);
     document.getElementById('asset-name').value = a.name;
     document.getElementById('asset-category').value = a.assetTypeId || a.categoryId;
+    document.getElementById('asset-acquisition-mode').value = a.acquisitionMode || 'imported';
     document.getElementById('asset-date').value = a.purchaseDate;
     document.getElementById('asset-purchase-price').value = a.purchasePrice;
     document.getElementById('asset-acquisition-costs').value = a.acquisitionCosts;
@@ -710,9 +711,16 @@ async function openAssetForm(assetId) {
     document.getElementById('asset-date').value = new Date().toISOString().split('T')[0];
     document.getElementById('asset-risk').value = 'Medium';
     document.getElementById('asset-status').value = 'Active';
+    document.getElementById('asset-acquisition-mode').value = 'wallet_funded';
     if (_categories.length) document.getElementById('asset-category').value = _categories[0].id;
   }
+  if (!assetId && document.getElementById('asset-acquisition-mode').value === 'wallet_funded' && !_wallets.length) {
+    toast('Create a wallet before adding wallet-funded assets','info');
+    openModal('modal-add-wallet');
+    return;
+  }
   updateAssetCostBasisPreview();
+  updateAssetAcquisitionModeUI();
   openModal('modal-add-asset');
 }
 
@@ -722,6 +730,7 @@ async function saveAsset() {
     id: id,
     name: document.getElementById('asset-name').value.trim(),
     assetTypeId: document.getElementById('asset-category').value,
+    acquisitionMode: document.getElementById('asset-acquisition-mode').value,
     purchaseDate: document.getElementById('asset-date').value,
     purchasePrice: document.getElementById('asset-purchase-price').value || 0,
     acquisitionCosts: document.getElementById('asset-acquisition-costs').value || 0,
@@ -735,11 +744,12 @@ async function saveAsset() {
     logValuation: !!id
   };
   if (!payload.name) return toast('Asset name required','error');
-  if (!id && !_wallets.length) {
+  if (!id && payload.acquisitionMode === 'wallet_funded' && !_wallets.length) {
     toast('Create a wallet before adding assets','error');
     openModal('modal-add-wallet');
     return;
   }
+  if (payload.acquisitionMode === 'wallet_funded' && !payload.walletId) return toast('Wallet-funded assets require wallet selection','error');
 
   const btn = document.getElementById('save-asset-btn');
   btn.disabled = true; btn.textContent = 'Saving...';
@@ -1759,6 +1769,7 @@ async function openTxnForm() {
 
 document.getElementById('asset-purchase-price') && document.getElementById('asset-purchase-price').addEventListener('input', updateAssetCostBasisPreview);
 document.getElementById('asset-acquisition-costs') && document.getElementById('asset-acquisition-costs').addEventListener('input', updateAssetCostBasisPreview);
+document.getElementById('asset-acquisition-mode') && document.getElementById('asset-acquisition-mode').addEventListener('change', updateAssetAcquisitionModeUI);
 
 async function loadTransactionsPage() {
   try {
