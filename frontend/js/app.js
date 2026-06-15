@@ -684,6 +684,35 @@ function updateAssetAcquisitionModeUI() {
   if (custodyGroup) custodyGroup.style.display = 'block';
   if (custodyLabel) custodyLabel.textContent = requiresCustody ? 'Custody Wallet (Required)' : 'Custody Wallet';
   if (!isEdit && acquisitionMode === 'wallet_funded') syncCustodyWalletAutoFill(false);
+  updateAssetEditability();
+}
+
+function setInputLocked(id, locked) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.disabled = !!locked;
+  if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
+    el.readOnly = !!locked;
+  }
+}
+
+function updateAssetEditability() {
+  const acquisitionMode = document.getElementById('asset-acquisition-mode').value;
+  const isEdit = !!document.getElementById('asset-id').value;
+  const isWalletFundedEdit = isEdit && acquisitionMode === 'wallet_funded';
+  const helper = document.getElementById('asset-accounting-helper');
+
+  setInputLocked('asset-name', isWalletFundedEdit);
+  setInputLocked('asset-category', isWalletFundedEdit);
+  setInputLocked('asset-date', isWalletFundedEdit);
+  setInputLocked('asset-purchase-price', isWalletFundedEdit);
+  setInputLocked('asset-acquisition-costs', isWalletFundedEdit);
+  setInputLocked('asset-risk', isWalletFundedEdit);
+
+  const totalCostBasisInput = document.getElementById('asset-total-cost-basis');
+  if (totalCostBasisInput) totalCostBasisInput.readOnly = true;
+
+  if (helper) helper.style.display = isWalletFundedEdit ? 'block' : 'none';
 }
 
 function normalizeAssetCostBasisLabels() {

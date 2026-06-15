@@ -712,23 +712,41 @@
       throw new Error("Changing acquisition mode on an existing asset is not supported in Phase 9.");
     }
     var sb = ensureClient();
+    var existingResponse = await sb
+      .from("assets")
+      .select("id, acquisition_mode")
+      .eq("id", payload.id)
+      .single();
+    if (existingResponse.error) throw existingResponse.error;
+
+    var isWalletFunded = (existingResponse.data.acquisition_mode || "") === "wallet_funded";
+    var updatePayload = isWalletFunded
+      ? {
+          custody_wallet_id: payload.custodyWalletId || null,
+          current_value: Number(payload.currentValue || 0),
+          status: (payload.status || "Active").toLowerCase(),
+          notes: payload.notes || "",
+          tags: parseTags(payload.tags)
+        }
+      : {
+          name: payload.name,
+          asset_type_id: payload.assetTypeId || null,
+          acquisition_mode: payload.acquisitionMode || "imported",
+          custody_wallet_id: payload.custodyWalletId || null,
+          purchase_date: payload.purchaseDate || null,
+          purchase_price: Number(payload.purchasePrice || 0),
+          acquisition_costs: Number(payload.acquisitionCosts || 0),
+          purchase_value: Number(payload.totalCostBasis || 0),
+          current_value: Number(payload.currentValue || 0),
+          status: (payload.status || "Active").toLowerCase(),
+          risk_level: (payload.riskLevel || "Medium").toLowerCase(),
+          notes: payload.notes || "",
+          tags: parseTags(payload.tags)
+        };
+
     var response = await sb
       .from("assets")
-      .update({
-        name: payload.name,
-        asset_type_id: payload.assetTypeId || null,
-        acquisition_mode: payload.acquisitionMode || "imported",
-        custody_wallet_id: payload.custodyWalletId || null,
-        purchase_date: payload.purchaseDate || null,
-        purchase_price: Number(payload.purchasePrice || 0),
-        acquisition_costs: Number(payload.acquisitionCosts || 0),
-        purchase_value: Number(payload.totalCostBasis || 0),
-        current_value: Number(payload.currentValue || 0),
-        status: (payload.status || "Active").toLowerCase(),
-        risk_level: (payload.riskLevel || "Medium").toLowerCase(),
-        notes: payload.notes || "",
-        tags: parseTags(payload.tags)
-      })
+      .update(updatePayload)
       .eq("id", payload.id)
       .select("id")
       .single();
@@ -1367,6 +1385,13 @@
     };
   }
 
+  async function getAccountingDriftAudit() {
+    var sb = ensureClient();
+    var response = await sb.rpc("asset_accounting_drift_audit");
+    if (response.error) throw response.error;
+    return response.data || [];
+  }
+
   async function exportFullBackupJSON() {
     return pendingResult("Exports migration is still pending.");
   }
@@ -1401,6 +1426,7 @@
     updateAsset: updateAsset,
     getAssetDetail: getAssetDetail,
     addAssetNote: addAssetNote,
+    getAccountingDriftAudit: getAccountingDriftAudit,
     getTransactionTypes: getTransactionTypes,
     getTransactions: getTransactions,
     addTransaction: addTransaction,
