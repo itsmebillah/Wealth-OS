@@ -535,10 +535,9 @@ async function initAuthSession(){
 let _assetsData = [], _categories = [], _wallets = [], _activeAssetCat = '';
 async function loadAssetsPage() {
   try {
-    _categories = await window.wealthData.getCategories();
-    populateAssetCategorySelect();
+    await ensureAssetFormReady();
     renderAssetFilters();
-    await Promise.all([loadAssetsList(), loadWalletsForSelects()]);
+    await loadAssetsList();
   } catch (error) {
     toast(error && error.message ? error.message : 'Failed to load assets', 'error');
   }
@@ -632,7 +631,40 @@ function populateWalletSelects() {
   });
 }
 
-function openAssetForm(assetId) {
+function populateTransactionTypeSelects() {
+  document.getElementById('txn-type-filter').innerHTML =
+    '<option value="">All Types</option>' + _txnTypes.map(t=>`<option value="${t}">${t}</option>`).join('');
+  document.getElementById('txn-type').innerHTML = _txnTypes.map(t=>`<option value="${t}">${t}</option>`).join('');
+}
+
+function populateTransactionAssetSelect() {
+  document.getElementById('txn-asset').innerHTML = '<option value="">— None —</option>' +
+    _assetsData.filter(a=>a.status!=='Archived').map(a=>`<option value="${a.id}">${a.name}</option>`).join('');
+}
+
+async function ensureAssetFormReady() {
+  if (!_categories.length) _categories = await window.wealthData.getCategories();
+  populateAssetCategorySelect();
+  if (!_wallets.length) await loadWalletsForSelects();
+  else populateWalletSelects();
+}
+
+async function ensureTransactionFormReady() {
+  if (!_txnTypes.length) _txnTypes = await window.wealthData.getTransactionTypes();
+  populateTransactionTypeSelects();
+  if (!_wallets.length) await loadWalletsForSelects();
+  else populateWalletSelects();
+  if (!_assetsData.length) _assetsData = await window.wealthData.getAssets();
+  populateTransactionAssetSelect();
+}
+
+async function openAssetForm(assetId) {
+  try {
+    await ensureAssetFormReady();
+  } catch (error) {
+    toast(error && error.message ? error.message : 'Failed to load asset form','error');
+    return;
+  }
   if (!assetId && !_wallets.length) {
     toast('Create a wallet before adding assets','info');
     openModal('modal-add-wallet');
@@ -1563,10 +1595,9 @@ async function loadDashboard() {
 
 async function loadAssetsPage() {
   try {
-    _categories = await window.wealthData.getCategories();
-    populateAssetCategorySelect();
+    await ensureAssetFormReady();
     renderAssetFilters();
-    await Promise.all([loadAssetsList(), loadWalletsForSelects()]);
+    await loadAssetsList();
   } catch (error) {
     toast(error && error.message ? error.message : 'Failed to load assets','error');
   }
@@ -1677,6 +1708,38 @@ async function saveTransaction() {
   } catch (error) {
     btn.disabled = false; btn.textContent = 'Save Transaction';
     toast(error && error.message ? error.message : 'Error','error');
+  }
+}
+
+async function openTxnForm() {
+  try {
+    await ensureTransactionFormReady();
+  } catch (error) {
+    toast(error && error.message ? error.message : 'Failed to load transaction form','error');
+    return;
+  }
+  if (!_wallets.length) {
+    toast('Create a wallet before recording transactions','info');
+    openModal('modal-add-wallet');
+    return;
+  }
+  document.getElementById('txn-date').value = new Date().toISOString().split('T')[0];
+  document.getElementById('txn-amount').value = '';
+  document.getElementById('txn-fee').value = 0;
+  document.getElementById('txn-tax').value = 0;
+  document.getElementById('txn-desc').value = '';
+  document.getElementById('txn-asset').value = '';
+  document.getElementById('txn-to-wallet-group').style.display = document.getElementById('txn-type').value === 'Transfer' ? 'block' : 'none';
+  if (_wallets.length) document.getElementById('txn-wallet').value = _wallets[0].id;
+  openModal('modal-add-txn');
+}
+
+async function loadTransactionsPage() {
+  try {
+    await ensureTransactionFormReady();
+    loadTransactionsList();
+  } catch (error) {
+    toast(error && error.message ? error.message : 'Failed to load transactions','error');
   }
 }
 
