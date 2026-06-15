@@ -12,7 +12,75 @@ begin;
 --   - preserves existing public.asset_categories for backward compatibility
 --   - adds public.asset_types as a finer-grained classification layer
 --   - adds only nullable or defaulted columns to public.assets
+-- Compatibility notes:
+--   - bootstraps shared core dependencies if they are missing
+--   - verifies required core tables/columns before applying schema changes
 -- ============================================================================
+
+create extension if not exists pgcrypto;
+
+-- --------------------------------------------------------------------------
+-- Shared dependency bootstrap
+-- --------------------------------------------------------------------------
+create or replace function public.set_updated_at()
+returns trigger
+language plpgsql
+as $$
+begin
+  new.updated_at = timezone('utc', now());
+  return new;
+end;
+$$;
+
+do $$
+begin
+  if not exists (select 1 from pg_type where typname = 'record_status') then
+    create type public.record_status as enum ('active', 'archived', 'inactive');
+  end if;
+end $$;
+
+-- --------------------------------------------------------------------------
+-- Required core schema verification
+-- --------------------------------------------------------------------------
+do $$
+begin
+  if to_regclass('public.users') is null then
+    raise exception 'Phase 2 requires public.users to exist';
+  end if;
+
+  if to_regclass('public.assets') is null then
+    raise exception 'Phase 2 requires public.assets to exist';
+  end if;
+
+  if to_regclass('public.wallets') is null then
+    raise exception 'Phase 2 requires public.wallets to exist';
+  end if;
+
+  if not exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'users' and column_name = 'id'
+  ) then
+    raise exception 'Phase 2 requires public.users.id';
+  end if;
+
+  if not exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'assets' and column_name in ('id', 'user_id')
+    group by table_name
+    having count(*) = 2
+  ) then
+    raise exception 'Phase 2 requires public.assets.id and public.assets.user_id';
+  end if;
+
+  if not exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'wallets' and column_name in ('id', 'user_id')
+    group by table_name
+    having count(*) = 2
+  ) then
+    raise exception 'Phase 2 requires public.wallets.id and public.wallets.user_id';
+  end if;
+end $$;
 
 -- --------------------------------------------------------------------------
 -- Enums
@@ -65,6 +133,46 @@ begin
       'other'
     );
   end if;
+end $$;
+
+do $$
+begin
+  if exists (
+    select 1
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public'
+      and p.proname = 'current_app_user_id'
+  ) then
+    return;
+  end if;
+
+  if not exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'users' and column_name in ('id', 'auth_user_id')
+    group by table_name
+    having count(*) = 2
+  ) then
+    raise exception 'Phase 2 requires public.current_app_user_id() or public.users(id, auth_user_id)';
+  end if;
+
+  execute $sql$
+    create function public.current_app_user_id()
+    returns uuid
+    language sql
+    stable
+    security definer
+    set search_path = public
+    as $fn$
+      select u.id
+      from public.users u
+      where u.auth_user_id = auth.uid()
+      limit 1;
+    $fn$
+  $sql$;
+
+  revoke all on function public.current_app_user_id() from public;
+  grant execute on function public.current_app_user_id() to authenticated;
 end $$;
 
 -- --------------------------------------------------------------------------
