@@ -675,7 +675,10 @@ function normalizeAssetCostBasisLabels() {
 }
 
 function populateWalletSelects() {
-  const requiredOpts = _wallets.length
+  const assetFundingOpts = '<option value="">Select funding wallet</option>' + (_wallets.length
+    ? _wallets.map(w => `<option value="${w.id}">${w.name}</option>`).join('')
+    : '');
+  const txnRequiredOpts = _wallets.length
     ? _wallets.map(w => `<option value="${w.id}">${w.name}</option>`).join('')
     : '<option value="">Add a wallet first</option>';
   const optionalOpts = '<option value="">— None —</option>' + (_wallets.length
@@ -687,10 +690,10 @@ function populateWalletSelects() {
   const txnWalletEl = document.getElementById('txn-wallet');
   const txnToWalletEl = document.getElementById('txn-to-wallet');
 
-  if (fundingEl) fundingEl.innerHTML = requiredOpts;
+  if (fundingEl) fundingEl.innerHTML = assetFundingOpts;
   if (custodyEl) custodyEl.innerHTML = optionalOpts;
-  if (txnWalletEl) txnWalletEl.innerHTML = requiredOpts;
-  if (txnToWalletEl) txnToWalletEl.innerHTML = requiredOpts;
+  if (txnWalletEl) txnWalletEl.innerHTML = txnRequiredOpts;
+  if (txnToWalletEl) txnToWalletEl.innerHTML = txnRequiredOpts;
 }
 
 function populateTransactionTypeSelects() {
@@ -747,9 +750,7 @@ async function openAssetForm(assetId) {
     document.getElementById('asset-status').value = a.status;
     document.getElementById('asset-tags').value = a.tags;
     document.getElementById('asset-notes').value = a.notes;
-    if (_wallets.length) {
-      document.getElementById('asset-funding-wallet').value = a.custodyWalletId || _wallets[0].id;
-    }
+    document.getElementById('asset-funding-wallet').value = a.fundingWalletId || '';
   } else {
     ['asset-name','asset-purchase-price','asset-acquisition-costs','asset-current-value','asset-tags','asset-notes'].forEach(id => document.getElementById(id).value = '');
     document.getElementById('asset-date').value = new Date().toISOString().split('T')[0];
@@ -810,6 +811,19 @@ async function saveAsset() {
   if (!payload.assetTypeId) return toast('Asset type required','error');
   if (!id && payload.acquisitionMode === 'wallet_funded' && !payload.fundingWalletId) return toast('Wallet-funded assets require funding wallet','error');
   if (payload.requiresCustodyWallet && !payload.custodyWalletId) return toast('Selected asset type requires custody wallet','error');
+  if (!id && payload.acquisitionMode === 'wallet_funded') {
+    try {
+      const walletsDetailed = await window.wealthData.getWalletsDetailed();
+      const fundingWallet = walletsDetailed.find(w => w.id === payload.fundingWalletId);
+      const availableBalance = Number(fundingWallet ? fundingWallet.balance : 0);
+      const requiredAmount = Number(payload.totalCostBasis || 0);
+      if (requiredAmount > availableBalance) {
+        return toast(`Insufficient funds in the selected funding wallet. Available: ৳ ${availableBalance.toFixed(2)}, required: ৳ ${requiredAmount.toFixed(2)}.`, 'error');
+      }
+    } catch (error) {
+      return toast(error && error.message ? error.message : 'Failed to validate wallet balance','error');
+    }
+  }
 
   const btn = document.getElementById('save-asset-btn');
   btn.disabled = true; btn.textContent = 'Saving...';

@@ -177,6 +177,7 @@ declare
   v_custody_wallet_owner uuid;
   v_requires_custody boolean := false;
   v_total_cost_basis numeric(18,2);
+  v_available_balance numeric(18,2);
 begin
   v_user_id := public.current_app_user_id();
 
@@ -232,6 +233,19 @@ begin
   end if;
 
   v_total_cost_basis := coalesce(p_purchase_price, 0) + coalesce(p_acquisition_costs, 0);
+
+  select wb.current_balance
+    into v_available_balance
+  from public.wallet_balances wb
+  where wb.wallet_id = p_funding_wallet_id;
+
+  if v_available_balance is null then
+    raise exception 'Unable to determine funding wallet balance';
+  end if;
+
+  if v_total_cost_basis > v_available_balance then
+    raise exception 'Insufficient funds in funding wallet. Available: %, required: %', v_available_balance, v_total_cost_basis;
+  end if;
 
   insert into public.assets (
     user_id,

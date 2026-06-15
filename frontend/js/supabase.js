@@ -548,6 +548,17 @@
         throw new Error("Wallet-funded assets require total cost basis greater than zero.");
       }
 
+      var walletRows = await getWalletRows();
+      var txnRows = await getTransactionRows();
+      var walletStats = computeWalletStats(walletRows, txnRows);
+      var fundingWalletStats = walletStats[payload.fundingWalletId];
+      var availableBalance = Number(fundingWalletStats ? fundingWalletStats.balance : 0);
+      var requiredAmount = Number(payload.totalCostBasis || 0);
+
+      if (requiredAmount > availableBalance) {
+        throw new Error("Insufficient funds in the selected funding wallet. Available: " + availableBalance.toFixed(2) + ", required: " + requiredAmount.toFixed(2) + ".");
+      }
+
       var rpcResponse = await sb.rpc("create_asset_with_funding", {
         p_asset_type_id: payload.assetTypeId || null,
         p_name: payload.name,
@@ -663,6 +674,24 @@
     var returned = 0;
     var income = 0;
     var expense = 0;
+    var purchaseTxns = txnRows
+      .filter(function (txn) {
+        return txn.asset_id === assetRow.id
+          && txn.transaction_type === "asset_purchase"
+          && !!txn.wallet_id;
+      })
+      .slice()
+      .sort(function (a, b) {
+        var aDate = a.transaction_date || "";
+        var bDate = b.transaction_date || "";
+        if (aDate < bDate) return -1;
+        if (aDate > bDate) return 1;
+        var aCreated = a.created_at || "";
+        var bCreated = b.created_at || "";
+        if (aCreated < bCreated) return -1;
+        if (aCreated > bCreated) return 1;
+        return String(a.id || "").localeCompare(String(b.id || ""));
+      });
 
     txnRows
       .filter(function (txn) { return txn.asset_id === assetRow.id; })
@@ -690,6 +719,7 @@
     var roi = purchaseValue > 0 ? (profit / purchaseValue) * 100 : 0;
     var classificationId = assetRow.asset_type_id || assetRow.category_id || "";
     var category = categoryMap[classificationId] || { name: "Other", icon: "📦" };
+    var initialFundingWalletId = purchaseTxns.length ? (purchaseTxns[0].wallet_id || "") : "";
 
     return {
       id: assetRow.id,
@@ -697,6 +727,7 @@
       categoryId: classificationId,
       assetTypeId: assetRow.asset_type_id || "",
       acquisitionMode: assetRow.acquisition_mode || "imported",
+      fundingWalletId: initialFundingWalletId,
       custodyWalletId: assetRow.custody_wallet_id || "",
       requiresCustodyWallet: !!category.requiresCustodyWallet,
       legacyCategoryId: assetRow.category_id || "",
