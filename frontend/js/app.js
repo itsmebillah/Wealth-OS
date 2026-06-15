@@ -369,6 +369,16 @@ function renderDashboard(d) {
         </div>
       </div>`).join('')
     : emptyStateHTML('fa-building-columns', 'No broker or custody exposure yet', 'Assign a custody wallet or add a broker wallet to see exposure here.');
+  document.getElementById('broker-exposure-list').innerHTML = d.brokerExposure.length
+    ? d.brokerExposure.map(w => `
+      <div class="wallet-item">
+        <div class="wallet-icon">${wIcons[w.type] || '💳'}</div>
+        <div class="wallet-info">
+          <div class="wallet-name">${w.name}</div>
+          <div class="wallet-type">Cash ${fmtCurrency(w.cashBalance)} · Held ${fmtCurrency(w.custodyCurrentValue)} · Total ${fmtCurrency(w.totalEconomicValue)}</div>
+        </div>
+      </div>`).join('')
+    : emptyStateHTML('fa-building-columns', 'No broker or custody exposure yet', 'Assign a custody wallet or add a broker wallet to see exposure here.');
 
   document.getElementById('custody-gap-list').innerHTML = d.custodyExceptions.length
     ? d.custodyExceptions.map(a => `
@@ -377,6 +387,16 @@ function renderDashboard(d) {
         <div class="wallet-info">
           <div class="wallet-name">${a.name}</div>
           <div class="wallet-type">${a.categoryName} Â· à§³ ${fmt(a.currentValue)}</div>
+        </div>
+      </div>`).join('')
+    : emptyStateHTML('fa-shield-check', 'No custody gaps', 'All custody-required active holdings are linked to a wallet.');
+  document.getElementById('custody-gap-list').innerHTML = d.custodyExceptions.length
+    ? d.custodyExceptions.map(a => `
+      <div class="wallet-item">
+        <div class="wallet-icon">⚠️</div>
+        <div class="wallet-info">
+          <div class="wallet-name">${a.name}</div>
+          <div class="wallet-type">${a.categoryName} · ${fmtCurrency(a.currentValue)}</div>
         </div>
       </div>`).join('')
     : emptyStateHTML('fa-shield-check', 'No custody gaps', 'All custody-required active holdings are linked to a wallet.');
@@ -446,6 +466,12 @@ function fmt(n) {
   if (num >= 100000)   return (num/100000).toFixed(2)   + 'L';
   if (num >= 1000)     return (num/1000).toFixed(1)     + 'K';
   return num.toFixed(0);
+}
+
+const CURRENCY_SYMBOL = String.fromCharCode(2547);
+function fmtCurrency(n, options = {}) {
+  const space = options.space === false ? '' : ' ';
+  return `${CURRENCY_SYMBOL}${space}${fmt(n)}`;
 }
 
 function ensureChartCanvas(canvasId) {
@@ -611,6 +637,119 @@ function renderWalletDetail(detail) {
               <div class="wallet-holding-meta">${asset.assetType} · ${String(asset.acquisitionMode || 'imported').replace('_', ' ')}</div>
             </div>
             <div class="wallet-holding-value">৳ ${fmt(asset.currentValue || 0)}</div>
+          </div>`).join('') : emptyStateHTML('fa-box-open', 'No custody holdings', 'No active assets are currently linked to this wallet as a custody location.')}
+      </div>
+    </div>
+    <div class="wallet-detail-section">
+      <div class="panel-header"><span class="panel-title">Funding Activity</span></div>
+      <div class="wallet-activity-list">
+        ${fundingActivity.length ? fundingActivity.map(renderWalletActivityItem).join('') : emptyStateHTML('fa-clock-rotate-left', 'No funding activity yet', 'Deposits, withdrawals, transfers, asset purchases, and asset sales will appear here.')}
+      </div>
+    </div>`;
+}
+
+function renderWalletSummaryListItem(wallet) {
+  return `
+    <button class="wallet-item wallet-item-button" onclick="openWalletDetail('${wallet.id}')">
+      <div class="wallet-icon">${W_ICONS[wallet.type] || '💳'}</div>
+      <div class="wallet-info">
+        <div class="wallet-name">${wallet.name}</div>
+        <div class="wallet-type">${wallet.type}</div>
+      </div>
+      <div class="wallet-bal">${fmtCurrency(wallet.totalEconomicValue || 0)}</div>
+    </button>`;
+}
+
+function renderWalletSummaryCard(wallet) {
+  return `
+    <button class="wallet-card wallet-card-button" onclick="openWalletDetail('${wallet.id}')">
+      <div class="wallet-card-icon">${W_ICONS[wallet.type] || '💳'}</div>
+      <div class="wallet-card-name">${wallet.name}</div>
+      <div class="wallet-card-type">${wallet.type}</div>
+      <div class="wallet-card-balance">${fmtCurrency(wallet.totalEconomicValue || 0)}</div>
+    </button>`;
+}
+
+function renderWalletActivityItem(activity) {
+  const directionClass = activity.direction === 'incoming' ? 'income' : 'expense';
+  const directionColor = activity.direction === 'incoming' ? '#22C55E' : '#EF4444';
+  const meta = [activity.date, activity.type];
+  if (activity.assetName) meta.push(activity.assetName);
+  if (activity.counterpartyWalletName) meta.push(activity.counterpartyWalletName);
+  return `
+    <div class="txn-item">
+      <div class="txn-dot" style="background:${directionColor}"></div>
+      <div class="txn-info">
+        <div class="txn-desc">${activity.description || activity.type}</div>
+        <div class="txn-date">${meta.join(' · ')}</div>
+      </div>
+      <div class="txn-amount ${directionClass}">${fmtCurrency(activity.amount || 0)}</div>
+    </div>`;
+}
+
+function renderWalletDetail(detail) {
+  const summary = detail.summary || {};
+  const metrics = detail.metrics || {};
+  const heldAssets = detail.heldAssets || [];
+  const fundingActivity = detail.fundingActivity || [];
+
+  document.getElementById('wallet-detail-title').textContent = summary.name || 'Wallet Detail';
+  document.getElementById('wallet-detail-body').innerHTML = `
+    <div class="wallet-detail-section">
+      <div class="wallet-detail-head">
+        <div>
+          <div class="wallet-detail-kicker">Wallet Summary</div>
+          <div class="wallet-detail-name">${summary.name || '—'}</div>
+          <div class="wallet-detail-type">${summary.type || '—'}</div>
+        </div>
+        <div class="wallet-detail-exposure">${fmtCurrency(summary.totalExposure || 0)}</div>
+      </div>
+      <div class="wallet-detail-summary-grid">
+        <div class="wallet-detail-summary-card">
+          <div class="wallet-detail-summary-label">Cash Balance</div>
+          <div class="wallet-detail-summary-value">${fmtCurrency(summary.cashBalance || 0)}</div>
+        </div>
+        <div class="wallet-detail-summary-card">
+          <div class="wallet-detail-summary-label">Held Asset Value</div>
+          <div class="wallet-detail-summary-value">${fmtCurrency(summary.heldAssetValue || 0)}</div>
+        </div>
+        <div class="wallet-detail-summary-card">
+          <div class="wallet-detail-summary-label">Total Exposure</div>
+          <div class="wallet-detail-summary-value">${fmtCurrency(summary.totalExposure || 0)}</div>
+        </div>
+      </div>
+    </div>
+    <div class="wallet-detail-section">
+      <div class="panel-header"><span class="panel-title">Metrics</span></div>
+      <div class="wallet-detail-metrics-grid">
+        <div class="wallet-detail-metric-card">
+          <div class="wallet-detail-metric-value">${metrics.heldAssetCount || 0}</div>
+          <div class="wallet-detail-metric-label">Held Assets</div>
+        </div>
+        <div class="wallet-detail-metric-card">
+          <div class="wallet-detail-metric-value">${fmtCurrency(metrics.totalInvestedAmount || 0)}</div>
+          <div class="wallet-detail-metric-label">Total Invested</div>
+        </div>
+        <div class="wallet-detail-metric-card">
+          <div class="wallet-detail-metric-value">${fmtCurrency(metrics.currentMarketValue || 0)}</div>
+          <div class="wallet-detail-metric-label">Current Market Value</div>
+        </div>
+        <div class="wallet-detail-metric-card">
+          <div class="wallet-detail-metric-value" style="color:${Number(metrics.unrealizedProfitLoss || 0) >= 0 ? '#22C55E' : '#EF4444'}">${fmtCurrency(metrics.unrealizedProfitLoss || 0)}</div>
+          <div class="wallet-detail-metric-label">Unrealized P/L</div>
+        </div>
+      </div>
+    </div>
+    <div class="wallet-detail-section">
+      <div class="panel-header"><span class="panel-title">Custody Holdings</span></div>
+      <div class="wallet-holding-list">
+        ${heldAssets.length ? heldAssets.map(asset => `
+          <div class="wallet-holding-item">
+            <div class="wallet-holding-main">
+              <div class="wallet-holding-name">${asset.name}</div>
+              <div class="wallet-holding-meta">${asset.assetType} · ${String(asset.acquisitionMode || 'imported').replace('_', ' ')}</div>
+            </div>
+            <div class="wallet-holding-value">${fmtCurrency(asset.currentValue || 0)}</div>
           </div>`).join('') : emptyStateHTML('fa-box-open', 'No custody holdings', 'No active assets are currently linked to this wallet as a custody location.')}
       </div>
     </div>
@@ -1644,6 +1783,48 @@ function renderReport(r) {
       <div class="report-list-item"><span>Total Transactions</span><span>${r.transactionCount}</span></div>
       <div class="report-list-item"><span>Custody Exceptions</span><span>${r.custodyExceptions ? r.custodyExceptions.length : 0}</span></div>
       ${r.custodyExceptions && r.custodyExceptions.length ? r.custodyExceptions.map(a=>`<div class="report-list-item"><span>${a.name}</span><span>${a.categoryName} Â· à§³${fmt(a.currentValue)}</span></div>`).join('') : ''}
+    </div>
+  `;
+}
+
+function renderReport(r) {
+  document.getElementById('report-content').innerHTML = `
+    <div class="report-hero">
+      <div style="font-size:13px;opacity:.8;">${r.period} Report</div>
+      <div style="font-size:32px;font-weight:800;margin-top:6px;">${fmtCurrency(r.netWorth)}</div>
+      <div style="font-size:13px;opacity:.8;">Current net worth snapshot</div>
+    </div>
+    <div class="report-stat-grid">
+      <div class="report-stat"><div class="report-stat-val" style="color:#22C55E;">${fmtCurrency(r.income, { space: false })}</div><div class="report-stat-label">Income</div></div>
+      <div class="report-stat"><div class="report-stat-val" style="color:#EF4444;">${fmtCurrency(r.expense, { space: false })}</div><div class="report-stat-label">Expenses</div></div>
+      <div class="report-stat"><div class="report-stat-val" style="color:${r.profit>=0?'#22C55E':'#EF4444'}">${fmtCurrency(r.profit, { space: false })}</div><div class="report-stat-label">Net Profit</div></div>
+      <div class="report-stat"><div class="report-stat-val">${fmtCurrency(r.passiveIncome, { space: false })}</div><div class="report-stat-label">Passive Income</div></div>
+    </div>
+    <div class="dash-row">
+      <div class="card-panel">
+        <div class="panel-header"><span class="panel-title">Top Asset Activity</span></div>
+        ${r.topAssets.length ? r.topAssets.map(a=>`<div class="report-list-item"><span>${a.name}</span><span style="color:${a.net>=0?'#22C55E':'#EF4444'}">${fmtCurrency(a.net, { space: false })}</span></div>`).join('') : '<div class="empty-state">No activity</div>'}
+      </div>
+      <div class="card-panel">
+        <div class="panel-header"><span class="panel-title">Goal Progress</span></div>
+        ${r.goals.length ? r.goals.map(g=>`<div class="report-list-item"><span>${g.name}</span><span>${g.pct}%</span></div>`).join('') : '<div class="empty-state">No goals</div>'}
+      </div>
+    </div>
+    <div class="dash-row">
+      <div class="card-panel">
+        <div class="panel-header"><span class="panel-title">Broker Exposure</span></div>
+        ${r.brokerExposure && r.brokerExposure.length ? r.brokerExposure.map(w=>`<div class="report-list-item"><span>${w.name}</span><span>Cash ${fmtCurrency(w.cashBalance, { space: false })} · Held ${fmtCurrency(w.custodyCurrentValue, { space: false })}</span></div>`).join('') : '<div class="empty-state">No broker or custody exposure yet</div>'}
+      </div>
+      <div class="card-panel">
+        <div class="panel-header"><span class="panel-title">Custody Holdings</span></div>
+        ${r.custodyWallets && r.custodyWallets.length ? r.custodyWallets.map(w=>`<div class="report-list-item"><span>${w.name}</span><span>${w.custodyAssetCount} assets · ${fmtCurrency(w.custodyCurrentValue, { space: false })}</span></div>`).join('') : '<div class="empty-state">No custody-linked holdings yet</div>'}
+      </div>
+    </div>
+    <div class="card-panel">
+      <div class="panel-header"><span class="panel-title">Summary</span></div>
+      <div class="report-list-item"><span>Total Transactions</span><span>${r.transactionCount}</span></div>
+      <div class="report-list-item"><span>Custody Exceptions</span><span>${r.custodyExceptions ? r.custodyExceptions.length : 0}</span></div>
+      ${r.custodyExceptions && r.custodyExceptions.length ? r.custodyExceptions.map(a=>`<div class="report-list-item"><span>${a.name}</span><span>${a.categoryName} · ${fmtCurrency(a.currentValue, { space: false })}</span></div>`).join('') : ''}
     </div>
   `;
 }
