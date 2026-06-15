@@ -355,6 +355,9 @@ function renderDashboard(d) {
         <div class="wallet-bal">৳ ${fmt(w.balance)}</div>
       </div>`).join('')
     : emptyStateHTML('fa-wallet', 'Create your first wallet', 'Wallets hold your cash, bank, MFS, or broker balances.', '<button class="btn-primary btn-sm" onclick="openModal(\'modal-add-wallet\')"><i class="fa-solid fa-plus"></i> Add Wallet</button>');
+  document.getElementById('wallet-list').innerHTML = d.wallets.length
+    ? d.wallets.map(renderWalletSummaryListItem).join('')
+    : emptyStateHTML('fa-wallet', 'Create your first wallet', 'Wallets hold your cash, bank, MFS, or broker balances.', '<button class="btn-primary btn-sm" onclick="openModal(\'modal-add-wallet\')"><i class="fa-solid fa-plus"></i> Add Wallet</button>');
 
   document.getElementById('broker-exposure-list').innerHTML = d.brokerExposure.length
     ? d.brokerExposure.map(w => `
@@ -488,6 +491,135 @@ function syncWalletCacheFromDashboard(wallets) {
     currency: 'BDT'
   }));
   populateWalletSelects();
+}
+
+function renderWalletSummaryListItem(wallet) {
+  return `
+    <button class="wallet-item wallet-item-button" onclick="openWalletDetail('${wallet.id}')">
+      <div class="wallet-icon">${W_ICONS[wallet.type] || '💳'}</div>
+      <div class="wallet-info">
+        <div class="wallet-name">${wallet.name}</div>
+        <div class="wallet-type">${wallet.type}</div>
+      </div>
+      <div class="wallet-bal">৳ ${fmt(wallet.totalEconomicValue || 0)}</div>
+    </button>`;
+}
+
+function renderWalletSummaryCard(wallet) {
+  return `
+    <button class="wallet-card wallet-card-button" onclick="openWalletDetail('${wallet.id}')">
+      <div class="wallet-card-icon">${W_ICONS[wallet.type] || '💳'}</div>
+      <div class="wallet-card-name">${wallet.name}</div>
+      <div class="wallet-card-type">${wallet.type}</div>
+      <div class="wallet-card-balance">৳ ${fmt(wallet.totalEconomicValue || 0)}</div>
+    </button>`;
+}
+
+function renderWalletActivityItem(activity) {
+  const directionClass = activity.direction === 'incoming' ? 'income' : 'expense';
+  const directionColor = activity.direction === 'incoming' ? '#22C55E' : '#EF4444';
+  const meta = [activity.date, activity.type];
+  if (activity.assetName) meta.push(activity.assetName);
+  if (activity.counterpartyWalletName) meta.push(activity.counterpartyWalletName);
+  return `
+    <div class="txn-item">
+      <div class="txn-dot" style="background:${directionColor}"></div>
+      <div class="txn-info">
+        <div class="txn-desc">${activity.description || activity.type}</div>
+        <div class="txn-date">${meta.join(' · ')}</div>
+      </div>
+      <div class="txn-amount ${directionClass}">৳ ${fmt(activity.amount || 0)}</div>
+    </div>`;
+}
+
+async function openWalletDetail(walletId) {
+  document.getElementById('wallet-detail-title').textContent = 'Loading...';
+  document.getElementById('wallet-detail-body').innerHTML = `<div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Loading...</div>`;
+  openModal('modal-wallet-detail');
+  try {
+    const detail = await window.wealthData.getWalletDetail(walletId);
+    if (detail.error) {
+      toast(detail.error, 'error');
+      return;
+    }
+    renderWalletDetail(detail);
+  } catch (error) {
+    toast(error && error.message ? error.message : 'Failed to load wallet detail', 'error');
+  }
+}
+
+function renderWalletDetail(detail) {
+  const summary = detail.summary || {};
+  const metrics = detail.metrics || {};
+  const heldAssets = detail.heldAssets || [];
+  const fundingActivity = detail.fundingActivity || [];
+
+  document.getElementById('wallet-detail-title').textContent = summary.name || 'Wallet Detail';
+  document.getElementById('wallet-detail-body').innerHTML = `
+    <div class="wallet-detail-section">
+      <div class="wallet-detail-head">
+        <div>
+          <div class="wallet-detail-kicker">Wallet Summary</div>
+          <div class="wallet-detail-name">${summary.name || '—'}</div>
+          <div class="wallet-detail-type">${summary.type || '—'}</div>
+        </div>
+        <div class="wallet-detail-exposure">৳ ${fmt(summary.totalExposure || 0)}</div>
+      </div>
+      <div class="wallet-detail-summary-grid">
+        <div class="wallet-detail-summary-card">
+          <div class="wallet-detail-summary-label">Cash Balance</div>
+          <div class="wallet-detail-summary-value">৳ ${fmt(summary.cashBalance || 0)}</div>
+        </div>
+        <div class="wallet-detail-summary-card">
+          <div class="wallet-detail-summary-label">Held Asset Value</div>
+          <div class="wallet-detail-summary-value">৳ ${fmt(summary.heldAssetValue || 0)}</div>
+        </div>
+        <div class="wallet-detail-summary-card">
+          <div class="wallet-detail-summary-label">Total Exposure</div>
+          <div class="wallet-detail-summary-value">৳ ${fmt(summary.totalExposure || 0)}</div>
+        </div>
+      </div>
+    </div>
+    <div class="wallet-detail-section">
+      <div class="panel-header"><span class="panel-title">Metrics</span></div>
+      <div class="wallet-detail-metrics-grid">
+        <div class="wallet-detail-metric-card">
+          <div class="wallet-detail-metric-value">${metrics.heldAssetCount || 0}</div>
+          <div class="wallet-detail-metric-label">Held Assets</div>
+        </div>
+        <div class="wallet-detail-metric-card">
+          <div class="wallet-detail-metric-value">৳ ${fmt(metrics.totalInvestedAmount || 0)}</div>
+          <div class="wallet-detail-metric-label">Total Invested</div>
+        </div>
+        <div class="wallet-detail-metric-card">
+          <div class="wallet-detail-metric-value">৳ ${fmt(metrics.currentMarketValue || 0)}</div>
+          <div class="wallet-detail-metric-label">Current Market Value</div>
+        </div>
+        <div class="wallet-detail-metric-card">
+          <div class="wallet-detail-metric-value" style="color:${Number(metrics.unrealizedProfitLoss || 0) >= 0 ? '#22C55E' : '#EF4444'}">৳ ${fmt(metrics.unrealizedProfitLoss || 0)}</div>
+          <div class="wallet-detail-metric-label">Unrealized P/L</div>
+        </div>
+      </div>
+    </div>
+    <div class="wallet-detail-section">
+      <div class="panel-header"><span class="panel-title">Custody Holdings</span></div>
+      <div class="wallet-holding-list">
+        ${heldAssets.length ? heldAssets.map(asset => `
+          <div class="wallet-holding-item">
+            <div class="wallet-holding-main">
+              <div class="wallet-holding-name">${asset.name}</div>
+              <div class="wallet-holding-meta">${asset.assetType} · ${String(asset.acquisitionMode || 'imported').replace('_', ' ')}</div>
+            </div>
+            <div class="wallet-holding-value">৳ ${fmt(asset.currentValue || 0)}</div>
+          </div>`).join('') : emptyStateHTML('fa-box-open', 'No custody holdings', 'No active assets are currently linked to this wallet as a custody location.')}
+      </div>
+    </div>
+    <div class="wallet-detail-section">
+      <div class="panel-header"><span class="panel-title">Funding Activity</span></div>
+      <div class="wallet-activity-list">
+        ${fundingActivity.length ? fundingActivity.map(renderWalletActivityItem).join('') : emptyStateHTML('fa-clock-rotate-left', 'No funding activity yet', 'Deposits, withdrawals, transfers, asset purchases, and asset sales will appear here.')}
+      </div>
+    </div>`;
 }
 
 function renderFirstTimeSetup(d) {
@@ -1948,6 +2080,14 @@ async function loadWalletsPage() {
   } catch (error) {
     toast(error && error.message ? error.message : 'Failed to load wallets','error');
   }
+}
+
+function renderWallets(list) {
+  if (!list.length) {
+    document.getElementById('wallets-grid').innerHTML = emptyStateHTML('fa-wallet', 'Create your first wallet', 'Add a bank, cash, MFS, or broker wallet before recording assets and transactions.', '<button class="btn-primary btn-sm" onclick="openModal(\'modal-add-wallet\')"><i class="fa-solid fa-plus"></i> Add Wallet</button>', 'grid-column:1/-1;');
+    return;
+  }
+  document.getElementById('wallets-grid').innerHTML = list.map(renderWalletSummaryCard).join('');
 }
 
 async function saveWallet() {

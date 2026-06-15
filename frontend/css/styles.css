@@ -460,6 +460,14 @@ html,body{height:100%;font-family:'Inter',sans-serif;background:var(--bg);color:
   padding: 12px 0;
   border-bottom: 1px solid var(--border);
 }
+.wallet-item-button{
+  width:100%;
+  background:transparent;
+  border:none;
+  color:inherit;
+  text-align:left;
+  cursor:pointer;
+}
 .wallet-item:last-child { border-bottom: none; }
 .wallet-icon {
   width: 36px; height: 36px; border-radius: 10px;
@@ -619,17 +627,131 @@ html,body{height:100%;font-family:'Inter',sans-serif;background:var(--bg);color:
   background:var(--card);border-radius:var(--radius);
   padding:20px;border:1px solid var(--border);
 }
+.wallet-card-button{
+  width:100%;
+  text-align:left;
+  cursor:pointer;
+  color:inherit;
+  transition:transform .2s,box-shadow .2s,border-color .2s;
+}
+.wallet-card-button:hover{
+  transform:translateY(-3px);
+  box-shadow:0 8px 24px rgba(0,0,0,.25);
+  border-color:var(--border2);
+}
 .wallet-card-icon{
   width:44px;height:44px;border-radius:12px;
   background:rgba(99,102,241,.12);display:flex;align-items:center;
   justify-content:center;font-size:20px;margin-bottom:14px;
 }
 .wallet-card-name{font-size:15px;font-weight:600;margin-bottom:4px;}
-.wallet-card-type{font-size:12px;color:var(--text-secondary);margin-bottom:14px;}
-.wallet-card-balance{font-size:24px;font-weight:800;margin-bottom:10px;}
+.wallet-card-type{font-size:12px;color:var(--text-secondary);margin-bottom:14px;text-transform:uppercase;letter-spacing:.6px;}
+.wallet-card-balance{font-size:28px;font-weight:800;margin-bottom:0;}
 .wallet-flows{display:flex;gap:16px;font-size:12px;}
 .wallet-flow-in{color:var(--success);}
 .wallet-flow-out{color:var(--danger);}
+
+.modal-wallet-detail{
+  max-width:760px;
+}
+.wallet-detail-section{
+  margin-bottom:18px;
+}
+.wallet-detail-section:last-child{
+  margin-bottom:0;
+}
+.wallet-detail-head{
+  display:flex;
+  justify-content:space-between;
+  align-items:flex-start;
+  gap:16px;
+  margin-bottom:16px;
+}
+.wallet-detail-kicker{
+  font-size:11px;
+  color:var(--text-secondary);
+  text-transform:uppercase;
+  letter-spacing:.7px;
+  margin-bottom:6px;
+}
+.wallet-detail-name{
+  font-size:22px;
+  font-weight:700;
+  margin-bottom:4px;
+}
+.wallet-detail-type{
+  font-size:13px;
+  color:var(--text-secondary);
+}
+.wallet-detail-exposure{
+  font-size:28px;
+  font-weight:800;
+  white-space:nowrap;
+}
+.wallet-detail-summary-grid{
+  display:grid;
+  grid-template-columns:repeat(3, 1fr);
+  gap:12px;
+}
+.wallet-detail-summary-card,
+.wallet-detail-metric-card{
+  background:var(--bg);
+  border:1px solid var(--border);
+  border-radius:14px;
+  padding:14px;
+}
+.wallet-detail-summary-label,
+.wallet-detail-metric-label{
+  font-size:11px;
+  color:var(--text-secondary);
+  text-transform:uppercase;
+  letter-spacing:.6px;
+  margin-bottom:8px;
+}
+.wallet-detail-summary-value,
+.wallet-detail-metric-value{
+  font-size:20px;
+  font-weight:700;
+}
+.wallet-detail-metrics-grid{
+  display:grid;
+  grid-template-columns:repeat(2, 1fr);
+  gap:12px;
+}
+.wallet-holding-list,
+.wallet-activity-list{
+  display:flex;
+  flex-direction:column;
+}
+.wallet-holding-item{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  padding:12px 0;
+  border-bottom:1px solid var(--border);
+}
+.wallet-holding-item:last-child{
+  border-bottom:none;
+}
+.wallet-holding-main{
+  min-width:0;
+  flex:1;
+}
+.wallet-holding-name{
+  font-size:14px;
+  font-weight:600;
+}
+.wallet-holding-meta{
+  font-size:12px;
+  color:var(--text-secondary);
+  text-transform:capitalize;
+}
+.wallet-holding-value{
+  font-size:14px;
+  font-weight:700;
+  white-space:nowrap;
+}
 
 /* TABLE */
 .table-wrap{overflow-x:auto;}
@@ -812,6 +934,10 @@ html,body{height:100%;font-family:'Inter',sans-serif;background:var(--bg);color:
   .assets-grid,.wallets-grid{grid-template-columns:1fr;}
   .form-grid{grid-template-columns:1fr;}
   .modal{max-width:95vw;}
+  .wallet-detail-summary-grid,
+  .wallet-detail-metrics-grid{grid-template-columns:1fr;}
+  .wallet-detail-head{flex-direction:column;align-items:flex-start;}
+  .wallet-detail-exposure{font-size:24px;}
 }
 @media(max-width:600px){
   .goals-page-grid{grid-template-columns:1fr;}

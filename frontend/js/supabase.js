@@ -550,6 +550,125 @@
       });
   }
 
+  async function getWalletDetail(walletId) {
+    var walletRows = await getWalletRows();
+    var txnRows = await getTransactionRows();
+    var assets = await getAssets();
+    var walletStats = computeWalletStats(walletRows, txnRows);
+    var walletExposure = computeWalletExposure(walletRows, walletStats, assets);
+    var walletRow = walletRows.find(function (row) { return row.id === walletId; });
+    var exposure = walletExposure.find(function (row) { return row.id === walletId; });
+
+    if (!walletRow || !isActiveWallet(walletRow)) {
+      return { error: "Wallet not found" };
+    }
+
+    var heldAssets = assets
+      .filter(function (asset) {
+        return asset.custodyWalletId === walletId && isHeldAsset(asset);
+      })
+      .sort(function (a, b) {
+        return Number(b.currentValue || 0) - Number(a.currentValue || 0);
+      })
+      .map(function (asset) {
+        return {
+          id: asset.id,
+          name: asset.name,
+          assetType: asset.categoryName,
+          currentValue: Number(asset.currentValue || 0),
+          purchaseValue: Number(asset.purchaseValue || 0),
+          acquisitionMode: asset.acquisitionMode || "imported"
+        };
+      });
+
+    var fundingActivity = txnRows
+      .filter(function (txn) {
+        var type = txn.transaction_type || "";
+        if (["deposit", "withdrawal", "transfer", "asset_purchase", "asset_sale"].indexOf(type) < 0) {
+          return false;
+        }
+        return txn.wallet_id === walletId || txn.to_wallet_id === walletId;
+      })
+      .sort(function (a, b) {
+        var aDate = a.transaction_date || "";
+        var bDate = b.transaction_date || "";
+        if (aDate > bDate) return -1;
+        if (aDate < bDate) return 1;
+        var aCreated = a.created_at || "";
+        var bCreated = b.created_at || "";
+        if (aCreated > bCreated) return -1;
+        if (aCreated < bCreated) return 1;
+        return String(b.id || "").localeCompare(String(a.id || ""));
+      })
+      .slice(0, 12)
+      .map(function (txn) {
+        var relatedAsset = assets.find(function (asset) { return asset.id === txn.asset_id; });
+        var counterpartyWallet = walletRows.find(function (row) {
+          if (txn.transaction_type !== "transfer") return false;
+          return txn.wallet_id === walletId ? row.id === txn.to_wallet_id : row.id === txn.wallet_id;
+        });
+        var direction = "source";
+        if (txn.transaction_type === "transfer") {
+          direction = txn.to_wallet_id === walletId ? "incoming" : "outgoing";
+        } else if (txn.wallet_id === walletId) {
+          direction = ["deposit", "asset_sale"].indexOf(txn.transaction_type) >= 0 ? "incoming" : "outgoing";
+        }
+
+        return {
+          id: txn.id,
+          date: formatDisplayDate(txn.transaction_date, false),
+          type: displayTransactionType(txn.transaction_type),
+          amount: Number(txn.amount || 0),
+          fee: Number(txn.fee || 0),
+          description: txn.description || "",
+          assetName: relatedAsset ? relatedAsset.name : "",
+          counterpartyWalletName: counterpartyWallet ? counterpartyWallet.name : "",
+          direction: direction
+        };
+      });
+
+    var safeExposure = exposure || {
+      id: walletRow.id,
+      name: walletRow.name,
+      type: displayWalletType(walletRow.wallet_type),
+      walletTypeKey: walletRow.wallet_type || "",
+      currency: walletRow.currency_code || "BDT",
+      cashBalance: Number((walletStats[walletId] || {}).balance || 0),
+      custodyAssetCount: 0,
+      custodyCostBasis: 0,
+      custodyCurrentValue: 0,
+      totalEconomicValue: Number((walletStats[walletId] || {}).balance || 0)
+    };
+
+    var totalInvestedAmount = heldAssets.reduce(function (sum, asset) {
+      return sum + Number(asset.purchaseValue || 0);
+    }, 0);
+    var currentMarketValue = heldAssets.reduce(function (sum, asset) {
+      return sum + Number(asset.currentValue || 0);
+    }, 0);
+
+    return {
+      summary: {
+        id: safeExposure.id,
+        name: safeExposure.name,
+        type: safeExposure.type,
+        typeKey: safeExposure.walletTypeKey,
+        currency: safeExposure.currency,
+        cashBalance: Number(safeExposure.cashBalance || 0),
+        heldAssetValue: Number(safeExposure.custodyCurrentValue || 0),
+        totalExposure: Number(safeExposure.totalEconomicValue || 0)
+      },
+      metrics: {
+        heldAssetCount: heldAssets.length,
+        totalInvestedAmount: totalInvestedAmount,
+        currentMarketValue: currentMarketValue,
+        unrealizedProfitLoss: currentMarketValue - totalInvestedAmount
+      },
+      heldAssets: heldAssets,
+      fundingActivity: fundingActivity
+    };
+  }
+
   function computeAssetMetricsLegacyUnused(assetRow, txnRows, categoryMap) {
     var invested = 0;
     var returned = 0;
@@ -1420,6 +1539,7 @@
     getCategories: getCategories,
     getWallets: getWallets,
     getWalletsDetailed: getWalletsDetailed,
+    getWalletDetail: getWalletDetail,
     getAssets: getAssets,
     toggleFavorite: toggleFavorite,
     addAsset: addAsset,
