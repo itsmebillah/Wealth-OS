@@ -645,7 +645,7 @@ function openAssetForm(assetId) {
   if (assetId) {
     const a = _assetsData.find(x => x.id === assetId);
     document.getElementById('asset-name').value = a.name;
-    document.getElementById('asset-category').value = a.categoryId;
+    document.getElementById('asset-category').value = a.assetTypeId || a.categoryId;
     document.getElementById('asset-date').value = a.purchaseDate;
     document.getElementById('asset-purchase-value').value = a.purchaseValue;
     document.getElementById('asset-current-value').value = a.currentValue;
@@ -668,7 +668,7 @@ async function saveAsset() {
   const payload = {
     id: id,
     name: document.getElementById('asset-name').value.trim(),
-    categoryId: document.getElementById('asset-category').value,
+    assetTypeId: document.getElementById('asset-category').value,
     purchaseDate: document.getElementById('asset-date').value,
     purchaseValue: document.getElementById('asset-purchase-value').value || 0,
     currentValue: document.getElementById('asset-current-value').value || 0,

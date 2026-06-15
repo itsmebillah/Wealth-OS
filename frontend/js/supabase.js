@@ -254,16 +254,60 @@
     return { success: true };
   }
 
+  function iconForAssetType(row) {
+    var code = row && row.code ? String(row.code) : "";
+    var classification = row && row.classification_category ? String(row.classification_category) : "";
+
+    if (code.indexOf("stock") >= 0) return "📈";
+    if (code.indexOf("crypto") >= 0) return "₿";
+    if (code.indexOf("gold") >= 0) return "🥇";
+    if (code.indexOf("property") >= 0 || code.indexOf("land") >= 0) return "🏠";
+    if (code.indexOf("farm") >= 0) return "🌾";
+    if (code.indexOf("bond") >= 0 || code.indexOf("deposit") >= 0) return "💵";
+    if (code.indexOf("business") >= 0 || code.indexOf("profit_sharing") >= 0) return "🏢";
+
+    if (classification === "investment") return "📈";
+    if (classification === "property") return "🏠";
+    if (classification === "agriculture") return "🌾";
+    if (classification === "fixed_income") return "💵";
+    if (classification === "commodity") return "🥇";
+    if (classification === "digital_asset") return "₿";
+    if (classification === "business") return "🏢";
+    if (classification === "cash_equivalent") return "💰";
+
+    return "📦";
+  }
+
   async function getCategories() {
     var sb = ensureClient();
-    var response = await sb
+    var typeResponse = await sb
+      .from("asset_types")
+      .select("id, code, name, classification_category, income_profile, sort_order, status")
+      .eq("status", "active")
+      .order("sort_order", { ascending: true })
+      .order("name", { ascending: true });
+    if (!typeResponse.error) {
+      return (typeResponse.data || []).map(function (row) {
+        return {
+          id: row.id,
+          name: row.name,
+          icon: iconForAssetType(row),
+          code: row.code || "",
+          classificationCategory: row.classification_category || "",
+          incomeProfile: row.income_profile || "appreciation_only",
+          source: "asset_types"
+        };
+      });
+    }
+
+    var legacyResponse = await sb
       .from("asset_categories")
       .select("id, name, icon, sort_order, status")
       .eq("status", "active")
       .order("sort_order", { ascending: true })
       .order("name", { ascending: true });
-    if (response.error) throw response.error;
-    return (response.data || []).map(function (row) {
+    if (legacyResponse.error) throw typeResponse.error;
+    return (legacyResponse.data || []).map(function (row) {
       return {
         id: row.id,
         name: row.name,
@@ -291,7 +335,7 @@
     if (!profile) return [];
     var response = await sb
       .from("assets")
-      .select("id, category_id, name, purchase_date, purchase_value, current_value, status, risk_level, notes, tags, is_favorite, created_at")
+      .select("id, category_id, asset_type_id, name, purchase_date, purchase_value, current_value, status, risk_level, notes, tags, is_favorite, created_at")
       .eq("user_id", profile.id)
       .order("created_at", { ascending: false });
     if (response.error) throw response.error;
@@ -492,7 +536,7 @@
       .from("assets")
       .insert({
         user_id: profile.id,
-        category_id: payload.categoryId || null,
+        asset_type_id: payload.assetTypeId || null,
         name: payload.name,
         purchase_date: payload.purchaseDate || null,
         purchase_value: Number(payload.purchaseValue || 0),
@@ -530,7 +574,7 @@
       .from("assets")
       .update({
         name: payload.name,
-        category_id: payload.categoryId || null,
+        asset_type_id: payload.assetTypeId || null,
         purchase_date: payload.purchaseDate || null,
         current_value: Number(payload.currentValue || 0),
         status: (payload.status || "Active").toLowerCase(),
@@ -579,6 +623,60 @@
       transactions: transactions,
       notes: [],
       valuations: []
+    };
+  }
+
+  function computeAssetMetrics(assetRow, txnRows, categoryMap) {
+    var invested = 0;
+    var returned = 0;
+    var income = 0;
+    var expense = 0;
+
+    txnRows
+      .filter(function (txn) { return txn.asset_id === assetRow.id; })
+      .forEach(function (txn) {
+        var amount = Number(txn.amount || 0);
+        var fee = Number(txn.fee || 0);
+
+        if (txn.transaction_type === "buy" || txn.transaction_type === "asset_purchase") {
+          invested += amount + fee;
+        }
+        if (txn.transaction_type === "sell" || txn.transaction_type === "asset_sale") {
+          returned += amount - fee;
+        }
+        if (txn.transaction_type === "dividend" || txn.transaction_type === "interest" || txn.transaction_type === "profit") {
+          income += amount;
+        }
+        if (txn.transaction_type === "expense" || txn.transaction_type === "maintenance_fee") {
+          expense += amount;
+        }
+      });
+
+    var currentValue = Number(assetRow.current_value || 0);
+    var purchaseValue = invested || Number(assetRow.purchase_value || 0);
+    var profit = (currentValue + returned + income) - (purchaseValue + expense);
+    var roi = purchaseValue > 0 ? (profit / purchaseValue) * 100 : 0;
+    var classificationId = assetRow.asset_type_id || assetRow.category_id || "";
+    var category = categoryMap[classificationId] || { name: "Other", icon: "📦" };
+
+    return {
+      id: assetRow.id,
+      name: assetRow.name,
+      categoryId: classificationId,
+      assetTypeId: assetRow.asset_type_id || "",
+      legacyCategoryId: assetRow.category_id || "",
+      categoryName: category.name,
+      categoryIcon: category.icon,
+      purchaseDate: toIsoDate(assetRow.purchase_date),
+      purchaseValue: purchaseValue,
+      currentValue: currentValue,
+      status: displayStatus(assetRow.status),
+      riskLevel: displayRisk(assetRow.risk_level),
+      notes: assetRow.notes || "",
+      tags: parseTags(assetRow.tags).join(", "),
+      favorite: !!assetRow.is_favorite,
+      profit: profit,
+      roi: roi.toFixed(1)
     };
   }
 
