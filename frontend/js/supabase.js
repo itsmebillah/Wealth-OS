@@ -335,7 +335,7 @@
     if (!profile) return [];
     var response = await sb
       .from("assets")
-      .select("id, category_id, asset_type_id, name, purchase_date, purchase_value, current_value, status, risk_level, notes, tags, is_favorite, created_at")
+      .select("id, category_id, asset_type_id, name, purchase_date, purchase_price, acquisition_costs, total_cost_basis, purchase_value, current_value, status, risk_level, notes, tags, is_favorite, created_at")
       .eq("user_id", profile.id)
       .order("created_at", { ascending: false });
     if (response.error) throw response.error;
@@ -471,7 +471,7 @@
       });
 
     var currentValue = Number(assetRow.current_value || 0);
-    var purchaseValue = invested || Number(assetRow.purchase_value || 0);
+    var purchaseValue = invested || Number(assetRow.total_cost_basis || assetRow.purchase_value || 0);
     var profit = (currentValue + returned + income) - (purchaseValue + expense);
     var roi = purchaseValue > 0 ? (profit / purchaseValue) * 100 : 0;
     var category = categoryMap[assetRow.category_id] || { name: "Other", icon: "📦" };
@@ -483,6 +483,9 @@
       categoryName: category.name,
       categoryIcon: category.icon,
       purchaseDate: toIsoDate(assetRow.purchase_date),
+      purchasePrice: Number(assetRow.purchase_price || assetRow.purchase_value || 0),
+      acquisitionCosts: Number(assetRow.acquisition_costs || 0),
+      totalCostBasis: Number(assetRow.total_cost_basis || assetRow.purchase_value || 0),
       purchaseValue: purchaseValue,
       currentValue: currentValue,
       status: displayStatus(assetRow.status),
@@ -539,7 +542,9 @@
         asset_type_id: payload.assetTypeId || null,
         name: payload.name,
         purchase_date: payload.purchaseDate || null,
-        purchase_value: Number(payload.purchaseValue || 0),
+        purchase_price: Number(payload.purchasePrice || 0),
+        acquisition_costs: Number(payload.acquisitionCosts || 0),
+        purchase_value: Number(payload.totalCostBasis || 0),
         current_value: Number(payload.currentValue || 0),
         status: (payload.status || "Active").toLowerCase(),
         risk_level: (payload.riskLevel || "Medium").toLowerCase(),
@@ -551,14 +556,14 @@
       .single();
     if (insertResponse.error) throw insertResponse.error;
 
-    if (payload.walletId && Number(payload.purchaseValue || 0) > 0) {
+    if (payload.walletId && Number(payload.totalCostBasis || 0) > 0) {
       await sb.from("transactions").insert({
         user_id: profile.id,
         wallet_id: payload.walletId,
         asset_id: insertResponse.data.id,
         transaction_date: payload.purchaseDate || toIsoDate(new Date()),
         transaction_type: "asset_purchase",
-        amount: Number(payload.purchaseValue || 0),
+        amount: Number(payload.totalCostBasis || 0),
         fee: 0,
         tax: 0,
         description: "Initial purchase: " + payload.name
@@ -576,6 +581,9 @@
         name: payload.name,
         asset_type_id: payload.assetTypeId || null,
         purchase_date: payload.purchaseDate || null,
+        purchase_price: Number(payload.purchasePrice || 0),
+        acquisition_costs: Number(payload.acquisitionCosts || 0),
+        purchase_value: Number(payload.totalCostBasis || 0),
         current_value: Number(payload.currentValue || 0),
         status: (payload.status || "Active").toLowerCase(),
         risk_level: (payload.riskLevel || "Medium").toLowerCase(),
@@ -653,7 +661,7 @@
       });
 
     var currentValue = Number(assetRow.current_value || 0);
-    var purchaseValue = invested || Number(assetRow.purchase_value || 0);
+    var purchaseValue = invested || Number(assetRow.total_cost_basis || assetRow.purchase_value || 0);
     var profit = (currentValue + returned + income) - (purchaseValue + expense);
     var roi = purchaseValue > 0 ? (profit / purchaseValue) * 100 : 0;
     var classificationId = assetRow.asset_type_id || assetRow.category_id || "";
@@ -668,6 +676,9 @@
       categoryName: category.name,
       categoryIcon: category.icon,
       purchaseDate: toIsoDate(assetRow.purchase_date),
+      purchasePrice: Number(assetRow.purchase_price || assetRow.purchase_value || 0),
+      acquisitionCosts: Number(assetRow.acquisition_costs || 0),
+      totalCostBasis: Number(assetRow.total_cost_basis || assetRow.purchase_value || 0),
       purchaseValue: purchaseValue,
       currentValue: currentValue,
       status: displayStatus(assetRow.status),

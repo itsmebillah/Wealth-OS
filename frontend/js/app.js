@@ -621,6 +621,24 @@ function populateAssetCategorySelect() {
     _categories.map(c => `<option value="${c.id}">${c.icon} ${c.name}</option>`).join('');
 }
 
+function updateAssetCostBasisPreview() {
+  const purchasePrice = Number(document.getElementById('asset-purchase-price').value || 0);
+  const acquisitionCosts = Number(document.getElementById('asset-acquisition-costs').value || 0);
+  document.getElementById('asset-total-cost-basis').value = (purchasePrice + acquisitionCosts).toFixed(2);
+}
+
+function normalizeAssetCostBasisLabels() {
+  const purchasePriceInput = document.getElementById('asset-purchase-price');
+  const acquisitionCostsInput = document.getElementById('asset-acquisition-costs');
+  const totalCostBasisInput = document.getElementById('asset-total-cost-basis');
+  const currentValueInput = document.getElementById('asset-current-value');
+
+  if (purchasePriceInput) purchasePriceInput.closest('.form-group').querySelector('label').textContent = 'Purchase Price (৳)';
+  if (acquisitionCostsInput) acquisitionCostsInput.closest('.form-group').querySelector('label').textContent = 'Acquisition Costs (৳)';
+  if (totalCostBasisInput) totalCostBasisInput.closest('.form-group').querySelector('label').textContent = 'Total Cost Basis (৳)';
+  if (currentValueInput) currentValueInput.closest('.form-group').querySelector('label').textContent = 'Current Value (৳)';
+}
+
 function populateWalletSelects() {
   const opts = _wallets.length
     ? _wallets.map(w => `<option value="${w.id}">${w.name}</option>`).join('')
@@ -665,6 +683,7 @@ async function openAssetForm(assetId) {
     toast(error && error.message ? error.message : 'Failed to load asset form','error');
     return;
   }
+  normalizeAssetCostBasisLabels();
   if (!assetId && !_wallets.length) {
     toast('Create a wallet before adding assets','info');
     openModal('modal-add-wallet');
@@ -679,19 +698,21 @@ async function openAssetForm(assetId) {
     document.getElementById('asset-name').value = a.name;
     document.getElementById('asset-category').value = a.assetTypeId || a.categoryId;
     document.getElementById('asset-date').value = a.purchaseDate;
-    document.getElementById('asset-purchase-value').value = a.purchaseValue;
+    document.getElementById('asset-purchase-price').value = a.purchasePrice;
+    document.getElementById('asset-acquisition-costs').value = a.acquisitionCosts;
     document.getElementById('asset-current-value').value = a.currentValue;
     document.getElementById('asset-risk').value = a.riskLevel;
     document.getElementById('asset-status').value = a.status;
     document.getElementById('asset-tags').value = a.tags;
     document.getElementById('asset-notes').value = a.notes;
   } else {
-    ['asset-name','asset-purchase-value','asset-current-value','asset-tags','asset-notes'].forEach(id => document.getElementById(id).value = '');
+    ['asset-name','asset-purchase-price','asset-acquisition-costs','asset-current-value','asset-tags','asset-notes'].forEach(id => document.getElementById(id).value = '');
     document.getElementById('asset-date').value = new Date().toISOString().split('T')[0];
     document.getElementById('asset-risk').value = 'Medium';
     document.getElementById('asset-status').value = 'Active';
     if (_categories.length) document.getElementById('asset-category').value = _categories[0].id;
   }
+  updateAssetCostBasisPreview();
   openModal('modal-add-asset');
 }
 
@@ -702,7 +723,9 @@ async function saveAsset() {
     name: document.getElementById('asset-name').value.trim(),
     assetTypeId: document.getElementById('asset-category').value,
     purchaseDate: document.getElementById('asset-date').value,
-    purchaseValue: document.getElementById('asset-purchase-value').value || 0,
+    purchasePrice: document.getElementById('asset-purchase-price').value || 0,
+    acquisitionCosts: document.getElementById('asset-acquisition-costs').value || 0,
+    totalCostBasis: document.getElementById('asset-total-cost-basis').value || 0,
     currentValue: document.getElementById('asset-current-value').value || 0,
     riskLevel: document.getElementById('asset-risk').value,
     status: document.getElementById('asset-status').value,
@@ -1733,6 +1756,9 @@ async function openTxnForm() {
   if (_wallets.length) document.getElementById('txn-wallet').value = _wallets[0].id;
   openModal('modal-add-txn');
 }
+
+document.getElementById('asset-purchase-price') && document.getElementById('asset-purchase-price').addEventListener('input', updateAssetCostBasisPreview);
+document.getElementById('asset-acquisition-costs') && document.getElementById('asset-acquisition-costs').addEventListener('input', updateAssetCostBasisPreview);
 
 async function loadTransactionsPage() {
   try {
