@@ -21,19 +21,19 @@ comment on column public.assets.market_price is
   'Optional per-unit market price foundation for future position-aware valuation tracking.';
 
 create or replace function public.required_custody_wallet_types_for_asset_type(p_asset_type_id uuid)
-returns public.wallet_type[]
+returns text[]
 language sql
 stable
 set search_path = public
 as $$
   select case at.code
-    when 'stock' then array['broker'::public.wallet_type]
-    when 'dividend_stock' then array['broker'::public.wallet_type]
-    when 'mutual_fund' then array['broker'::public.wallet_type]
-    when 'bond' then array['broker'::public.wallet_type, 'bank'::public.wallet_type]
-    when 'crypto' then array['broker'::public.wallet_type]
-    when 'fixed_deposit' then array['bank'::public.wallet_type]
-    else null::public.wallet_type[]
+    when 'stock' then array['broker']::text[]
+    when 'dividend_stock' then array['broker']::text[]
+    when 'mutual_fund' then array['broker']::text[]
+    when 'bond' then array['broker', 'bank']::text[]
+    when 'crypto' then array['broker']::text[]
+    when 'fixed_deposit' then array['bank']::text[]
+    else null::text[]
   end
   from public.asset_types at
   where at.id = p_asset_type_id
@@ -50,10 +50,10 @@ set search_path = public
 as $$
 declare
   custody_wallet_owner uuid;
-  custody_wallet_type public.wallet_type;
+  custody_wallet_type text;
   requires_custody boolean := false;
   asset_type_name text := 'Selected asset type';
-  allowed_wallet_types public.wallet_type[];
+  allowed_wallet_types text[];
   allowed_wallet_type_labels text;
 begin
   if new.user_id is null then

@@ -1,4 +1,4 @@
-/* ════ STATE ════ */
+﻿/* ════ STATE ════ */
 let _userId = "", _userName = "", _theme = "dark", _sidebarCollapsed = false, _authMode = "login";
 
 /* ════ AUTH ════ */
@@ -930,14 +930,42 @@ function populateAssetCategorySelect() {
 }
 
 function updateAssetCostBasisPreview() {
+  const typeMeta = getSelectedAssetTypeMeta();
+  const isMarketAsset = isMarketAssetType(typeMeta);
+  const quantity = Number(document.getElementById('asset-quantity').value || 0);
+  const unitCost = Number(document.getElementById('asset-unit-cost').value || 0);
+  const marketPrice = Number(document.getElementById('asset-market-price').value || 0);
   const purchasePrice = Number(document.getElementById('asset-purchase-price').value || 0);
   const acquisitionCosts = Number(document.getElementById('asset-acquisition-costs').value || 0);
-  document.getElementById('asset-total-cost-basis').value = (purchasePrice + acquisitionCosts).toFixed(2);
+  const totalCostBasisInput = document.getElementById('asset-total-cost-basis');
+  const currentValueInput = document.getElementById('asset-current-value');
+
+  if (isMarketAsset) {
+    totalCostBasisInput.value = (quantity * unitCost).toFixed(2);
+    currentValueInput.value = (quantity * marketPrice).toFixed(2);
+    return;
+  }
+
+  totalCostBasisInput.value = (purchasePrice + acquisitionCosts).toFixed(2);
 }
 
 function getSelectedAssetTypeMeta() {
   const assetTypeId = document.getElementById('asset-category').value;
   return _categories.find(c => c.id === assetTypeId) || null;
+}
+
+function isMarketAssetType(typeMeta) {
+  if (!typeMeta) return false;
+  if (window.wealthData && typeof window.wealthData.isMarketAssetType === 'function') {
+    return !!window.wealthData.isMarketAssetType(typeMeta);
+  }
+  return ['stock', 'dividend_stock', 'mutual_fund', 'bond', 'crypto'].includes(typeMeta.code || '');
+}
+
+function toggleAssetFieldGroup(groupId, visible) {
+  const el = document.getElementById(groupId);
+  if (!el) return;
+  el.style.display = visible ? '' : 'none';
 }
 
 function getAllowedCustodyWalletTypes(typeMeta) {
@@ -969,7 +997,7 @@ function updateCustodyWalletOptions() {
   const currentValue = custodyEl.value || '';
   const placeholder = allowedTypes.length
     ? `Select ${allowedTypes.map(type => type.charAt(0).toUpperCase() + type.slice(1)).join(' or ')} custody wallet`
-    : '— None —';
+    : '� None �';
   const walletOptions = _wallets.filter(w => !allowedTypes.length || allowedTypes.includes(w.typeKey || w.walletTypeKey || ''));
 
   custodyEl.innerHTML = `<option value="">${placeholder}</option>` + walletOptions.map(w => `<option value="${w.id}">${w.name}</option>`).join('');
@@ -999,6 +1027,31 @@ function syncCustodyWalletAutoFill(force) {
   }
 }
 
+function updateAssetPositionUI() {
+  const typeMeta = getSelectedAssetTypeMeta();
+  const isMarketAsset = isMarketAssetType(typeMeta);
+  const quantityInput = document.getElementById('asset-quantity');
+  const unitCostInput = document.getElementById('asset-unit-cost');
+  const marketPriceInput = document.getElementById('asset-market-price');
+  const purchasePriceInput = document.getElementById('asset-purchase-price');
+  const acquisitionCostsInput = document.getElementById('asset-acquisition-costs');
+  const totalCostBasisInput = document.getElementById('asset-total-cost-basis');
+  const currentValueInput = document.getElementById('asset-current-value');
+
+  toggleAssetFieldGroup('asset-position-row', isMarketAsset);
+  toggleAssetFieldGroup('asset-market-price-row', isMarketAsset);
+  toggleAssetFieldGroup('asset-value-entry-row', !isMarketAsset);
+
+  if (quantityInput) quantityInput.placeholder = isMarketAsset ? '0.00' : 'Optional';
+  if (unitCostInput) unitCostInput.placeholder = isMarketAsset ? '0.00' : 'Optional';
+  if (marketPriceInput) marketPriceInput.placeholder = isMarketAsset ? '0.00' : 'Optional';
+  if (purchasePriceInput) purchasePriceInput.closest('.form-group').querySelector('label').textContent = 'Purchase Price (BDT)';
+  if (acquisitionCostsInput) acquisitionCostsInput.closest('.form-group').querySelector('label').textContent = isMarketAsset ? 'Acquisition Costs (Locked)' : 'Acquisition Costs (BDT)';
+  if (totalCostBasisInput) totalCostBasisInput.closest('.form-group').querySelector('label').textContent = isMarketAsset ? 'Purchase Value (BDT)' : 'Total Cost Basis (BDT)';
+  if (currentValueInput) currentValueInput.closest('.form-group').querySelector('label').textContent = 'Current Value (BDT)';
+  updateAssetCostBasisPreview();
+}
+
 function updateAssetAcquisitionModeUI() {
   const acquisitionMode = document.getElementById('asset-acquisition-mode').value;
   const isEdit = !!document.getElementById('asset-id').value;
@@ -1013,6 +1066,7 @@ function updateAssetAcquisitionModeUI() {
   if (fundingSelect) fundingSelect.disabled = isEdit || acquisitionMode !== 'wallet_funded';
   if (custodyGroup) custodyGroup.style.display = 'block';
   if (custodyLabel) custodyLabel.textContent = requiresCustody ? 'Custody Wallet (Required)' : 'Custody Wallet';
+  updateAssetPositionUI();
   updateCustodyWalletOptions();
   if (!isEdit && acquisitionMode === 'wallet_funded') syncCustodyWalletAutoFill(false);
   updateAssetEditability();
@@ -1028,25 +1082,34 @@ function setInputLocked(id, locked) {
 }
 
 function updateAssetEditability() {
+  const typeMeta = getSelectedAssetTypeMeta();
+  const isMarketAsset = isMarketAssetType(typeMeta);
   const acquisitionMode = document.getElementById('asset-acquisition-mode').value;
   const isEdit = !!document.getElementById('asset-id').value;
   const isWalletFundedEdit = isEdit && acquisitionMode === 'wallet_funded';
+  const isWalletFundedMarketEdit = isWalletFundedEdit && isMarketAsset;
   const helper = document.getElementById('asset-accounting-helper');
 
   setInputLocked('asset-name', isWalletFundedEdit);
   setInputLocked('asset-category', isWalletFundedEdit);
   setInputLocked('asset-date', isWalletFundedEdit);
   setInputLocked('asset-purchase-price', isWalletFundedEdit);
-  setInputLocked('asset-acquisition-costs', isWalletFundedEdit);
+  setInputLocked('asset-acquisition-costs', isWalletFundedEdit || isMarketAsset);
+  setInputLocked('asset-current-value', isMarketAsset);
   setInputLocked('asset-risk', isWalletFundedEdit);
-  setInputLocked('asset-quantity', false);
-  setInputLocked('asset-unit-cost', false);
+  setInputLocked('asset-quantity', isWalletFundedMarketEdit);
+  setInputLocked('asset-unit-cost', isWalletFundedMarketEdit);
   setInputLocked('asset-market-price', false);
 
   const totalCostBasisInput = document.getElementById('asset-total-cost-basis');
   if (totalCostBasisInput) totalCostBasisInput.readOnly = true;
 
-  if (helper) helper.style.display = isWalletFundedEdit ? 'block' : 'none';
+  if (helper) {
+    helper.style.display = isWalletFundedEdit ? 'block' : 'none';
+    helper.textContent = isWalletFundedMarketEdit
+      ? 'Wallet-funded market positions lock quantity and unit cost to stay aligned with the original purchase transaction.'
+      : 'Cost basis is derived from purchase transactions and cannot be edited directly.';
+  }
 }
 
 function normalizeAssetCostBasisLabels() {
@@ -1055,12 +1118,11 @@ function normalizeAssetCostBasisLabels() {
   const totalCostBasisInput = document.getElementById('asset-total-cost-basis');
   const currentValueInput = document.getElementById('asset-current-value');
 
-  if (purchasePriceInput) purchasePriceInput.closest('.form-group').querySelector('label').textContent = 'Purchase Price (৳)';
-  if (acquisitionCostsInput) acquisitionCostsInput.closest('.form-group').querySelector('label').textContent = 'Acquisition Costs (৳)';
-  if (totalCostBasisInput) totalCostBasisInput.closest('.form-group').querySelector('label').textContent = 'Total Cost Basis (৳)';
-  if (currentValueInput) currentValueInput.closest('.form-group').querySelector('label').textContent = 'Current Value (৳)';
+  if (purchasePriceInput) purchasePriceInput.closest('.form-group').querySelector('label').textContent = 'Purchase Price (BDT)';
+  if (acquisitionCostsInput) acquisitionCostsInput.closest('.form-group').querySelector('label').textContent = 'Acquisition Costs (BDT)';
+  if (totalCostBasisInput) totalCostBasisInput.closest('.form-group').querySelector('label').textContent = 'Total Cost Basis (BDT)';
+  if (currentValueInput) currentValueInput.closest('.form-group').querySelector('label').textContent = 'Current Value (BDT)';
 }
-
 function populateWalletSelects() {
   const assetFundingOpts = '<option value="">Select funding wallet</option>' + (_wallets.length
     ? _wallets.map(w => `<option value="${w.id}">${w.name}</option>`).join('')
@@ -1165,9 +1227,28 @@ async function openAssetForm(assetId) {
     openModal('modal-add-wallet');
     return;
   }
+  updateAssetPositionUI();
   updateAssetCostBasisPreview();
   updateAssetAcquisitionModeUI();
   openModal('modal-add-asset');
+}
+
+function validateMarketAssetPayload(payload, selectedType) {
+  if (!isMarketAssetType(selectedType)) return null;
+
+  const quantity = Number(payload.quantity || 0);
+  const unitCost = Number(payload.unitCost || 0);
+  const marketPrice = Number(payload.marketPrice || 0);
+
+  if (!(quantity > 0)) return 'Market assets require quantity greater than zero.';
+  if (unitCost < 0) return 'Unit cost cannot be negative.';
+  if (marketPrice < 0) return 'Market price cannot be negative.';
+
+  payload.purchasePrice = quantity * unitCost;
+  payload.acquisitionCosts = 0;
+  payload.totalCostBasis = payload.purchasePrice;
+  payload.currentValue = quantity * marketPrice;
+  return null;
 }
 
 async function saveAsset() {
@@ -1179,10 +1260,10 @@ async function saveAsset() {
     assetTypeId: document.getElementById('asset-category').value,
     acquisitionMode: document.getElementById('asset-acquisition-mode').value,
     purchaseDate: document.getElementById('asset-date').value,
-    purchasePrice: document.getElementById('asset-purchase-price').value || 0,
-    acquisitionCosts: document.getElementById('asset-acquisition-costs').value || 0,
-    totalCostBasis: document.getElementById('asset-total-cost-basis').value || 0,
-    currentValue: document.getElementById('asset-current-value').value || 0,
+    purchasePrice: Number(document.getElementById('asset-purchase-price').value || 0),
+    acquisitionCosts: Number(document.getElementById('asset-acquisition-costs').value || 0),
+    totalCostBasis: Number(document.getElementById('asset-total-cost-basis').value || 0),
+    currentValue: Number(document.getElementById('asset-current-value').value || 0),
     quantity: document.getElementById('asset-quantity').value,
     unitCost: document.getElementById('asset-unit-cost').value,
     marketPrice: document.getElementById('asset-market-price').value,
@@ -1208,6 +1289,10 @@ async function saveAsset() {
   if (payload.custodyWalletId && !isCustodyWalletAllowedForType(selectedType, payload.custodyWalletId)) {
     return toast(custodyWalletRuleText(selectedType) || 'Selected custody wallet is not valid for this asset type.', 'error');
   }
+
+  const marketValidationError = validateMarketAssetPayload(payload, selectedType);
+  if (marketValidationError) return toast(marketValidationError, 'error');
+
   if (!id && payload.acquisitionMode === 'wallet_funded') {
     try {
       const walletsDetailed = await window.wealthData.getWalletsDetailed();
@@ -1215,7 +1300,7 @@ async function saveAsset() {
       const availableBalance = Number(fundingWallet ? fundingWallet.balance : 0);
       const requiredAmount = Number(payload.totalCostBasis || 0);
       if (requiredAmount > availableBalance) {
-        return toast(`Insufficient funds in the selected funding wallet. Available: ৳ ${availableBalance.toFixed(2)}, required: ৳ ${requiredAmount.toFixed(2)}.`, 'error');
+        return toast(`Insufficient funds in the selected funding wallet. Available: BDT ${availableBalance.toFixed(2)}, required: BDT ${requiredAmount.toFixed(2)}.`, 'error');
       }
     } catch (error) {
       return toast(error && error.message ? error.message : 'Failed to validate wallet balance','error');
@@ -1239,7 +1324,6 @@ async function saveAsset() {
     toast(error && error.message ? error.message : 'Error saving','error');
   }
 }
-
 /* ════ TRANSACTIONS PAGE ════ */
 let _txnTypes = [];
 function loadTransactionsPage() {
@@ -1604,20 +1688,28 @@ function renderAssetDetail(d) {
   const a = d.asset;
   document.getElementById('ad-title').textContent = a.name;
   const profit = (a.currentValue - a.purchaseValue);
-  const roi = a.purchaseValue>0 ? ((profit/a.purchaseValue)*100).toFixed(1) : 0;
+  const roi = a.purchaseValue > 0 ? ((profit / a.purchaseValue) * 100).toFixed(1) : 0;
+  const positionRows = a.isMarketAsset ? `
+      <div class="report-list-item"><span>Quantity</span><span>${a.quantity}</span></div>
+      <div class="report-list-item"><span>Unit Cost</span><span>BDT ${fmt(a.unitCost || 0)}</span></div>
+      <div class="report-list-item"><span>Market Price</span><span>BDT ${fmt(a.marketPrice || 0)}</span></div>
+    ` : '';
 
   document.getElementById('ad-body').innerHTML = `
     <div class="ad-stat-row">
-      <div class="ad-stat"><div class="ad-stat-val">৳${fmt(a.currentValue)}</div><div class="ad-stat-label">Current Value</div></div>
-      <div class="ad-stat"><div class="ad-stat-val">৳${fmt(a.purchaseValue)}</div><div class="ad-stat-label">Invested</div></div>
-      <div class="ad-stat"><div class="ad-stat-val" style="color:${profit>=0?'#22C55E':'#EF4444'}">৳${fmt(profit)}</div><div class="ad-stat-label">Profit/Loss</div></div>
-      <div class="ad-stat"><div class="ad-stat-val" style="color:${roi>=0?'#22C55E':'#EF4444'}">${roi}%</div><div class="ad-stat-label">ROI</div></div>
+      <div class="ad-stat"><div class="ad-stat-val">BDT ${fmt(a.currentValue)}</div><div class="ad-stat-label">Current Value</div></div>
+      <div class="ad-stat"><div class="ad-stat-val">BDT ${fmt(a.purchaseValue)}</div><div class="ad-stat-label">Purchase Value</div></div>
+      <div class="ad-stat"><div class="ad-stat-val" style="color:${profit >= 0 ? '#22C55E' : '#EF4444'}">BDT ${fmt(profit)}</div><div class="ad-stat-label">Unrealized P/L</div></div>
+      <div class="ad-stat"><div class="ad-stat-val" style="color:${roi >= 0 ? '#22C55E' : '#EF4444'}">${roi}%</div><div class="ad-stat-label">ROI</div></div>
     </div>
     <div class="card-panel" style="margin-bottom:16px;padding:16px;">
       <div class="report-list-item"><span>Acquisition Mode</span><span>${a.acquisitionMode || 'imported'}</span></div>
       <div class="report-list-item"><span>Funding Wallet</span><span>${a.fundingWalletName || 'Not derivable'}</span></div>
       <div class="report-list-item"><span>Custody Wallet</span><span>${a.custodyWalletName || 'Not assigned'}</span></div>
-      <div class="report-list-item"><span>Total Cost Basis</span><span>à§³${fmt(a.totalCostBasis || a.purchaseValue)}</span></div>
+      ${positionRows}
+      <div class="report-list-item"><span>Purchase Value</span><span>BDT ${fmt(a.purchaseValue)}</span></div>
+      <div class="report-list-item"><span>Current Value</span><span>BDT ${fmt(a.currentValue)}</span></div>
+      <div class="report-list-item"><span>Unrealized Profit/Loss</span><span style="color:${profit >= 0 ? '#22C55E' : '#EF4444'}">BDT ${fmt(profit)}</span></div>
     </div>
     <div class="ad-tabs">
       <div class="ad-tab active" onclick="adTab(this,'transactions')">Transactions</div>
@@ -1628,8 +1720,8 @@ function renderAssetDetail(d) {
       ${d.transactions.length ? d.transactions.map(t=>`
         <div class="txn-item">
           <div class="txn-dot" style="background:${INCOME_TYPES.includes(t.type)?'#22C55E':'#EF4444'}"></div>
-          <div class="txn-info"><div class="txn-desc">${t.description||t.type}</div><div class="txn-date">${t.date} · ${t.type}</div></div>
-          <div class="txn-amount ${INCOME_TYPES.includes(t.type)?'income':'expense'}">৳${fmt(t.amount)}</div>
+          <div class="txn-info"><div class="txn-desc">${t.description||t.type}</div><div class="txn-date">${t.date} � ${t.type}</div></div>
+          <div class="txn-amount ${INCOME_TYPES.includes(t.type)?'income':'expense'}">BDT ${fmt(t.amount)}</div>
         </div>`).join('') : '<div class="empty-state">No transactions yet</div>'}
     </div>
     <div class="ad-tab-content" id="ad-notes">
@@ -1656,7 +1748,6 @@ function renderAssetDetail(d) {
     }, 50);
   }
 }
-
 function adTab(el, name) {
   document.querySelectorAll('.ad-tab').forEach(t=>t.classList.remove('active'));
   document.querySelectorAll('.ad-tab-content').forEach(t=>t.classList.remove('active'));
@@ -2303,6 +2394,9 @@ async function openTxnForm() {
 
 document.getElementById('asset-purchase-price') && document.getElementById('asset-purchase-price').addEventListener('input', updateAssetCostBasisPreview);
 document.getElementById('asset-acquisition-costs') && document.getElementById('asset-acquisition-costs').addEventListener('input', updateAssetCostBasisPreview);
+document.getElementById('asset-quantity') && document.getElementById('asset-quantity').addEventListener('input', updateAssetCostBasisPreview);
+document.getElementById('asset-unit-cost') && document.getElementById('asset-unit-cost').addEventListener('input', updateAssetCostBasisPreview);
+document.getElementById('asset-market-price') && document.getElementById('asset-market-price').addEventListener('input', updateAssetCostBasisPreview);
 document.getElementById('asset-acquisition-mode') && document.getElementById('asset-acquisition-mode').addEventListener('change', updateAssetAcquisitionModeUI);
 document.getElementById('asset-category') && document.getElementById('asset-category').addEventListener('change', updateAssetAcquisitionModeUI);
 document.getElementById('asset-funding-wallet') && document.getElementById('asset-funding-wallet').addEventListener('change', function () {
@@ -2615,3 +2709,8 @@ window.addEventListener('load', async () => {
     showErr('err-auth', error && error.message ? error.message : 'Supabase configuration is incomplete');
   }
 });
+
+
+
+
+

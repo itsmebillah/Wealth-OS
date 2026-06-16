@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -29,7 +29,7 @@
 <div id="auth-wrapper">
   <div class="auth-box">
     <div class="auth-logo">
-      <div class="auth-logo-icon">💎</div>
+      <div class="auth-logo-icon">ðŸ’Ž</div>
       <h1>Wealth OS</h1>
       <p>Your Personal Wealth Intelligence Platform</p>
     </div>
@@ -61,7 +61,7 @@
 
   <nav id="sidebar">
     <div class="sidebar-header">
-      <div class="sidebar-logo-icon">💎</div>
+      <div class="sidebar-logo-icon">ðŸ’Ž</div>
       <span class="sidebar-logo-text">Wealth OS</span>
     </div>
     <div class="sidebar-nav">
@@ -157,23 +157,23 @@
     <div class="hero-greeting" id="hero-greeting">Good Morning</div>
     <div class="hero-name" id="hero-name">Loading...</div>
     <div class="hero-networth-label">Total Net Worth</div>
-    <div class="hero-networth" id="hero-networth">৳ —</div>
+    <div class="hero-networth" id="hero-networth">à§³ â€”</div>
     <div class="hero-growth" id="hero-growth">
-      <span id="hero-growth-val">—</span> this month
+      <span id="hero-growth-val">â€”</span> this month
     </div>
   </div>
   <div class="hero-right">
     <div class="hero-stat-card">
       <span class="hsc-label">Best Asset</span>
-      <span class="hsc-val" id="hero-best">—</span>
+      <span class="hsc-val" id="hero-best">â€”</span>
     </div>
     <div class="hero-stat-card">
       <span class="hsc-label">Worst Asset</span>
-      <span class="hsc-val danger" id="hero-worst">—</span>
+      <span class="hsc-val danger" id="hero-worst">â€”</span>
     </div>
     <div class="hero-stat-card">
       <span class="hsc-label">Cash Available</span>
-      <span class="hsc-val success" id="hero-cash">—</span>
+      <span class="hsc-val success" id="hero-cash">â€”</span>
     </div>
   </div>
 </div>
@@ -246,11 +246,11 @@
 
 <div class="dash-row">
   <div class="dash-col card-panel">
-    <div class="panel-header"><span class="panel-title">🏆 Top Performers</span></div>
+    <div class="panel-header"><span class="panel-title">ðŸ† Top Performers</span></div>
     <div id="top-assets-list"></div>
   </div>
   <div class="dash-col card-panel">
-    <div class="panel-header"><span class="panel-title">📉 Worst Performers</span></div>
+    <div class="panel-header"><span class="panel-title">ðŸ“‰ Worst Performers</span></div>
     <div id="worst-assets-list"></div>
   </div>
 </div>
@@ -475,7 +475,7 @@
   <div class="modal">
     <div class="modal-header">
       <h3 id="asset-modal-title">Add Asset</h3>
-      <button class="modal-close" onclick="closeModal('modal-add-asset')">✕</button>
+      <button class="modal-close" onclick="closeModal('modal-add-asset')">âœ•</button>
     </div>
     <div class="modal-body">
       <input type="hidden" id="asset-id">
@@ -511,39 +511,39 @@
         </div>
       </div>
 
-      <div class="form-grid">
-        <div class="form-group">
-          <label>Purchase Value (৳)</label>
+      <div class="form-grid" id="asset-value-entry-row">
+        <div class="form-group" id="asset-purchase-price-group">
+          <label>Purchase Value (à§³)</label>
           <input type="number" class="form-input" id="asset-purchase-price" placeholder="0.00">
         </div>
-        <div class="form-group">
-          <label>Current Value (৳)</label>
+        <div class="form-group" id="asset-acquisition-costs-group">
+          <label>Current Value (à§³)</label>
           <input type="number" class="form-input" id="asset-acquisition-costs" placeholder="0.00">
         </div>
       </div>
 
-      <div class="form-grid">
-        <div class="form-group">
-          <label>Total Cost Basis (à§³)</label>
+      <div class="form-grid" id="asset-calculated-values-row">
+        <div class="form-group" id="asset-total-cost-basis-group">
+          <label>Total Cost Basis (Ã Â§Â³)</label>
           <input type="number" class="form-input" id="asset-total-cost-basis" placeholder="0.00" readonly>
         </div>
-        <div class="form-group">
-          <label>Current Value (à§³)</label>
+        <div class="form-group" id="asset-current-value-group">
+          <label>Current Value (Ã Â§Â³)</label>
           <input type="number" class="form-input" id="asset-current-value" placeholder="0.00">
         </div>
       </div>
-      <div class="form-grid">
-        <div class="form-group">
+      <div class="form-grid" id="asset-position-row">
+        <div class="form-group" id="asset-quantity-group">
           <label>Quantity</label>
           <input type="number" step="any" class="form-input" id="asset-quantity" placeholder="Optional">
         </div>
-        <div class="form-group">
+        <div class="form-group" id="asset-unit-cost-group">
           <label>Unit Cost</label>
           <input type="number" step="any" class="form-input" id="asset-unit-cost" placeholder="Optional">
         </div>
       </div>
-      <div class="form-grid">
-        <div class="form-group">
+      <div class="form-grid" id="asset-market-price-row">
+        <div class="form-group" id="asset-market-price-group">
           <label>Market Price</label>
           <input type="number" step="any" class="form-input" id="asset-market-price" placeholder="Optional">
         </div>
@@ -552,12 +552,12 @@
         Cost basis is derived from purchase transactions and cannot be edited directly.
       </div>
 
-      <div class="form-grid">
-        <div class="form-group">
+      <div class="form-grid" id="asset-value-entry-row">
+        <div class="form-group" id="asset-purchase-price-group">
           <label>Purchase Date</label>
           <input type="date" class="form-input" id="asset-date">
         </div>
-        <div class="form-group">
+        <div class="form-group" id="asset-acquisition-costs-group">
           <label>Risk Level</label>
           <select class="form-input" id="asset-risk">
             <option value="Low">Low</option>
@@ -567,7 +567,7 @@
         </div>
       </div>
 
-      <div class="form-grid">
+      <div class="form-grid" id="asset-calculated-values-row">
         <div class="form-group">
           <label>Status</label>
           <select class="form-input" id="asset-status">
@@ -598,8 +598,8 @@
 <div class="modal-overlay" id="modal-add-txn">
   <div class="modal">
     <div class="modal-header">
-      <h3>💸 Record Transaction</h3>
-      <button class="modal-close" onclick="closeModal('modal-add-txn')">✕</button>
+      <h3>ðŸ’¸ Record Transaction</h3>
+      <button class="modal-close" onclick="closeModal('modal-add-txn')">âœ•</button>
     </div>
     <div class="modal-body">
       <div class="form-grid">
@@ -615,7 +615,7 @@
 
       <div class="form-grid">
         <div class="form-group">
-          <label>Amount (৳)</label>
+          <label>Amount (à§³)</label>
           <input type="number" class="form-input" id="txn-amount" placeholder="0.00">
         </div>
         <div class="form-group">
@@ -637,11 +637,11 @@
 
       <div class="form-grid">
         <div class="form-group">
-          <label>Fee (৳)</label>
+          <label>Fee (à§³)</label>
           <input type="number" class="form-input" id="txn-fee" placeholder="0.00" value="0">
         </div>
         <div class="form-group">
-          <label>Tax (৳)</label>
+          <label>Tax (à§³)</label>
           <input type="number" class="form-input" id="txn-tax" placeholder="0.00" value="0">
         </div>
       </div>
@@ -662,7 +662,7 @@
   <div class="modal">
     <div class="modal-header">
       <h3 id="goal-modal-title">Add Goal</h3>
-      <button class="modal-close" onclick="closeModal('modal-add-goal')">✕</button>
+      <button class="modal-close" onclick="closeModal('modal-add-goal')">âœ•</button>
     </div>
     <div class="modal-body">
       <input type="hidden" id="goal-id">
@@ -678,11 +678,11 @@
           </select>
         </div>
         <div class="form-group">
-          <label>Target Amount (৳)</label>
+          <label>Target Amount (à§³)</label>
           <input class="form-input" type="number" id="goal-target" placeholder="0">
         </div>
         <div class="form-group">
-          <label>Current Amount (৳)</label>
+          <label>Current Amount (à§³)</label>
           <input class="form-input" type="number" id="goal-current" placeholder="0">
         </div>
         <div class="form-group">
@@ -705,8 +705,8 @@
 <div class="modal-overlay" id="modal-add-wallet">
   <div class="modal">
     <div class="modal-header">
-      <h3>💳 Configure New Wallet</h3>
-      <button class="modal-close" onclick="closeModal('modal-add-wallet')">✕</button>
+      <h3>ðŸ’³ Configure New Wallet</h3>
+      <button class="modal-close" onclick="closeModal('modal-add-wallet')">âœ•</button>
     </div>
     <div class="modal-body">
       <div class="form-group">
@@ -717,14 +717,14 @@
         <div class="form-group">
           <label>Wallet Type</label>
           <select class="form-input" id="wallet-type">
-            <option value="Bank">🏦 Bank Account</option>
-            <option value="MFS">📱 Mobile Financial Service (MFS)</option>
-            <option value="Cash">💵 Cash Layer</option>
-            <option value="Broker">📊 Broker Account</option>
+            <option value="Bank">ðŸ¦ Bank Account</option>
+            <option value="MFS">ðŸ“± Mobile Financial Service (MFS)</option>
+            <option value="Cash">ðŸ’µ Cash Layer</option>
+            <option value="Broker">ðŸ“Š Broker Account</option>
           </select>
         </div>
         <div class="form-group">
-          <label>Starting Balance (৳)</label>
+          <label>Starting Balance (à§³)</label>
           <input type="number" class="form-input" id="wallet-balance" placeholder="0.00">
         </div>
       </div>
@@ -744,7 +744,7 @@
   <div class="modal">
     <div class="modal-header">
       <h3>Add Recurring Rule</h3>
-      <button class="modal-close" onclick="closeModal('modal-add-rule')">✕</button>
+      <button class="modal-close" onclick="closeModal('modal-add-rule')">âœ•</button>
     </div>
     <div class="modal-body">
       <div class="form-grid">
@@ -758,14 +758,14 @@
         </div>
         <div class="form-group">
           <label>Asset (optional)</label>
-          <select class="form-input" id="rule-asset"><option value="">— None —</option></select>
+          <select class="form-input" id="rule-asset"><option value="">â€” None â€”</option></select>
         </div>
         <div class="form-group">
           <label>Wallet</label>
           <select class="form-input" id="rule-wallet"></select>
         </div>
         <div class="form-group">
-          <label>Amount (৳)</label>
+          <label>Amount (à§³)</label>
           <input class="form-input" type="number" id="rule-amount" placeholder="0">
         </div>
         <div class="form-group">
@@ -803,7 +803,7 @@
   <div class="modal" style="max-width:760px;">
     <div class="modal-header">
       <h3 id="ad-title">Asset Detail</h3>
-      <button class="modal-close" onclick="closeModal('modal-asset-detail')">✕</button>
+      <button class="modal-close" onclick="closeModal('modal-asset-detail')">âœ•</button>
     </div>
     <div class="modal-body" id="ad-body">
       <div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Loading...</div>
@@ -815,7 +815,7 @@
   <div class="modal modal-wallet-detail">
     <div class="modal-header">
       <h3 id="wallet-detail-title">Wallet Detail</h3>
-      <button class="modal-close" onclick="closeModal('modal-wallet-detail')">✕</button>
+      <button class="modal-close" onclick="closeModal('modal-wallet-detail')">âœ•</button>
     </div>
     <div class="modal-body" id="wallet-detail-body">
       <div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Loading...</div>
@@ -827,7 +827,7 @@
   <div class="modal">
     <div class="modal-header">
       <h3>Upload Document</h3>
-      <button class="modal-close" onclick="closeModal('modal-upload-doc')">✕</button>
+      <button class="modal-close" onclick="closeModal('modal-upload-doc')">âœ•</button>
     </div>
     <div class="modal-body">
       <div class="form-group">
@@ -843,7 +843,7 @@
         </div>
         <div class="form-group">
           <label>Link to Asset (optional)</label>
-          <select class="form-input" id="doc-asset"><option value="">— None —</option></select>
+          <select class="form-input" id="doc-asset"><option value="">â€” None â€”</option></select>
         </div>
       </div>
       <div class="form-group">
@@ -864,3 +864,4 @@
 <script src="js/app.js"></script>
 </body>
 </html>
+

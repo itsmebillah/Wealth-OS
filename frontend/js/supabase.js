@@ -17,6 +17,13 @@
     crypto: ["broker"],
     fixed_deposit: ["bank"]
   };
+  var MARKET_ASSET_CODES = {
+    stock: true,
+    dividend_stock: true,
+    mutual_fund: true,
+    bond: true,
+    crypto: true
+  };
   var TRANSACTION_LABELS = {
     deposit: "Deposit",
     withdrawal: "Withdrawal",
@@ -138,6 +145,61 @@
     var allowedTypes = getAllowedCustodyWalletTypes(assetType);
     if (!allowedTypes.length) return true;
     return allowedTypes.indexOf(String(walletType || "")) >= 0;
+  }
+
+  function isMarketAssetType(assetType) {
+    var code = assetType && assetType.code ? String(assetType.code) : "";
+    return !!MARKET_ASSET_CODES[code];
+  }
+
+  function roundMoney(value) {
+    return Math.round(Number(value || 0) * 100) / 100;
+  }
+
+  function deriveMarketAssetValues(quantity, unitCost, marketPrice) {
+    var normalizedQuantity = quantity == null || quantity === "" ? null : Number(quantity);
+    var normalizedUnitCost = unitCost == null || unitCost === "" ? null : Number(unitCost);
+    var normalizedMarketPrice = marketPrice == null || marketPrice === "" ? null : Number(marketPrice);
+    return {
+      quantity: normalizedQuantity,
+      unitCost: normalizedUnitCost,
+      marketPrice: normalizedMarketPrice,
+      purchaseValue: normalizedQuantity == null || normalizedUnitCost == null ? 0 : roundMoney(normalizedQuantity * normalizedUnitCost),
+      currentValue: normalizedQuantity == null || normalizedMarketPrice == null ? 0 : roundMoney(normalizedQuantity * normalizedMarketPrice)
+    };
+  }
+
+  function normalizeAssetPayload(payload, assetType, options) {
+    var normalized = Object.assign({}, payload || {});
+    var isMarket = isMarketAssetType(assetType);
+    normalized.isMarketAsset = isMarket;
+
+    if (isMarket) {
+      var derived = deriveMarketAssetValues(normalized.quantity, normalized.unitCost, normalized.marketPrice);
+      normalized.quantity = derived.quantity;
+      normalized.unitCost = derived.unitCost;
+      normalized.marketPrice = derived.marketPrice;
+      normalized.purchasePrice = derived.purchaseValue;
+      normalized.acquisitionCosts = 0;
+      normalized.totalCostBasis = derived.purchaseValue;
+      normalized.currentValue = derived.currentValue;
+    } else {
+      normalized.purchasePrice = Number(normalized.purchasePrice || 0);
+      normalized.acquisitionCosts = Number(normalized.acquisitionCosts || 0);
+      normalized.totalCostBasis = Number(normalized.totalCostBasis || 0);
+      normalized.currentValue = Number(normalized.currentValue || 0);
+      normalized.quantity = normalized.quantity === "" || normalized.quantity == null ? null : Number(normalized.quantity);
+      normalized.unitCost = normalized.unitCost === "" || normalized.unitCost == null ? null : Number(normalized.unitCost);
+      normalized.marketPrice = normalized.marketPrice === "" || normalized.marketPrice == null ? null : Number(normalized.marketPrice);
+    }
+
+    if (options && options.isWalletFundedEdit && isMarket) {
+      normalized.purchasePrice = Number(payload.purchasePrice || 0);
+      normalized.acquisitionCosts = Number(payload.acquisitionCosts || 0);
+      normalized.totalCostBasis = Number(payload.totalCostBasis || 0);
+    }
+
+    return normalized;
   }
 
   function displayTransactionType(value) {
@@ -812,6 +874,9 @@
     var sb = ensureClient();
     var profile = await getCurrentProfile();
     if (!profile) throw new Error("You must be signed in.");
+    var categories = await getCategories();
+    var assetType = categories.find(function (item) { return item.id === payload.assetTypeId; }) || null;
+    payload = normalizeAssetPayload(payload, assetType);
     if ((payload.acquisitionMode || "imported") === "wallet_funded" && !payload.fundingWalletId) {
       throw new Error("Wallet-funded assets require funding wallet.");
     }
@@ -843,9 +908,9 @@
         p_purchase_price: Number(payload.purchasePrice || 0),
         p_acquisition_costs: Number(payload.acquisitionCosts || 0),
         p_current_value: Number(payload.currentValue || 0),
-        p_quantity: payload.quantity === "" ? null : Number(payload.quantity),
-        p_unit_cost: payload.unitCost === "" ? null : Number(payload.unitCost),
-        p_market_price: payload.marketPrice === "" ? null : Number(payload.marketPrice),
+        p_quantity: payload.quantity,
+        p_unit_cost: payload.unitCost,
+        p_market_price: payload.marketPrice,
         p_status: String(payload.status || "Active").toLowerCase(),
         p_risk_level: String(payload.riskLevel || "Medium").toLowerCase(),
         p_notes: payload.notes || "",
@@ -870,9 +935,9 @@
         acquisition_costs: Number(payload.acquisitionCosts || 0),
         purchase_value: Number(payload.totalCostBasis || 0),
         current_value: Number(payload.currentValue || 0),
-        quantity: payload.quantity === "" ? null : Number(payload.quantity),
-        unit_cost: payload.unitCost === "" ? null : Number(payload.unitCost),
-        market_price: payload.marketPrice === "" ? null : Number(payload.marketPrice),
+        quantity: payload.quantity,
+        unit_cost: payload.unitCost,
+        market_price: payload.marketPrice,
         status: (payload.status || "Active").toLowerCase(),
         risk_level: (payload.riskLevel || "Medium").toLowerCase(),
         notes: payload.notes || "",
@@ -900,13 +965,14 @@
     await validateCustodyWalletSelection(payload);
 
     var isWalletFunded = (existingResponse.data.acquisition_mode || "") === "wallet_funded";
+    var categories = await getCategories();
+    var assetType = categories.find(function (item) { return item.id === payload.assetTypeId; }) || null;
+    payload = normalizeAssetPayload(payload, assetType, { isWalletFundedEdit: isWalletFunded });
     var updatePayload = isWalletFunded
       ? {
           custody_wallet_id: payload.custodyWalletId || null,
           current_value: Number(payload.currentValue || 0),
-          quantity: payload.quantity === "" ? null : Number(payload.quantity),
-          unit_cost: payload.unitCost === "" ? null : Number(payload.unitCost),
-          market_price: payload.marketPrice === "" ? null : Number(payload.marketPrice),
+          market_price: payload.marketPrice,
           status: (payload.status || "Active").toLowerCase(),
           notes: payload.notes || "",
           tags: parseTags(payload.tags)
@@ -921,9 +987,9 @@
           acquisition_costs: Number(payload.acquisitionCosts || 0),
           purchase_value: Number(payload.totalCostBasis || 0),
           current_value: Number(payload.currentValue || 0),
-          quantity: payload.quantity === "" ? null : Number(payload.quantity),
-          unit_cost: payload.unitCost === "" ? null : Number(payload.unitCost),
-          market_price: payload.marketPrice === "" ? null : Number(payload.marketPrice),
+          quantity: payload.quantity,
+          unit_cost: payload.unitCost,
+          market_price: payload.marketPrice,
           status: (payload.status || "Active").toLowerCase(),
           risk_level: (payload.riskLevel || "Medium").toLowerCase(),
           notes: payload.notes || "",
@@ -1027,12 +1093,19 @@
         }
       });
 
-    var currentValue = Number(assetRow.current_value || 0);
-    var purchaseValue = invested || Number(assetRow.total_cost_basis || assetRow.purchase_value || 0);
+    var classificationId = assetRow.asset_type_id || assetRow.category_id || "";
+    var category = categoryMap[classificationId] || { name: "Other", icon: "Package", code: "" };
+    var isMarket = isMarketAssetType(category);
+    var quantity = assetRow.quantity == null ? null : Number(assetRow.quantity);
+    var unitCost = assetRow.unit_cost == null ? null : Number(assetRow.unit_cost);
+    var marketPrice = assetRow.market_price == null ? null : Number(assetRow.market_price);
+    var derivedValues = deriveMarketAssetValues(quantity, unitCost, marketPrice);
+    var currentValue = isMarket ? derivedValues.currentValue : Number(assetRow.current_value || 0);
+    var purchaseValue = isMarket
+      ? derivedValues.purchaseValue
+      : (invested || Number(assetRow.total_cost_basis || assetRow.purchase_value || 0));
     var profit = (currentValue + returned + income) - (purchaseValue + expense);
     var roi = purchaseValue > 0 ? (profit / purchaseValue) * 100 : 0;
-    var classificationId = assetRow.asset_type_id || assetRow.category_id || "";
-    var category = categoryMap[classificationId] || { name: "Other", icon: "📦" };
     var initialFundingWalletId = purchaseTxns.length ? (purchaseTxns[0].wallet_id || "") : "";
 
     return {
@@ -1050,9 +1123,13 @@
       purchaseDate: toIsoDate(assetRow.purchase_date),
       purchasePrice: Number(assetRow.purchase_price || assetRow.purchase_value || 0),
       acquisitionCosts: Number(assetRow.acquisition_costs || 0),
-      totalCostBasis: Number(assetRow.total_cost_basis || assetRow.purchase_value || 0),
+      totalCostBasis: isMarket ? purchaseValue : Number(assetRow.total_cost_basis || assetRow.purchase_value || 0),
       purchaseValue: purchaseValue,
       currentValue: currentValue,
+      quantity: quantity == null ? "" : quantity,
+      unitCost: unitCost == null ? "" : unitCost,
+      marketPrice: marketPrice == null ? "" : marketPrice,
+      isMarketAsset: isMarket,
       status: displayStatus(assetRow.status),
       riskLevel: displayRisk(assetRow.risk_level),
       notes: assetRow.notes || "",
@@ -1611,6 +1688,7 @@
     getWalletDetail: getWalletDetail,
     getAllowedCustodyWalletTypes: getAllowedCustodyWalletTypes,
     isCustodyWalletTypeAllowed: isCustodyWalletTypeAllowed,
+    isMarketAssetType: isMarketAssetType,
     getAssets: getAssets,
     toggleFavorite: toggleFavorite,
     addAsset: addAsset,
@@ -1646,3 +1724,4 @@
     getAnalyticsData: getAnalyticsData
   };
 })();
+
