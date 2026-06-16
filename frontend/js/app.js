@@ -362,10 +362,10 @@ function renderDashboard(d) {
   document.getElementById('broker-exposure-list').innerHTML = d.brokerExposure.length
     ? d.brokerExposure.map(w => `
       <div class="wallet-item">
-        <div class="wallet-icon">${wIcons[w.type] || 'ðŸ’³'}</div>
+        <div class="wallet-icon">${wIcons[w.type] || '💳'}</div>
         <div class="wallet-info">
           <div class="wallet-name">${w.name}</div>
-          <div class="wallet-type">Cash à§³ ${fmt(w.cashBalance)} Â· Held à§³ ${fmt(w.custodyCurrentValue)} Â· Total à§³ ${fmt(w.totalEconomicValue)}</div>
+          <div class="wallet-type">Cash ${fmtCurrency(w.cashBalance)} · Held ${fmtCurrency(w.custodyCurrentValue)} · Total ${fmtCurrency(w.totalEconomicValue)}</div>
         </div>
       </div>`).join('')
     : emptyStateHTML('fa-building-columns', 'No broker or custody exposure yet', 'Assign a custody wallet or add a broker wallet to see exposure here.');
@@ -383,10 +383,10 @@ function renderDashboard(d) {
   document.getElementById('custody-gap-list').innerHTML = d.custodyExceptions.length
     ? d.custodyExceptions.map(a => `
       <div class="wallet-item">
-        <div class="wallet-icon">âš ï¸</div>
+        <div class="wallet-icon">⚠️</div>
         <div class="wallet-info">
           <div class="wallet-name">${a.name}</div>
-          <div class="wallet-type">${a.categoryName} Â· à§³ ${fmt(a.currentValue)}</div>
+          <div class="wallet-type">${a.categoryName} · ${fmtCurrency(a.currentValue)}</div>
         </div>
       </div>`).join('')
     : emptyStateHTML('fa-shield-check', 'No custody gaps', 'All custody-required active holdings are linked to a wallet.');
@@ -1935,18 +1935,18 @@ function renderReport(r) {
     <div class="dash-row">
       <div class="card-panel">
         <div class="panel-header"><span class="panel-title">Broker Exposure</span></div>
-        ${r.brokerExposure && r.brokerExposure.length ? r.brokerExposure.map(w=>`<div class="report-list-item"><span>${w.name}</span><span>Cash à§³${fmt(w.cashBalance)} Â· Held à§³${fmt(w.custodyCurrentValue)}</span></div>`).join('') : '<div class="empty-state">No broker or custody exposure yet</div>'}
+        ${r.brokerExposure && r.brokerExposure.length ? r.brokerExposure.map(w=>`<div class="report-list-item"><span>${w.name}</span><span>Cash ${fmtCurrency(w.cashBalance)} · Held ${fmtCurrency(w.custodyCurrentValue)}</span></div>`).join('') : '<div class="empty-state">No broker or custody exposure yet</div>'}
       </div>
       <div class="card-panel">
         <div class="panel-header"><span class="panel-title">Custody Holdings</span></div>
-        ${r.custodyWallets && r.custodyWallets.length ? r.custodyWallets.map(w=>`<div class="report-list-item"><span>${w.name}</span><span>${w.custodyAssetCount} assets Â· à§³${fmt(w.custodyCurrentValue)}</span></div>`).join('') : '<div class="empty-state">No custody-linked holdings yet</div>'}
+        ${r.custodyWallets && r.custodyWallets.length ? r.custodyWallets.map(w=>`<div class="report-list-item"><span>${w.name}</span><span>${w.custodyAssetCount} assets · ${fmtCurrency(w.custodyCurrentValue)}</span></div>`).join('') : '<div class="empty-state">No custody-linked holdings yet</div>'}
       </div>
     </div>
     <div class="card-panel">
       <div class="panel-header"><span class="panel-title">Summary</span></div>
       <div class="report-list-item"><span>Total Transactions</span><span>${r.transactionCount}</span></div>
       <div class="report-list-item"><span>Custody Exceptions</span><span>${r.custodyExceptions ? r.custodyExceptions.length : 0}</span></div>
-      ${r.custodyExceptions && r.custodyExceptions.length ? r.custodyExceptions.map(a=>`<div class="report-list-item"><span>${a.name}</span><span>${a.categoryName} Â· à§³${fmt(a.currentValue)}</span></div>`).join('') : ''}
+      ${r.custodyExceptions && r.custodyExceptions.length ? r.custodyExceptions.map(a=>`<div class="report-list-item"><span>${a.name}</span><span>${a.categoryName} · ${fmtCurrency(a.currentValue)}</span></div>`).join('') : ''}
     </div>
   `;
 }
@@ -2304,7 +2304,7 @@ async function loadTransactionsPage() {
     if (!_categories.length) _categories = await window.wealthData.getCategories();
     if (!_wallets.length) await loadWalletsForSelects();
     if (!_assetsData.length) _assetsData = await window.wealthData.getAssets();
-    document.getElementById('txn-asset').innerHTML = '<option value="">â€” None â€”</option>' +
+    document.getElementById('txn-asset').innerHTML = '<option value="">&mdash; None &mdash;</option>' +
       _assetsData.filter(a=>a.status!=='Archived').map(a=>`<option value="${a.id}">${a.name}</option>`).join('');
     loadTransactionsList();
   } catch (error) {
@@ -2473,7 +2473,7 @@ async function loadGoalsPage() {
 }
 
 async function quickAddToGoal(goalId) {
-  const amt = prompt('Add amount to this goal (à§³):');
+  const amt = prompt('Add amount to this goal (BDT):');
   if (!amt || isNaN(amt) || amt<=0) return;
   try {
     const r = await window.wealthData.addToGoal(goalId, amt);
@@ -2516,11 +2516,11 @@ async function loadRecurringPage() {
   if (!_wallets.length) await loadWalletsForSelects();
   else document.getElementById('rule-wallet').innerHTML = _wallets.map(w=>`<option value="${w.id}">${w.name}</option>`).join('');
   if (_assetsData.length) {
-    document.getElementById('rule-asset').innerHTML = '<option value="">â€” None â€”</option>' +
+    document.getElementById('rule-asset').innerHTML = '<option value="">&mdash; None &mdash;</option>' +
       _assetsData.filter(a=>a.status!=='Archived').map(a=>`<option value="${a.id}">${a.name}</option>`).join('');
   } else {
     _assetsData = await window.wealthData.getAssets();
-    document.getElementById('rule-asset').innerHTML = '<option value="">â€” None â€”</option>' +
+    document.getElementById('rule-asset').innerHTML = '<option value="">&mdash; None &mdash;</option>' +
       _assetsData.filter(a=>a.status!=='Archived').map(a=>`<option value="${a.id}">${a.name}</option>`).join('');
   }
   document.getElementById('rules-table-body').innerHTML = `<tr><td colspan="8" class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Loading...</td></tr>`;
@@ -2623,11 +2623,11 @@ async function loadDocumentsPage() {
   _docsData = data;
   renderDocuments();
   if (_assetsData.length) {
-    document.getElementById('doc-asset').innerHTML = '<option value="">â€” None â€”</option>' +
+    document.getElementById('doc-asset').innerHTML = '<option value="">&mdash; None &mdash;</option>' +
       _assetsData.filter(a=>a.status!=='Archived').map(a=>`<option value="${a.id}">${a.name}</option>`).join('');
   } else {
     _assetsData = await window.wealthData.getAssets();
-    document.getElementById('doc-asset').innerHTML = '<option value="">â€” None â€”</option>' +
+    document.getElementById('doc-asset').innerHTML = '<option value="">&mdash; None &mdash;</option>' +
       _assetsData.filter(a=>a.status!=='Archived').map(a=>`<option value="${a.id}">${a.name}</option>`).join('');
   }
 }
