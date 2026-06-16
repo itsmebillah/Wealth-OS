@@ -9,6 +9,14 @@
   var STATUS_LABELS = { active: "Active", archived: "Archived", inactive: "Inactive", matured: "Matured", sold: "Sold", closed: "Closed", completed: "Completed", cancelled: "Cancelled" };
   var PRIORITY_LABELS = { low: "Low", medium: "Medium", high: "High" };
   var RISK_LABELS = { low: "Low", medium: "Medium", high: "High" };
+  var CUSTODY_WALLET_RULES = {
+    stock: ["broker"],
+    dividend_stock: ["broker"],
+    mutual_fund: ["broker"],
+    bond: ["broker", "bank"],
+    crypto: ["broker"],
+    fixed_deposit: ["bank"]
+  };
   var TRANSACTION_LABELS = {
     deposit: "Deposit",
     withdrawal: "Withdrawal",
@@ -119,6 +127,17 @@
 
   function displayWalletType(value) {
     return WALLET_TYPE_LABELS[value] || titleCase(value);
+  }
+
+  function getAllowedCustodyWalletTypes(assetType) {
+    var code = assetType && assetType.code ? String(assetType.code) : "";
+    return CUSTODY_WALLET_RULES[code] ? CUSTODY_WALLET_RULES[code].slice() : [];
+  }
+
+  function isCustodyWalletTypeAllowed(assetType, walletType) {
+    var allowedTypes = getAllowedCustodyWalletTypes(assetType);
+    if (!allowedTypes.length) return true;
+    return allowedTypes.indexOf(String(walletType || "")) >= 0;
   }
 
   function displayTransactionType(value) {
@@ -337,7 +356,7 @@
     if (!profile) return [];
     var response = await sb
       .from("assets")
-      .select("id, category_id, asset_type_id, acquisition_mode, custody_wallet_id, name, purchase_date, purchase_price, acquisition_costs, total_cost_basis, purchase_value, current_value, status, risk_level, notes, tags, is_favorite, created_at")
+      .select("id, category_id, asset_type_id, acquisition_mode, custody_wallet_id, name, purchase_date, purchase_price, acquisition_costs, total_cost_basis, purchase_value, current_value, quantity, unit_cost, market_price, status, risk_level, notes, tags, is_favorite, created_at")
       .eq("user_id", profile.id)
       .order("created_at", { ascending: false });
     if (response.error) throw response.error;
@@ -369,6 +388,26 @@
       .order("created_at", { ascending: false });
     if (response.error) throw response.error;
     return response.data || [];
+  }
+
+  function custodyWalletTypeErrorMessage(assetType, allowedTypes) {
+    var assetName = assetType && assetType.name ? assetType.name : "Selected asset type";
+    if (!allowedTypes || !allowedTypes.length) return assetName + " cannot be assigned to that custody wallet.";
+    var typeLabels = allowedTypes.map(displayWalletType);
+    return assetName + " requires a " + (typeLabels.length > 1 ? typeLabels.slice(0, -1).join(" or ") + " or " + typeLabels[typeLabels.length - 1] : typeLabels[0]) + " custody wallet.";
+  }
+
+  async function validateCustodyWalletSelection(payload) {
+    if (!payload || !payload.custodyWalletId || !payload.assetTypeId) return;
+    var categories = await getCategories();
+    var walletRows = await getWalletRows();
+    var assetType = categories.find(function (item) { return item.id === payload.assetTypeId; });
+    var wallet = walletRows.find(function (item) { return item.id === payload.custodyWalletId; });
+    var allowedTypes = getAllowedCustodyWalletTypes(assetType);
+    if (!wallet || !allowedTypes.length) return;
+    if (!isCustodyWalletTypeAllowed(assetType, wallet.wallet_type)) {
+      throw new Error(custodyWalletTypeErrorMessage(assetType, allowedTypes));
+    }
   }
 
   function computeWalletStats(walletRows, txnRows) {
@@ -413,10 +452,9 @@
     return row && row.status === "active";
   }
 
-  function isHeldAsset(asset) {
+  function isActiveHolding(asset) {
     var status = String(asset && asset.status ? asset.status : "").toLowerCase();
-    if (status === "archived" || status === "sold" || status === "closed") return false;
-    return Number(asset && asset.currentValue ? asset.currentValue : 0) > 0;
+    return status === "active";
   }
 
   function computeWalletExposure(walletRows, walletStats, assets) {
@@ -438,29 +476,38 @@
           custodyAssetCount: 0,
           custodyCostBasis: 0,
           custodyCurrentValue: 0,
+          custodyEffectiveValue: 0,
           heldAssets: []
         };
       });
 
     (assets || []).forEach(function (asset) {
       var custodyWalletId = asset.custodyWalletId || "";
-      if (!custodyWalletId || !exposure[custodyWalletId] || !isHeldAsset(asset)) return;
+      var costBasis = Number(asset.totalCostBasis || asset.purchaseValue || 0);
+      var currentValue = Number(asset.currentValue || 0);
+      var effectiveValue = currentValue > 0 ? currentValue : costBasis;
+      if (!custodyWalletId || !exposure[custodyWalletId] || !isActiveHolding(asset)) return;
 
       exposure[custodyWalletId].custodyAssetCount += 1;
-      exposure[custodyWalletId].custodyCostBasis += Number(asset.totalCostBasis || asset.purchaseValue || 0);
-      exposure[custodyWalletId].custodyCurrentValue += Number(asset.currentValue || 0);
+      exposure[custodyWalletId].custodyCostBasis += costBasis;
+      exposure[custodyWalletId].custodyCurrentValue += currentValue;
+      exposure[custodyWalletId].custodyEffectiveValue += effectiveValue;
       exposure[custodyWalletId].heldAssets.push({
         id: asset.id,
         name: asset.name,
         categoryName: asset.categoryName,
-        currentValue: Number(asset.currentValue || 0)
+        currentValue: currentValue,
+        investedAmount: Number(asset.purchaseValue || 0),
+        totalCostBasis: costBasis,
+        effectiveExposure: effectiveValue,
+        acquisitionMode: asset.acquisitionMode || "imported"
       });
     });
 
     return Object.keys(exposure)
       .map(function (walletId) {
         var item = exposure[walletId];
-        item.totalEconomicValue = item.cashBalance + item.custodyCurrentValue;
+        item.totalEconomicValue = item.cashBalance + item.custodyEffectiveValue;
         return item;
       })
       .sort(function (a, b) {
@@ -473,18 +520,19 @@
       .filter(function (asset) {
         return !!asset.requiresCustodyWallet
           && !asset.custodyWalletId
-          && isHeldAsset(asset);
+          && isActiveHolding(asset);
       })
       .map(function (asset) {
         return {
           id: asset.id,
           name: asset.name,
           categoryName: asset.categoryName,
-          currentValue: Number(asset.currentValue || 0)
+          currentValue: Number(asset.currentValue || 0),
+          investedAmount: Number(asset.purchaseValue || 0)
         };
       })
       .sort(function (a, b) {
-        return Number(b.currentValue || 0) - Number(a.currentValue || 0);
+        return Number((b.currentValue > 0 ? b.currentValue : b.investedAmount) || 0) - Number((a.currentValue > 0 ? a.currentValue : a.investedAmount) || 0);
       });
   }
 
@@ -501,6 +549,7 @@
           name: row.name,
           type: displayWalletType(row.wallet_type),
           typeKey: row.wallet_type || "",
+          walletTypeKey: row.wallet_type || "",
           balance: Number(stats.balance || 0),
           currency: row.currency_code || "BDT"
         };
@@ -528,6 +577,7 @@
           custodyAssetCount: 0,
           custodyCostBasis: 0,
           custodyCurrentValue: 0,
+          custodyEffectiveValue: 0,
           totalEconomicValue: 0,
           walletTypeKey: row.wallet_type || ""
         };
@@ -541,6 +591,7 @@
           custodyAssetCount: stats.custodyAssetCount,
           custodyCostBasis: stats.custodyCostBasis,
           custodyCurrentValue: stats.custodyCurrentValue,
+          custodyEffectiveValue: stats.custodyEffectiveValue,
           totalEconomicValue: stats.totalEconomicValue,
           currency: row.currency_code || "BDT",
           notes: row.notes || "",
@@ -562,24 +613,6 @@
     if (!walletRow || !isActiveWallet(walletRow)) {
       return { error: "Wallet not found" };
     }
-
-    var heldAssets = assets
-      .filter(function (asset) {
-        return asset.custodyWalletId === walletId && isHeldAsset(asset);
-      })
-      .sort(function (a, b) {
-        return Number(b.currentValue || 0) - Number(a.currentValue || 0);
-      })
-      .map(function (asset) {
-        return {
-          id: asset.id,
-          name: asset.name,
-          assetType: asset.categoryName,
-          currentValue: Number(asset.currentValue || 0),
-          purchaseValue: Number(asset.purchaseValue || 0),
-          acquisitionMode: asset.acquisitionMode || "imported"
-        };
-      });
 
     var fundingActivity = txnRows
       .filter(function (txn) {
@@ -637,15 +670,31 @@
       custodyAssetCount: 0,
       custodyCostBasis: 0,
       custodyCurrentValue: 0,
+      custodyEffectiveValue: 0,
+      heldAssets: [],
       totalEconomicValue: Number((walletStats[walletId] || {}).balance || 0)
     };
 
-    var totalInvestedAmount = heldAssets.reduce(function (sum, asset) {
-      return sum + Number(asset.purchaseValue || 0);
-    }, 0);
-    var currentMarketValue = heldAssets.reduce(function (sum, asset) {
-      return sum + Number(asset.currentValue || 0);
-    }, 0);
+    var heldAssets = (safeExposure.heldAssets || [])
+      .slice()
+      .sort(function (a, b) {
+        return Number((b.effectiveExposure || 0)) - Number((a.effectiveExposure || 0));
+      })
+      .map(function (asset) {
+        return {
+          id: asset.id,
+          name: asset.name,
+          assetType: asset.categoryName,
+          currentValue: Number(asset.currentValue || 0),
+          purchaseValue: Number(asset.investedAmount || 0),
+          totalCostBasis: Number(asset.totalCostBasis || 0),
+          effectiveExposure: Number(asset.effectiveExposure || 0),
+          acquisitionMode: asset.acquisitionMode || "imported"
+        };
+      });
+
+    var totalInvestedAmount = Number(safeExposure.custodyCostBasis || 0);
+    var currentMarketValue = Number(safeExposure.custodyCurrentValue || 0);
 
     return {
       summary: {
@@ -656,10 +705,11 @@
         currency: safeExposure.currency,
         cashBalance: Number(safeExposure.cashBalance || 0),
         heldAssetValue: Number(safeExposure.custodyCurrentValue || 0),
+        investedAmount: totalInvestedAmount,
         totalExposure: Number(safeExposure.totalEconomicValue || 0)
       },
       metrics: {
-        heldAssetCount: heldAssets.length,
+        heldAssetCount: Number(safeExposure.custodyAssetCount || heldAssets.length || 0),
         totalInvestedAmount: totalInvestedAmount,
         currentMarketValue: currentMarketValue,
         unrealizedProfitLoss: currentMarketValue - totalInvestedAmount
@@ -713,6 +763,9 @@
       totalCostBasis: Number(assetRow.total_cost_basis || assetRow.purchase_value || 0),
       purchaseValue: purchaseValue,
       currentValue: currentValue,
+      quantity: assetRow.quantity == null ? "" : Number(assetRow.quantity),
+      unitCost: assetRow.unit_cost == null ? "" : Number(assetRow.unit_cost),
+      marketPrice: assetRow.market_price == null ? "" : Number(assetRow.market_price),
       status: displayStatus(assetRow.status),
       riskLevel: displayRisk(assetRow.risk_level),
       notes: assetRow.notes || "",
@@ -765,6 +818,7 @@
     if (payload.requiresCustodyWallet && !payload.custodyWalletId) {
       throw new Error("Selected asset type requires custody wallet.");
     }
+    await validateCustodyWalletSelection(payload);
 
     if ((payload.acquisitionMode || "imported") === "wallet_funded") {
       if (Number(payload.totalCostBasis || 0) <= 0) {
@@ -789,6 +843,9 @@
         p_purchase_price: Number(payload.purchasePrice || 0),
         p_acquisition_costs: Number(payload.acquisitionCosts || 0),
         p_current_value: Number(payload.currentValue || 0),
+        p_quantity: payload.quantity === "" ? null : Number(payload.quantity),
+        p_unit_cost: payload.unitCost === "" ? null : Number(payload.unitCost),
+        p_market_price: payload.marketPrice === "" ? null : Number(payload.marketPrice),
         p_status: String(payload.status || "Active").toLowerCase(),
         p_risk_level: String(payload.riskLevel || "Medium").toLowerCase(),
         p_notes: payload.notes || "",
@@ -813,6 +870,9 @@
         acquisition_costs: Number(payload.acquisitionCosts || 0),
         purchase_value: Number(payload.totalCostBasis || 0),
         current_value: Number(payload.currentValue || 0),
+        quantity: payload.quantity === "" ? null : Number(payload.quantity),
+        unit_cost: payload.unitCost === "" ? null : Number(payload.unitCost),
+        market_price: payload.marketPrice === "" ? null : Number(payload.marketPrice),
         status: (payload.status || "Active").toLowerCase(),
         risk_level: (payload.riskLevel || "Medium").toLowerCase(),
         notes: payload.notes || "",
@@ -837,12 +897,16 @@
       .eq("id", payload.id)
       .single();
     if (existingResponse.error) throw existingResponse.error;
+    await validateCustodyWalletSelection(payload);
 
     var isWalletFunded = (existingResponse.data.acquisition_mode || "") === "wallet_funded";
     var updatePayload = isWalletFunded
       ? {
           custody_wallet_id: payload.custodyWalletId || null,
           current_value: Number(payload.currentValue || 0),
+          quantity: payload.quantity === "" ? null : Number(payload.quantity),
+          unit_cost: payload.unitCost === "" ? null : Number(payload.unitCost),
+          market_price: payload.marketPrice === "" ? null : Number(payload.marketPrice),
           status: (payload.status || "Active").toLowerCase(),
           notes: payload.notes || "",
           tags: parseTags(payload.tags)
@@ -857,6 +921,9 @@
           acquisition_costs: Number(payload.acquisitionCosts || 0),
           purchase_value: Number(payload.totalCostBasis || 0),
           current_value: Number(payload.currentValue || 0),
+          quantity: payload.quantity === "" ? null : Number(payload.quantity),
+          unit_cost: payload.unitCost === "" ? null : Number(payload.unitCost),
+          market_price: payload.marketPrice === "" ? null : Number(payload.marketPrice),
           status: (payload.status || "Active").toLowerCase(),
           risk_level: (payload.riskLevel || "Medium").toLowerCase(),
           notes: payload.notes || "",
@@ -1312,7 +1379,7 @@
       return sum + Number(wallet.cashBalance || 0);
     }, 0);
     var totalCustodiedValue = walletExposure.reduce(function (sum, wallet) {
-      return sum + Number(wallet.custodyCurrentValue || 0);
+      return sum + Number(wallet.custodyEffectiveValue || 0);
     }, 0);
 
     return {
@@ -1339,6 +1406,8 @@
           balance: wallet.cashBalance,
           cashBalance: wallet.cashBalance,
           custodyCurrentValue: wallet.custodyCurrentValue,
+          custodyCostBasis: wallet.custodyCostBasis,
+          custodyEffectiveValue: wallet.custodyEffectiveValue,
           custodyAssetCount: wallet.custodyAssetCount,
           totalEconomicValue: wallet.totalEconomicValue
         };
@@ -1540,6 +1609,8 @@
     getWallets: getWallets,
     getWalletsDetailed: getWalletsDetailed,
     getWalletDetail: getWalletDetail,
+    getAllowedCustodyWalletTypes: getAllowedCustodyWalletTypes,
+    isCustodyWalletTypeAllowed: isCustodyWalletTypeAllowed,
     getAssets: getAssets,
     toggleFavorite: toggleFavorite,
     addAsset: addAsset,

@@ -513,6 +513,7 @@ function syncWalletCacheFromDashboard(wallets) {
     id: w.id,
     name: w.name,
     type: w.type,
+    typeKey: w.typeKey || w.walletTypeKey || '',
     balance: w.balance,
     currency: 'BDT'
   }));
@@ -520,23 +521,27 @@ function syncWalletCacheFromDashboard(wallets) {
 }
 
 function renderWalletSummaryListItem(wallet) {
+  const countText = wallet.custodyAssetCount ? `${wallet.custodyAssetCount} held asset${wallet.custodyAssetCount > 1 ? 's' : ''}` : 'No held assets';
   return `
     <button class="wallet-item wallet-item-button" onclick="openWalletDetail('${wallet.id}')">
       <div class="wallet-icon">${W_ICONS[wallet.type] || '💳'}</div>
       <div class="wallet-info">
         <div class="wallet-name">${wallet.name}</div>
-        <div class="wallet-type">${wallet.type}</div>
+        <div class="wallet-type">${wallet.type} · ${countText}</div>
+        <div class="wallet-type">Invested ${fmtCurrency(wallet.custodyCostBasis || 0)} · Market ${fmtCurrency(wallet.custodyCurrentValue || 0)} · Exposure ${fmtCurrency(wallet.totalEconomicValue || 0)}</div>
       </div>
       <div class="wallet-bal">৳ ${fmt(wallet.totalEconomicValue || 0)}</div>
     </button>`;
 }
 
 function renderWalletSummaryCard(wallet) {
+  const countText = wallet.custodyAssetCount ? `${wallet.custodyAssetCount} held asset${wallet.custodyAssetCount > 1 ? 's' : ''}` : 'No held assets';
   return `
     <button class="wallet-card wallet-card-button" onclick="openWalletDetail('${wallet.id}')">
       <div class="wallet-card-icon">${W_ICONS[wallet.type] || '💳'}</div>
       <div class="wallet-card-name">${wallet.name}</div>
-      <div class="wallet-card-type">${wallet.type}</div>
+      <div class="wallet-card-type">${wallet.type} · ${countText}</div>
+      <div class="wallet-card-type">Invested ${fmtCurrency(wallet.custodyCostBasis || 0)} · Market ${fmtCurrency(wallet.custodyCurrentValue || 0)}</div>
       <div class="wallet-card-balance">৳ ${fmt(wallet.totalEconomicValue || 0)}</div>
     </button>`;
 }
@@ -649,23 +654,27 @@ function renderWalletDetail(detail) {
 }
 
 function renderWalletSummaryListItem(wallet) {
+  const countText = wallet.custodyAssetCount ? `${wallet.custodyAssetCount} held asset${wallet.custodyAssetCount > 1 ? 's' : ''}` : 'No held assets';
   return `
     <button class="wallet-item wallet-item-button" onclick="openWalletDetail('${wallet.id}')">
       <div class="wallet-icon">${W_ICONS[wallet.type] || '💳'}</div>
       <div class="wallet-info">
         <div class="wallet-name">${wallet.name}</div>
-        <div class="wallet-type">${wallet.type}</div>
+        <div class="wallet-type">${wallet.type} · ${countText}</div>
+        <div class="wallet-type">Invested ${fmtCurrency(wallet.custodyCostBasis || 0)} · Market ${fmtCurrency(wallet.custodyCurrentValue || 0)} · Exposure ${fmtCurrency(wallet.totalEconomicValue || 0)}</div>
       </div>
       <div class="wallet-bal">${fmtCurrency(wallet.totalEconomicValue || 0)}</div>
     </button>`;
 }
 
 function renderWalletSummaryCard(wallet) {
+  const countText = wallet.custodyAssetCount ? `${wallet.custodyAssetCount} held asset${wallet.custodyAssetCount > 1 ? 's' : ''}` : 'No held assets';
   return `
     <button class="wallet-card wallet-card-button" onclick="openWalletDetail('${wallet.id}')">
       <div class="wallet-card-icon">${W_ICONS[wallet.type] || '💳'}</div>
       <div class="wallet-card-name">${wallet.name}</div>
-      <div class="wallet-card-type">${wallet.type}</div>
+      <div class="wallet-card-type">${wallet.type} · ${countText}</div>
+      <div class="wallet-card-type">Invested ${fmtCurrency(wallet.custodyCostBasis || 0)} · Market ${fmtCurrency(wallet.custodyCurrentValue || 0)}</div>
       <div class="wallet-card-balance">${fmtCurrency(wallet.totalEconomicValue || 0)}</div>
     </button>`;
 }
@@ -712,6 +721,10 @@ function renderWalletDetail(detail) {
         <div class="wallet-detail-summary-card">
           <div class="wallet-detail-summary-label">Held Asset Value</div>
           <div class="wallet-detail-summary-value">${fmtCurrency(summary.heldAssetValue || 0)}</div>
+        </div>
+        <div class="wallet-detail-summary-card">
+          <div class="wallet-detail-summary-label">Invested Amount</div>
+          <div class="wallet-detail-summary-value">${fmtCurrency(summary.investedAmount || 0)}</div>
         </div>
         <div class="wallet-detail-summary-card">
           <div class="wallet-detail-summary-label">Total Exposure</div>
@@ -927,15 +940,61 @@ function getSelectedAssetTypeMeta() {
   return _categories.find(c => c.id === assetTypeId) || null;
 }
 
+function getAllowedCustodyWalletTypes(typeMeta) {
+  if (!window.wealthData || typeof window.wealthData.getAllowedCustodyWalletTypes !== 'function') return [];
+  return window.wealthData.getAllowedCustodyWalletTypes(typeMeta) || [];
+}
+
+function isCustodyWalletAllowedForType(typeMeta, walletId) {
+  if (!walletId) return true;
+  const wallet = _wallets.find(w => w.id === walletId);
+  if (!wallet) return false;
+  if (!window.wealthData || typeof window.wealthData.isCustodyWalletTypeAllowed !== 'function') return true;
+  return window.wealthData.isCustodyWalletTypeAllowed(typeMeta, wallet.typeKey || wallet.walletTypeKey || '');
+}
+
+function custodyWalletRuleText(typeMeta) {
+  const allowedTypes = getAllowedCustodyWalletTypes(typeMeta);
+  if (!allowedTypes.length) return '';
+  const labels = allowedTypes.map(type => ({ broker: 'Broker', bank: 'Bank', mfs: 'MFS', cash: 'Cash' }[type] || type));
+  return `${typeMeta.name} requires ${labels.join(' or ')} custody.`;
+}
+
+function updateCustodyWalletOptions() {
+  const custodyEl = document.getElementById('asset-custody-wallet');
+  if (!custodyEl) return;
+
+  const typeMeta = getSelectedAssetTypeMeta();
+  const allowedTypes = getAllowedCustodyWalletTypes(typeMeta);
+  const currentValue = custodyEl.value || '';
+  const placeholder = allowedTypes.length
+    ? `Select ${allowedTypes.map(type => type.charAt(0).toUpperCase() + type.slice(1)).join(' or ')} custody wallet`
+    : '— None —';
+  const walletOptions = _wallets.filter(w => !allowedTypes.length || allowedTypes.includes(w.typeKey || w.walletTypeKey || ''));
+
+  custodyEl.innerHTML = `<option value="">${placeholder}</option>` + walletOptions.map(w => `<option value="${w.id}">${w.name}</option>`).join('');
+  if (currentValue && walletOptions.some(w => w.id === currentValue)) {
+    custodyEl.value = currentValue;
+  } else if (currentValue) {
+    custodyEl.value = '';
+    custodyEl.dataset.manualOverride = 'false';
+  }
+
+  const helper = document.getElementById('asset-custody-wallet-help');
+  if (helper) helper.textContent = custodyWalletRuleText(typeMeta);
+}
+
 function syncCustodyWalletAutoFill(force) {
   const fundingEl = document.getElementById('asset-funding-wallet');
   const custodyEl = document.getElementById('asset-custody-wallet');
   if (!fundingEl || !custodyEl) return;
 
+  const typeMeta = getSelectedAssetTypeMeta();
   const fundingWalletId = fundingEl.value || '';
+  const fundingWallet = _wallets.find(w => w.id === fundingWalletId);
   const manualOverride = custodyEl.dataset.manualOverride === 'true';
   if (force || !manualOverride || !custodyEl.value) {
-    custodyEl.value = fundingWalletId;
+    custodyEl.value = fundingWallet && isCustodyWalletAllowedForType(typeMeta, fundingWalletId) ? fundingWalletId : '';
     custodyEl.dataset.manualOverride = 'false';
   }
 }
@@ -954,6 +1013,7 @@ function updateAssetAcquisitionModeUI() {
   if (fundingSelect) fundingSelect.disabled = isEdit || acquisitionMode !== 'wallet_funded';
   if (custodyGroup) custodyGroup.style.display = 'block';
   if (custodyLabel) custodyLabel.textContent = requiresCustody ? 'Custody Wallet (Required)' : 'Custody Wallet';
+  updateCustodyWalletOptions();
   if (!isEdit && acquisitionMode === 'wallet_funded') syncCustodyWalletAutoFill(false);
   updateAssetEditability();
 }
@@ -979,6 +1039,9 @@ function updateAssetEditability() {
   setInputLocked('asset-purchase-price', isWalletFundedEdit);
   setInputLocked('asset-acquisition-costs', isWalletFundedEdit);
   setInputLocked('asset-risk', isWalletFundedEdit);
+  setInputLocked('asset-quantity', false);
+  setInputLocked('asset-unit-cost', false);
+  setInputLocked('asset-market-price', false);
 
   const totalCostBasisInput = document.getElementById('asset-total-cost-basis');
   if (totalCostBasisInput) totalCostBasisInput.readOnly = true;
@@ -1018,6 +1081,7 @@ function populateWalletSelects() {
   if (custodyEl) custodyEl.innerHTML = optionalOpts;
   if (txnWalletEl) txnWalletEl.innerHTML = txnRequiredOpts;
   if (txnToWalletEl) txnToWalletEl.innerHTML = txnRequiredOpts;
+  updateCustodyWalletOptions();
 }
 
 function populateTransactionTypeSelects() {
@@ -1070,13 +1134,16 @@ async function openAssetForm(assetId) {
     document.getElementById('asset-purchase-price').value = a.purchasePrice;
     document.getElementById('asset-acquisition-costs').value = a.acquisitionCosts;
     document.getElementById('asset-current-value').value = a.currentValue;
+    document.getElementById('asset-quantity').value = a.quantity;
+    document.getElementById('asset-unit-cost').value = a.unitCost;
+    document.getElementById('asset-market-price').value = a.marketPrice;
     document.getElementById('asset-risk').value = a.riskLevel;
     document.getElementById('asset-status').value = a.status;
     document.getElementById('asset-tags').value = a.tags;
     document.getElementById('asset-notes').value = a.notes;
     document.getElementById('asset-funding-wallet').value = a.fundingWalletId || '';
   } else {
-    ['asset-name','asset-purchase-price','asset-acquisition-costs','asset-current-value','asset-tags','asset-notes'].forEach(id => document.getElementById(id).value = '');
+    ['asset-name','asset-purchase-price','asset-acquisition-costs','asset-current-value','asset-quantity','asset-unit-cost','asset-market-price','asset-tags','asset-notes'].forEach(id => document.getElementById(id).value = '');
     document.getElementById('asset-date').value = new Date().toISOString().split('T')[0];
     document.getElementById('asset-risk').value = 'Medium';
     document.getElementById('asset-status').value = 'Active';
@@ -1116,6 +1183,9 @@ async function saveAsset() {
     acquisitionCosts: document.getElementById('asset-acquisition-costs').value || 0,
     totalCostBasis: document.getElementById('asset-total-cost-basis').value || 0,
     currentValue: document.getElementById('asset-current-value').value || 0,
+    quantity: document.getElementById('asset-quantity').value,
+    unitCost: document.getElementById('asset-unit-cost').value,
+    marketPrice: document.getElementById('asset-market-price').value,
     riskLevel: document.getElementById('asset-risk').value,
     status: document.getElementById('asset-status').value,
     tags: document.getElementById('asset-tags').value,
@@ -1135,6 +1205,9 @@ async function saveAsset() {
   if (!payload.assetTypeId) return toast('Asset type required','error');
   if (!id && payload.acquisitionMode === 'wallet_funded' && !payload.fundingWalletId) return toast('Wallet-funded assets require funding wallet','error');
   if (payload.requiresCustodyWallet && !payload.custodyWalletId) return toast('Selected asset type requires custody wallet','error');
+  if (payload.custodyWalletId && !isCustodyWalletAllowedForType(selectedType, payload.custodyWalletId)) {
+    return toast(custodyWalletRuleText(selectedType) || 'Selected custody wallet is not valid for this asset type.', 'error');
+  }
   if (!id && payload.acquisitionMode === 'wallet_funded') {
     try {
       const walletsDetailed = await window.wealthData.getWalletsDetailed();

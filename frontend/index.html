@@ -507,6 +507,7 @@
         <div class="form-group" id="asset-custody-wallet-group">
           <label id="asset-custody-wallet-label">Custody Wallet</label>
           <select class="form-input" id="asset-custody-wallet"></select>
+          <div id="asset-custody-wallet-help" style="margin-top:6px;color:var(--text-secondary);font-size:12px;"></div>
         </div>
       </div>
 
@@ -529,6 +530,22 @@
         <div class="form-group">
           <label>Current Value (à§³)</label>
           <input type="number" class="form-input" id="asset-current-value" placeholder="0.00">
+        </div>
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Quantity</label>
+          <input type="number" step="any" class="form-input" id="asset-quantity" placeholder="Optional">
+        </div>
+        <div class="form-group">
+          <label>Unit Cost</label>
+          <input type="number" step="any" class="form-input" id="asset-unit-cost" placeholder="Optional">
+        </div>
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Market Price</label>
+          <input type="number" step="any" class="form-input" id="asset-market-price" placeholder="Optional">
         </div>
       </div>
       <div id="asset-accounting-helper" style="display:none;margin:-4px 0 12px 0;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:rgba(99,102,241,.08);color:var(--text-secondary);font-size:13px;">
