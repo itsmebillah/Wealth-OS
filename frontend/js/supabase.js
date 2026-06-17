@@ -1286,6 +1286,78 @@
     };
   }
 
+  async function getAllocatedExpenseHistory(limit) {
+    var sb = ensureClient();
+    var profile = await getCurrentProfile();
+    if (!profile) return [];
+
+    var normalizedLimit = Math.max(1, Number(limit || 12));
+    var allocationResponse = await sb
+      .from("expense_allocations")
+      .select("id, source_transaction_id, allocation_date, allocation_method, target_scope, target_scope_label, source_total_amount, source_transaction_type, created_at")
+      .eq("user_id", profile.id)
+      .order("allocation_date", { ascending: false })
+      .order("created_at", { ascending: false })
+      .limit(normalizedLimit);
+    if (allocationResponse.error) throw allocationResponse.error;
+
+    var allocations = allocationResponse.data || [];
+    if (!allocations.length) return [];
+
+    var allocationIds = allocations.map(function (row) { return row.id; });
+    var sourceTransactionIds = allocations
+      .map(function (row) { return row.source_transaction_id; })
+      .filter(Boolean);
+    var lineResponse = await sb
+      .from("expense_allocation_lines")
+      .select("allocation_id, asset_name_snapshot, allocated_amount")
+      .in("allocation_id", allocationIds);
+    if (lineResponse.error) throw lineResponse.error;
+
+    var transactionResponse = await sb
+      .from("transactions")
+      .select("id, wallet_id, description")
+      .in("id", sourceTransactionIds);
+    if (transactionResponse.error) throw transactionResponse.error;
+
+    var walletRows = await getWalletRows();
+    var walletMap = walletRows.reduce(function (acc, row) {
+      acc[row.id] = row.name;
+      return acc;
+    }, {});
+    var transactionMap = (transactionResponse.data || []).reduce(function (acc, row) {
+      acc[row.id] = row;
+      return acc;
+    }, {});
+    var lineMap = (lineResponse.data || []).reduce(function (acc, row) {
+      if (!acc[row.allocation_id]) acc[row.allocation_id] = [];
+      acc[row.allocation_id].push(row);
+      return acc;
+    }, {});
+
+    return allocations.map(function (row) {
+      var sourceTransaction = transactionMap[row.source_transaction_id] || null;
+      var lines = lineMap[row.id] || [];
+      return {
+        id: row.id,
+        sourceTransactionId: row.source_transaction_id,
+        dateDisplay: formatDisplayDate(row.allocation_date, false),
+        allocationMethod: row.allocation_method || "",
+        targetScope: row.target_scope || "",
+        targetLabel: row.target_scope_label || "Asset Type",
+        transactionType: displayTransactionType(row.source_transaction_type || "expense"),
+        walletName: sourceTransaction && sourceTransaction.wallet_id ? (walletMap[sourceTransaction.wallet_id] || "—") : "—",
+        description: sourceTransaction && sourceTransaction.description ? sourceTransaction.description : "",
+        totalAmount: Number(row.source_total_amount || 0),
+        lineCount: lines.length,
+        assetNamesPreview: lines.slice(0, 3).map(function (line) { return line.asset_name_snapshot; }),
+        lineTotal: lines.reduce(function (sum, line) {
+          return sum + Number(line.allocated_amount || 0);
+        }, 0)
+      };
+    });
+  }
+
   async function deleteTransaction(id) {
     var sb = ensureClient();
     var response = await sb.from("transactions").delete().eq("id", id);
@@ -1760,6 +1832,7 @@
     getTransactions: getTransactions,
     addTransaction: addTransaction,
     createAllocatedExpense: createAllocatedExpense,
+    getAllocatedExpenseHistory: getAllocatedExpenseHistory,
     deleteTransaction: deleteTransaction,
     addWallet: addWallet,
     getGoals: getGoals,

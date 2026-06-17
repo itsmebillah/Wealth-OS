@@ -1167,10 +1167,162 @@ async function ensureAssetFormReady() {
 async function ensureTransactionFormReady() {
   if (!_txnTypes.length) _txnTypes = await window.wealthData.getTransactionTypes();
   populateTransactionTypeSelects();
+  if (!_categories.length) _categories = await window.wealthData.getCategories();
   if (!_wallets.length) await loadWalletsForSelects();
   else populateWalletSelects();
   if (!_assetsData.length) _assetsData = await window.wealthData.getAssets();
   populateTransactionAssetSelect();
+  populateTransactionAssetTypeSelect();
+}
+
+function populateTransactionAssetTypeSelect() {
+  const assetTypeEl = document.getElementById('txn-asset-type');
+  if (!assetTypeEl) return;
+  assetTypeEl.innerHTML = '<option value="">Select asset category</option>' +
+    _categories.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+}
+
+function isAllocatedExpenseType(transactionType) {
+  return transactionType === 'Expense' || transactionType === 'Maintenance Fee';
+}
+
+function formatAllocationMethodLabel(method) {
+  return method === 'value_based' ? 'Value Based' : 'Equal';
+}
+
+function getAllocationTargetAssets(assetTypeId) {
+  return _assetsData.filter(asset =>
+    asset.assetTypeId === assetTypeId &&
+    String(asset.status || '').toLowerCase() === 'active'
+  );
+}
+
+function getAllocationEffectiveBasis(asset) {
+  const currentValue = Number(asset.currentValue || 0);
+  if (currentValue > 0) return currentValue;
+  return Number(asset.totalCostBasis || asset.purchaseValue || 0);
+}
+
+function setAllocationPreviewState(statusText, summaryCopy, stats, note) {
+  const statusEl = document.getElementById('txn-allocation-status');
+  const previewEl = document.getElementById('txn-allocation-preview');
+  const copyEl = document.getElementById('txn-allocation-preview-copy');
+  const gridEl = document.getElementById('txn-allocation-preview-grid');
+  if (!statusEl || !previewEl || !copyEl || !gridEl) return;
+
+  statusEl.value = statusText;
+  copyEl.textContent = summaryCopy;
+  gridEl.innerHTML = (stats || []).map(stat => `
+    <div class="txn-allocation-preview-stat">
+      <div class="txn-allocation-preview-label">${stat.label}</div>
+      <div class="txn-allocation-preview-value">${stat.value}</div>
+    </div>
+  `).join('') + (note ? `<div class="txn-allocation-preview-note" style="grid-column:1/-1;">${note}</div>` : '');
+}
+
+function updateTransactionAllocationPreview() {
+  const previewEl = document.getElementById('txn-allocation-preview');
+  const expenseMode = document.getElementById('txn-expense-mode');
+  const assetTypeEl = document.getElementById('txn-asset-type');
+  const methodEl = document.getElementById('txn-allocation-method');
+  if (!previewEl || !expenseMode || expenseMode.value !== 'allocated') {
+    if (previewEl) previewEl.style.display = 'none';
+    return;
+  }
+
+  previewEl.style.display = 'block';
+  const selectedCategory = _categories.find(c => c.id === assetTypeEl.value) || null;
+  if (!selectedCategory) {
+    setAllocationPreviewState(
+      'Select target',
+      'Choose an asset category target to preview the immutable allocation set.',
+      [],
+      'The allocation snapshot will freeze the active assets in the selected category on the transaction date.'
+    );
+    return;
+  }
+
+  const targetAssets = getAllocationTargetAssets(selectedCategory.id);
+  const total = Number(document.getElementById('txn-amount').value || 0)
+    + Number(document.getElementById('txn-fee').value || 0)
+    + Number(document.getElementById('txn-tax').value || 0);
+  const totalBasis = targetAssets.reduce((sum, asset) => sum + getAllocationEffectiveBasis(asset), 0);
+  const method = methodEl ? methodEl.value : 'equal';
+  const perAsset = targetAssets.length ? total / targetAssets.length : 0;
+  const note = !targetAssets.length
+    ? 'No active assets currently match this category.'
+    : method === 'value_based'
+      ? `Weighted by effective asset value. Basis fallback uses invested amount when current value is zero.`
+      : `Equal distribution will split ${fmtCurrency(total, { space: false })} across ${targetAssets.length} active assets with remainder cents assigned deterministically.`;
+
+  setAllocationPreviewState(
+    !targetAssets.length ? 'No active targets' : 'Ready to allocate',
+    `${selectedCategory.name} currently resolves to ${targetAssets.length} active asset${targetAssets.length === 1 ? '' : 's'}.`,
+    [
+      { label: 'Source Total', value: fmtCurrency(total, { space: false }) },
+      { label: 'Targets', value: String(targetAssets.length) },
+      { label: 'Method', value: formatAllocationMethodLabel(method) },
+      { label: method === 'value_based' ? 'Basis Pool' : 'Est. Per Asset', value: method === 'value_based' ? fmtCurrency(totalBasis, { space: false }) : (targetAssets.length ? fmtCurrency(perAsset, { space: false }) : '—') }
+    ],
+    note
+  );
+}
+
+function updateTransactionModeUI() {
+  const typeEl = document.getElementById('txn-type');
+  const expenseModeRow = document.getElementById('txn-expense-mode-row');
+  const expenseModeEl = document.getElementById('txn-expense-mode');
+  const allocationMethodGroup = document.getElementById('txn-allocation-method-group');
+  const allocationTargetRow = document.getElementById('txn-allocation-target-row');
+  const assetGroup = document.getElementById('txn-asset-group');
+  const toWalletGroup = document.getElementById('txn-to-wallet-group');
+  const previewEl = document.getElementById('txn-allocation-preview');
+  if (!typeEl || !expenseModeRow || !expenseModeEl || !allocationMethodGroup || !allocationTargetRow || !assetGroup || !toWalletGroup) return;
+
+  const transactionType = typeEl.value;
+  const isTransfer = transactionType === 'Transfer';
+  const supportsAllocation = isAllocatedExpenseType(transactionType);
+  if (!supportsAllocation) expenseModeEl.value = 'direct';
+
+  const isAllocated = supportsAllocation && expenseModeEl.value === 'allocated';
+  expenseModeRow.style.display = supportsAllocation ? 'grid' : 'none';
+  allocationMethodGroup.style.display = isAllocated ? 'block' : 'none';
+  allocationTargetRow.style.display = isAllocated ? 'grid' : 'none';
+  toWalletGroup.style.display = isTransfer ? 'block' : 'none';
+  assetGroup.style.display = isTransfer || isAllocated ? 'none' : 'block';
+  if (isAllocated) {
+    document.getElementById('txn-asset').value = '';
+  }
+  if (!isAllocated && previewEl) previewEl.style.display = 'none';
+  updateTransactionAllocationPreview();
+}
+
+function renderAllocatedExpenseHistory(list) {
+  const container = document.getElementById('txn-allocation-history');
+  if (!container) return;
+  if (!list.length) {
+    container.innerHTML = `<div class="empty-state"><i class="fa-solid fa-layer-group"></i>No allocated expenses yet</div>`;
+    return;
+  }
+
+  container.className = 'txn-allocation-history-list';
+  container.innerHTML = list.map(item => `
+    <div class="txn-allocation-history-item">
+      <div class="txn-allocation-history-top">
+        <div>
+          <div class="txn-allocation-history-name">${item.targetLabel}</div>
+          <div class="txn-allocation-history-meta">
+            ${item.dateDisplay} · ${item.transactionType} · ${formatAllocationMethodLabel(item.allocationMethod)} · ${item.lineCount} assets · ${item.walletName}
+          </div>
+        </div>
+        <div class="txn-allocation-history-amount">${fmtCurrency(item.totalAmount, { space: false })}</div>
+      </div>
+      <div>${item.description || 'Allocated expense source transaction'}</div>
+      <div class="txn-allocation-history-assets">
+        ${item.assetNamesPreview.length ? `Targets: ${item.assetNamesPreview.join(', ')}${item.lineCount > item.assetNamesPreview.length ? ` +${item.lineCount - item.assetNamesPreview.length} more` : ''}` : 'Targets captured in immutable snapshot.'}
+      </div>
+    </div>
+  `).join('');
 }
 
 async function openAssetForm(assetId) {
@@ -2318,12 +2470,29 @@ async function loadTransactionsList() {
     search: document.getElementById('txn-search').value
   };
   document.getElementById('txn-table-body').innerHTML = `<tr><td colspan="7" class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Loading...</td></tr>`;
-  try {
-    const data = await window.wealthData.getTransactions(filters);
-    if (data.error) { toast(data.error,'error'); return; }
-    renderTransactions(data);
-  } catch (error) {
-    toast(error && error.message ? error.message : 'Failed to load transactions','error');
+  const historyEl = document.getElementById('txn-allocation-history');
+  if (historyEl) historyEl.innerHTML = `<div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Loading allocation history...</div>`;
+
+  const [transactionsResult, historyResult] = await Promise.allSettled([
+    window.wealthData.getTransactions(filters),
+    window.wealthData.getAllocatedExpenseHistory(12)
+  ]);
+
+  if (transactionsResult.status === 'fulfilled') {
+    const data = transactionsResult.value;
+    if (data.error) {
+      toast(data.error, 'error');
+    } else {
+      renderTransactions(data);
+    }
+  } else {
+    toast(transactionsResult.reason && transactionsResult.reason.message ? transactionsResult.reason.message : 'Failed to load transactions', 'error');
+  }
+
+  if (historyResult.status === 'fulfilled') {
+    renderAllocatedExpenseHistory(historyResult.value || []);
+  } else if (historyEl) {
+    historyEl.innerHTML = `<div class="empty-state"><i class="fa-solid fa-circle-exclamation"></i>Unable to load allocation history</div>`;
   }
 }
 
@@ -2339,6 +2508,9 @@ async function removeTxn(id) {
 }
 
 async function saveTransaction() {
+  const expenseMode = document.getElementById('txn-expense-mode').value;
+  const assetTypeId = document.getElementById('txn-asset-type').value;
+  const allocationMethod = document.getElementById('txn-allocation-method').value;
   const payload = {
     transactionDate: document.getElementById('txn-date').value,
     assetId: document.getElementById('txn-asset').value,
@@ -2348,17 +2520,51 @@ async function saveTransaction() {
     amount: document.getElementById('txn-amount').value || 0,
     fee: document.getElementById('txn-fee').value || 0,
     tax: document.getElementById('txn-tax').value || 0,
-    description: document.getElementById('txn-desc').value
+    description: document.getElementById('txn-desc').value,
+    targetScope: 'asset_type',
+    assetTypeId: assetTypeId,
+    allocationMethod: allocationMethod
   };
-  if (!payload.amount || payload.amount <= 0) return toast('Enter a valid amount','error');
+  if (!payload.walletId) return toast('Select a wallet', 'error');
+  if (!payload.transactionDate) return toast('Select a transaction date', 'error');
+  if (Number(payload.amount || 0) <= 0) return toast('Enter a valid amount', 'error');
+  if (Number(payload.fee || 0) < 0 || Number(payload.tax || 0) < 0) return toast('Fee and tax cannot be negative', 'error');
+
+  const isAllocated = expenseMode === 'allocated';
+  if (isAllocated && !isAllocatedExpenseType(payload.transactionType)) {
+    return toast('Allocated expenses are supported only for Expense and Maintenance Fee', 'error');
+  }
+  if (isAllocated && !payload.assetTypeId) {
+    return toast('Select an asset category target for the allocation', 'error');
+  }
+  if (isAllocated) {
+    const targetAssets = getAllocationTargetAssets(payload.assetTypeId);
+    const sourceTotal = Number(payload.amount || 0) + Number(payload.fee || 0) + Number(payload.tax || 0);
+    const totalBasis = targetAssets.reduce((sum, asset) => sum + getAllocationEffectiveBasis(asset), 0);
+    if (!targetAssets.length) return toast('The selected asset category has no active assets to allocate against', 'error');
+    if (Math.round(sourceTotal * 100) < targetAssets.length) {
+      return toast('Source total is too small to allocate positive immutable lines across all target assets', 'error');
+    }
+    if (payload.allocationMethod === 'value_based' && totalBasis <= 0) {
+      return toast('Value-based allocation requires positive effective basis across the target assets', 'error');
+    }
+    payload.assetId = '';
+    payload.toWalletId = '';
+  }
 
   const btn = document.getElementById('save-txn-btn');
   btn.disabled = true; btn.textContent = 'Saving...';
   try {
-    const r = await window.wealthData.addTransaction(payload);
+    const r = isAllocated
+      ? await window.wealthData.createAllocatedExpense(payload)
+      : await window.wealthData.addTransaction(payload);
     btn.disabled = false; btn.textContent = 'Save Transaction';
     if (r.success) {
-      toast('Transaction saved','success');
+      if (isAllocated) {
+        toast(`Allocated expense created across ${r.allocatedAssetCount} assets`, 'success');
+      } else {
+        toast('Transaction saved','success');
+      }
       closeModal('modal-add-txn');
       loadTransactionsList();
       _dashData = null;
@@ -2386,11 +2592,23 @@ async function openTxnForm() {
   document.getElementById('txn-fee').value = 0;
   document.getElementById('txn-tax').value = 0;
   document.getElementById('txn-desc').value = '';
+  document.getElementById('txn-expense-mode').value = 'direct';
+  document.getElementById('txn-allocation-method').value = 'equal';
+  document.getElementById('txn-allocation-status').value = 'Waiting for allocation inputs';
   document.getElementById('txn-asset').value = '';
-  document.getElementById('txn-to-wallet-group').style.display = document.getElementById('txn-type').value === 'Transfer' ? 'block' : 'none';
+  document.getElementById('txn-asset-type').value = '';
   if (_wallets.length) document.getElementById('txn-wallet').value = _wallets[0].id;
+  updateTransactionModeUI();
   openModal('modal-add-txn');
 }
+
+document.getElementById('txn-type') && document.getElementById('txn-type').addEventListener('change', updateTransactionModeUI);
+document.getElementById('txn-expense-mode') && document.getElementById('txn-expense-mode').addEventListener('change', updateTransactionModeUI);
+document.getElementById('txn-allocation-method') && document.getElementById('txn-allocation-method').addEventListener('change', updateTransactionAllocationPreview);
+document.getElementById('txn-asset-type') && document.getElementById('txn-asset-type').addEventListener('change', updateTransactionAllocationPreview);
+document.getElementById('txn-amount') && document.getElementById('txn-amount').addEventListener('input', updateTransactionAllocationPreview);
+document.getElementById('txn-fee') && document.getElementById('txn-fee').addEventListener('input', updateTransactionAllocationPreview);
+document.getElementById('txn-tax') && document.getElementById('txn-tax').addEventListener('input', updateTransactionAllocationPreview);
 
 document.getElementById('asset-purchase-price') && document.getElementById('asset-purchase-price').addEventListener('input', updateAssetCostBasisPreview);
 document.getElementById('asset-acquisition-costs') && document.getElementById('asset-acquisition-costs').addEventListener('input', updateAssetCostBasisPreview);
@@ -2412,6 +2630,7 @@ document.getElementById('asset-custody-wallet') && document.getElementById('asse
 async function loadTransactionsPage() {
   try {
     await ensureTransactionFormReady();
+    updateTransactionModeUI();
     loadTransactionsList();
   } catch (error) {
     toast(error && error.message ? error.message : 'Failed to load transactions','error');
