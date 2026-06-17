@@ -155,12 +155,20 @@ begin
   );
 
   if coalesce(v_rule.allocation_enabled, false) then
+    if coalesce(v_rule.rule_type, '') not in ('monthly_feed_cost', 'monthly_maintenance_fee', 'monthly_brokerage_charge', 'generic_expense') then
+      raise exception 'Allocated recurring runs are supported only for feed cost, maintenance fee, brokerage charge, and generic expense rules';
+    end if;
+
     if v_rule.transaction_type not in ('expense', 'maintenance_fee') then
-      raise exception 'Allocated recurring runs require transaction_type expense or maintenance_fee';
+      raise exception 'Allocated recurring runs require transaction_type expense or maintenance_fee. Income, transfer, and capital injection rules are not supported.';
     end if;
 
     if v_rule.wallet_id is null then
       raise exception 'Allocated recurring runs require wallet_id';
+    end if;
+
+    if v_rule.allocation_method is null or trim(v_rule.allocation_method) = '' then
+      raise exception 'Allocated recurring runs require allocation_method';
     end if;
 
     if v_rule.allocation_target_scope <> 'asset_type'
@@ -179,7 +187,7 @@ begin
       p_tax := coalesce(v_rule.tax, 0),
       p_description := v_description,
       p_reference_no := coalesce(v_reference_no, ''),
-      p_allocation_method := coalesce(v_rule.allocation_method, 'equal'),
+      p_allocation_method := v_rule.allocation_method,
       p_source_transaction_type := v_rule.transaction_type::text
     );
 

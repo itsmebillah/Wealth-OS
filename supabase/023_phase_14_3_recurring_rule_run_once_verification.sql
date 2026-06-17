@@ -150,3 +150,33 @@ order by ordinal_position;
 --   where rule_id = (select rule_id from tmp_run_once_rule)
 --     and scheduled_for = current_date;
 -- rollback;
+
+-- 9. Optional allocated recurring expense smoke test.
+-- Run from an authenticated SQL context only, with a real wallet_id and
+-- asset_type_id that belongs to active assets, then rollback.
+-- Expected: transaction_id contains create_allocated_expense source_transaction_id
+-- and allocation_id contains the generated expense_allocations id.
+--
+-- begin;
+--   with created_rule as (
+--     select *
+--     from public.create_recurring_rule(jsonb_build_object(
+--       'name', 'Run once allocated feed cost smoke test',
+--       'rule_type', 'monthly_feed_cost',
+--       'transaction_type', 'expense',
+--       'wallet_id', 'REPLACE_WITH_WALLET_ID',
+--       'amount', 100,
+--       'frequency', 'monthly',
+--       'start_date', current_date,
+--       'allocation_enabled', true,
+--       'allocation_method', 'equal',
+--       'allocation_target_scope', 'asset_type',
+--       'allocation_target_asset_type_id', 'REPLACE_WITH_ASSET_TYPE_ID'
+--     ))
+--   )
+--   select *
+--   from public.run_recurring_rule_once(
+--     (select rule_id from created_rule),
+--     current_date
+--   );
+-- rollback;

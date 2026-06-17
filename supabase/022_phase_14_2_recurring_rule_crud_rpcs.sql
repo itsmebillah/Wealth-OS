@@ -79,6 +79,7 @@ set search_path = public
 as $$
 declare
   v_user_id uuid;
+  v_rule_type text;
   v_transaction_type text;
   v_frequency text;
   v_interval_count integer;
@@ -101,6 +102,7 @@ begin
     raise exception 'Authenticated application user is required';
   end if;
 
+  v_rule_type := lower(trim(coalesce(payload->>'rule_type', payload->>'ruleType', 'generic_expense')));
   v_transaction_type := lower(trim(coalesce(payload->>'transaction_type', payload->>'transactionType', 'expense')));
   if not exists (
     select 1
@@ -136,12 +138,20 @@ begin
 
   v_allocation_enabled := coalesce(nullif(payload->>'allocation_enabled', '')::boolean, nullif(payload->>'allocationEnabled', '')::boolean, false);
   if v_allocation_enabled then
-    v_allocation_method := lower(trim(coalesce(payload->>'allocation_method', payload->>'allocationMethod', 'equal')));
+    v_allocation_method := lower(trim(coalesce(payload->>'allocation_method', payload->>'allocationMethod', '')));
     v_allocation_scope := lower(trim(coalesce(payload->>'allocation_target_scope', payload->>'allocationTargetScope', 'asset_type')));
     v_allocation_asset_type_id := coalesce(nullif(payload->>'allocation_target_asset_type_id', '')::uuid, nullif(payload->>'allocationTargetAssetTypeId', '')::uuid);
 
+    if v_rule_type not in ('monthly_feed_cost', 'monthly_maintenance_fee', 'monthly_brokerage_charge', 'generic_expense') then
+      raise exception 'allocation_enabled is supported only for feed cost, maintenance fee, brokerage charge, and generic expense recurring rules';
+    end if;
+
     if v_transaction_type not in ('expense', 'maintenance_fee') then
-      raise exception 'Allocated recurring rules require transaction_type expense or maintenance_fee';
+      raise exception 'Allocated recurring rules require transaction_type expense or maintenance_fee. Income, transfer, and capital injection rules are not supported.';
+    end if;
+
+    if v_allocation_method is null or v_allocation_method = '' then
+      raise exception 'allocation_method is required when allocation_enabled is true';
     end if;
 
     if v_allocation_method not in ('equal', 'value_based') then
@@ -270,7 +280,7 @@ begin
   v_to_wallet_id := coalesce(nullif(payload->>'to_wallet_id', '')::uuid, nullif(payload->>'toWalletId', '')::uuid);
   v_asset_id := coalesce(nullif(payload->>'asset_id', '')::uuid, nullif(payload->>'assetId', '')::uuid);
   v_allocation_enabled := coalesce(nullif(payload->>'allocation_enabled', '')::boolean, nullif(payload->>'allocationEnabled', '')::boolean, false);
-  v_allocation_method := case when v_allocation_enabled then lower(trim(coalesce(payload->>'allocation_method', payload->>'allocationMethod', 'equal'))) else null end;
+  v_allocation_method := case when v_allocation_enabled then lower(trim(coalesce(payload->>'allocation_method', payload->>'allocationMethod', ''))) else null end;
   v_allocation_scope := case when v_allocation_enabled then lower(trim(coalesce(payload->>'allocation_target_scope', payload->>'allocationTargetScope', 'asset_type'))) else null end;
   v_allocation_asset_type_id := case when v_allocation_enabled then coalesce(nullif(payload->>'allocation_target_asset_type_id', '')::uuid, nullif(payload->>'allocationTargetAssetTypeId', '')::uuid) else null end;
 
@@ -471,7 +481,7 @@ begin
   v_to_wallet_id := coalesce(nullif(payload->>'to_wallet_id', '')::uuid, nullif(payload->>'toWalletId', '')::uuid, v_existing.to_wallet_id);
   v_asset_id := coalesce(nullif(payload->>'asset_id', '')::uuid, nullif(payload->>'assetId', '')::uuid, v_existing.asset_id);
   v_allocation_enabled := coalesce(nullif(payload->>'allocation_enabled', '')::boolean, nullif(payload->>'allocationEnabled', '')::boolean, v_existing.allocation_enabled, false);
-  v_allocation_method := case when v_allocation_enabled then lower(trim(coalesce(payload->>'allocation_method', payload->>'allocationMethod', v_existing.allocation_method, 'equal'))) else null end;
+  v_allocation_method := case when v_allocation_enabled then lower(trim(coalesce(payload->>'allocation_method', payload->>'allocationMethod', v_existing.allocation_method, ''))) else null end;
   v_allocation_scope := case when v_allocation_enabled then lower(trim(coalesce(payload->>'allocation_target_scope', payload->>'allocationTargetScope', v_existing.allocation_target_scope, 'asset_type'))) else null end;
   v_allocation_asset_type_id := case when v_allocation_enabled then coalesce(nullif(payload->>'allocation_target_asset_type_id', '')::uuid, nullif(payload->>'allocationTargetAssetTypeId', '')::uuid, v_existing.allocation_target_asset_type_id) else null end;
 

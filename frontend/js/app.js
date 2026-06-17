@@ -2876,6 +2876,11 @@ const RULE_TYPE_LABELS = {
   generic_income: 'Generic Income',
   generic_expense: 'Generic Expense'
 };
+const ALLOCATION_RULE_TYPES = ['monthly_feed_cost', 'monthly_maintenance_fee', 'monthly_brokerage_charge', 'generic_expense'];
+
+function isAllocationSupportedRuleType(ruleType, transactionType) {
+  return ALLOCATION_RULE_TYPES.includes(ruleType) && ['Expense', 'Maintenance Fee'].includes(transactionType);
+}
 
 function ruleStatusBadge(status) {
   const normalized = String(status || 'active').toLowerCase();
@@ -2908,13 +2913,24 @@ function rulePayloadFromForm() {
 }
 
 function updateRuleAllocationUI() {
-  const enabled = document.getElementById('rule-allocation-enabled').checked;
+  const checkbox = document.getElementById('rule-allocation-enabled');
+  const enabled = checkbox.checked;
+  const supported = isAllocationSupportedRuleType(
+    document.getElementById('rule-rule-type').value,
+    document.getElementById('rule-type').value
+  );
+  if (enabled && !supported) {
+    checkbox.checked = false;
+    document.getElementById('rule-allocation-fields').style.display = 'none';
+    return toast('Allocation is only available for feed cost, maintenance fee, brokerage charge, and generic expense rules.', 'info');
+  }
   document.getElementById('rule-allocation-fields').style.display = enabled ? 'grid' : 'none';
 }
 
 function updateRuleTransferUI() {
   const type = document.getElementById('rule-type').value;
   document.getElementById('rule-to-wallet-group').style.display = type === 'Transfer' ? 'block' : 'none';
+  updateRuleAllocationUI();
 }
 
 function renderRules(list) {
@@ -3015,6 +3031,7 @@ async function openRuleForm(id) {
     document.getElementById('rule-allocation-asset-type').value = rule ? rule.allocationTargetAssetTypeId : '';
     document.getElementById('rule-preview').innerHTML = '';
     document.getElementById('rule-type').onchange = updateRuleTransferUI;
+    document.getElementById('rule-rule-type').onchange = updateRuleAllocationUI;
     updateRuleTransferUI();
     updateRuleAllocationUI();
     openModal('modal-add-rule');
@@ -3057,6 +3074,10 @@ async function saveRule() {
   if (!payload.name) return toast('Rule name required', 'error');
   if (!payload.amount || Number(payload.amount) <= 0) return toast('Enter a valid amount', 'error');
   if (!_wallets.length || !payload.walletId) return toast('Create a wallet before creating recurring rules', 'error');
+  if (payload.allocationEnabled && !isAllocationSupportedRuleType(payload.ruleType, payload.transactionType)) {
+    return toast('Allocation is not supported for income, transfer, DPS, or capital injection rules.', 'error');
+  }
+  if (payload.allocationEnabled && !payload.allocationMethod) return toast('Select allocation method', 'error');
   if (payload.allocationEnabled && !payload.allocationTargetAssetTypeId) return toast('Select allocation asset type', 'error');
 
   const btn = document.getElementById('save-rule-btn');
