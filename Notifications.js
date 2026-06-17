@@ -7,6 +7,8 @@ function getNotifications() {
       dueDate: n[4] ? new Date(n[4]).toISOString().split('T')[0] : "",
       priority: n[5], readStatus: n[6],
       actionLabel: actionLabelForNotification_(n[1], n[2]),
+      actionType: actionTypeForNotification_(n[1], n[2]),
+      targetId: actionTargetForNotification_(n[1], n[2]),
       createdAt: n[7] ? new Date(n[7]).toLocaleDateString('en-GB',{day:'2-digit',month:'short'}) : ""
     })).sort((a,b) => new Date(a.dueDate||'2099-01-01') - new Date(b.dueDate||'2099-01-01'));
   } catch(e) { return { error: e.toString() }; }
@@ -19,6 +21,22 @@ function actionLabelForNotification_(category, title) {
   if (/deposit|maturity|asset/i.test(text)) return "Review Asset";
   if (/recurring/i.test(text)) return "Review Rule";
   return "Review";
+}
+
+function actionTypeForNotification_(category, title) {
+  const text = String(category || "") + " " + String(title || "");
+  if (/wallet|cash|balance|goal|recurring/i.test(text)) return "page";
+  if (/deposit|maturity|asset/i.test(text)) return "page";
+  return "page";
+}
+
+function actionTargetForNotification_(category, title) {
+  const text = String(category || "") + " " + String(title || "");
+  if (/wallet|cash|balance/i.test(text)) return "wallets";
+  if (/goal/i.test(text)) return "goals";
+  if (/recurring/i.test(text)) return "transactions";
+  if (/deposit|maturity|asset/i.test(text)) return "assets";
+  return "notifications";
 }
 
 function markNotificationRead(id) {

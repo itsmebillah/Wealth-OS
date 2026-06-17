@@ -1523,7 +1523,8 @@ function renderTransactions(list) {
   }
   document.getElementById('txn-table-body').innerHTML = list.map(t => {
     const isInc = INCOME_TYPES.includes(t.type);
-    return `<tr>
+    const focused = _transactionFocusId && t.id === _transactionFocusId;
+    return `<tr class="${focused ? 'txn-row-focus' : ''}" data-transaction-id="${t.id}">
       <td>${t.dateDisplay}</td>
       <td><span class="txn-type-badge">${t.type}</span></td>
       <td>${t.assetName !== '—' ? t.assetName : t.walletName}</td>
@@ -1533,6 +1534,17 @@ function renderTransactions(list) {
       <td><button class="row-action-btn" onclick="removeTxn('${t.id}')"><i class="fa-solid fa-trash"></i></button></td>
     </tr>`;
   }).join('');
+  if (_transactionFocusId) {
+    setTimeout(() => {
+      const row = document.querySelector(`[data-transaction-id="${_transactionFocusId}"]`);
+      if (!row) return;
+      row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setTimeout(() => {
+        row.classList.remove('txn-row-focus');
+        _transactionFocusId = '';
+      }, 2400);
+    }, 80);
+  }
 }
 
 function removeTxn(id) {
@@ -1927,6 +1939,8 @@ function addAssetNoteFn(assetId) {
 let _notifData = [];
 let _activityLogData = [];
 let _notifTab = 'alerts';
+let _activityFocusId = '';
+let _transactionFocusId = '';
 function loadNotificationsPage() {
   document.getElementById('notif-list').innerHTML = `<div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Loading...</div>`;
   google.script.run.withSuccessHandler(data => {
@@ -1938,10 +1952,92 @@ function loadNotificationsPage() {
 
 const NOTIF_ICONS = { Critical:'fa-triangle-exclamation', Due:'fa-calendar-day', Insight:'fa-lightbulb', Milestone:'fa-trophy', Recurring:'fa-arrows-rotate', Goal:'fa-bullseye', Financial:'fa-coins', Asset:'fa-chart-line', System:'fa-gear' };
 const ACTIVITY_ICONS = { asset:'fa-chart-line', wallet:'fa-wallet', transaction:'fa-receipt', allocation:'fa-layer-group', goal:'fa-bullseye' };
+function openNotificationsCenter(tab) {
+  if (tab) _notifTab = tab;
+  showPage('notifications');
+}
 function setNotificationTab(tab) {
   _notifTab = tab;
   document.querySelectorAll('#page-notifications .notif-tab').forEach(btn => btn.classList.toggle('active', btn.dataset.tab === tab));
   renderNotifications();
+}
+function focusActivityEntry() {
+  if (!_activityFocusId) return;
+  setTimeout(() => {
+    const el = document.querySelector(`[data-activity-id="${_activityFocusId}"]`);
+    if (!el) return;
+    el.classList.add('activity-focus');
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setTimeout(() => el.classList.remove('activity-focus'), 2200);
+    _activityFocusId = '';
+  }, 80);
+}
+async function openTransactionView(transactionId) {
+  _transactionFocusId = transactionId || '';
+  showPage('transactions');
+  const searchEl = document.getElementById('txn-search');
+  if (transactionId && searchEl) searchEl.value = transactionId;
+  if (typeof loadTransactionsList === 'function') await loadTransactionsList();
+}
+function inferNotificationAction(item) {
+  const text = `${item.title || ''} ${item.category || ''} ${item.type || ''}`.toLowerCase();
+  if (item.actionType) return item;
+  if (text.includes('allocation')) return Object.assign({}, item, { actionType: 'allocation', targetId: item.targetId || String(item.id || '').replace(/^allocation-/, ''), fallbackPage: 'transactions' });
+  if (text.includes('cash') || text.includes('wallet') || text.includes('balance')) return Object.assign({}, item, { actionType: 'page', targetId: 'wallets' });
+  if (text.includes('goal')) return Object.assign({}, item, { actionType: 'page', targetId: 'goals' });
+  if (text.includes('fixed deposit') || text.includes('matur')) return Object.assign({}, item, { actionType: item.targetId ? 'asset' : 'page', targetId: item.targetId || 'assets' });
+  if (text.includes('recurring') || text.includes('due soon')) return Object.assign({}, item, { actionType: 'page', targetId: 'transactions' });
+  return Object.assign({}, item, { actionType: 'page', targetId: item.fallbackPage || 'notifications' });
+}
+async function handleRoutedAction(item) {
+  if (!item) return;
+  item = inferNotificationAction(item);
+  const actionType = item.actionType || '';
+  const targetId = item.targetId || '';
+  if (actionType === 'page') {
+    showPage(targetId || item.fallbackPage || 'dashboard');
+    return;
+  }
+  if (actionType === 'asset' && targetId) {
+    showPage('assets');
+    setTimeout(() => openAssetDetail(targetId), 80);
+    return;
+  }
+  if (actionType === 'wallet' && targetId) {
+    showPage('wallets');
+    setTimeout(() => openWalletDetail(targetId), 80);
+    return;
+  }
+  if (actionType === 'transaction' && targetId) {
+    await openTransactionView(targetId);
+    return;
+  }
+  if (actionType === 'allocation') {
+    const activityId = item.id && String(item.id).indexOf('allocation-') === 0 ? item.id : ('allocation-' + targetId);
+    const activity = (_activityLogData || []).find(a => a.id === activityId);
+    if (activity) {
+      _activityFocusId = activity.id;
+      setNotificationTab('activity');
+      focusActivityEntry();
+      return;
+    }
+    await openTransactionView(item.sourceTransactionId || targetId || '');
+    return;
+  }
+  if (item.fallbackPage) showPage(item.fallbackPage);
+}
+function handleNotificationAction(notificationId) {
+  const item = (_notifData || []).find(n => n.id === notificationId);
+  handleRoutedAction(item);
+}
+function handleActivityAction(activityId) {
+  const item = (_activityLogData || []).find(a => a.id === activityId);
+  if (!item) return;
+  if (item.actionType === 'allocation') {
+    openTransactionView(item.sourceTransactionId || '');
+    return;
+  }
+  handleRoutedAction(item);
 }
 function updateNotificationBadge() {
   const unread = (_notifData || []).filter(n => n.readStatus === 'Unread').length;
@@ -1959,14 +2055,15 @@ function renderNotifications() {
       return;
     }
     listEl.innerHTML = _activityLogData.map(a => `
-      <div class="notif-item activity-item">
+      <button type="button" class="notif-item activity-item" data-activity-id="${a.id}" onclick="handleActivityAction('${a.id}')">
         <div class="notif-icon Activity"><i class="fa-solid ${ACTIVITY_ICONS[a.type]||'fa-clock-rotate-left'}"></i></div>
         <div class="notif-body">
           <div class="notif-title">${a.title}</div>
           <div class="notif-msg">${a.message}</div>
           <div class="notif-meta">${a.createdAt}</div>
         </div>
-      </div>`).join('');
+      </button>`).join('');
+    focusActivityEntry();
     return;
   }
   if (!_notifData.length) {
@@ -1982,7 +2079,7 @@ function renderNotifications() {
         <div class="notif-meta">${n.createdAt}${n.dueDate ? ' · Due: '+new Date(n.dueDate).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}) : ''}</div>
         <div class="notif-card-foot">
           <span class="notif-category ${n.category || n.type}">${n.category || n.type}</span>
-          <span class="notif-action-label">${n.actionLabel || 'Review'}</span>
+          <button type="button" class="notif-action-btn" onclick="handleNotificationAction('${n.id}')">${n.actionLabel || 'Review'}</button>
         </div>
       </div>
       <div class="notif-actions">

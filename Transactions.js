@@ -29,6 +29,7 @@ function getTransactions(filters) {
       if (filters.search) {
         const s = filters.search.toLowerCase();
         result = result.filter(t =>
+          String(t.id).toLowerCase().includes(s) ||
           t.description.toLowerCase().includes(s) ||
           t.assetName.toLowerCase().includes(s) ||
           t.type.toLowerCase().includes(s)

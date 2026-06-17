@@ -466,7 +466,7 @@
     if (!profile) return [];
     var response = await sb
       .from("goals")
-      .select("id, name, target_amount, current_amount, target_date, priority, notes, status, created_at, updated_at, completed_at")
+      .select("id, name, target_amount, current_amount, target_date, priority, notes, status, created_at")
       .eq("user_id", profile.id)
       .order("created_at", { ascending: false });
     if (response.error) throw response.error;
@@ -1259,7 +1259,8 @@
     if (filters && filters.search) {
       var search = String(filters.search).toLowerCase();
       list = list.filter(function (txn) {
-        return txn.type.toLowerCase().indexOf(search) >= 0
+        return String(txn.id || "").toLowerCase().indexOf(search) >= 0
+          || txn.type.toLowerCase().indexOf(search) >= 0
           || txn.assetName.toLowerCase().indexOf(search) >= 0
           || txn.walletName.toLowerCase().indexOf(search) >= 0
           || txn.description.toLowerCase().indexOf(search) >= 0;
@@ -1799,7 +1800,8 @@
     }
   }
 
-  function buildNotification(id, category, title, message, actionLabel, createdAt, dueDate) {
+  function buildNotification(id, category, title, message, actionLabel, createdAt, dueDate, action) {
+    action = action || {};
     return {
       id: id,
       type: category,
@@ -1807,6 +1809,9 @@
       title: title,
       message: message,
       actionLabel: actionLabel,
+      actionType: action.type || "",
+      targetId: action.targetId || "",
+      fallbackPage: action.fallbackPage || "",
       dueDate: dueDate ? toIsoDate(dueDate) : "",
       createdAt: formatDisplayDate(createdAt || new Date(), false),
       createdAtRaw: createdAt ? new Date(createdAt).toISOString() : new Date().toISOString(),
@@ -1835,8 +1840,10 @@
           "Critical",
           wallet.name + " has a negative balance",
           displayWalletType(wallet.wallet_type) + " wallet is at " + balance.toFixed(2) + " " + (wallet.currency_code || "BDT") + ".",
-          "Review Wallet",
-          now
+          "Open Wallet",
+          now,
+          null,
+          { type: "page", targetId: "wallets" }
         ));
       }
     });
@@ -1847,8 +1854,10 @@
         "Due",
         "Cash balance is running low",
         "Available cash across active wallets is " + totalCash.toFixed(2) + " BDT.",
-        "Add Cash",
-        now
+        "Open Wallet",
+        now,
+        null,
+        { type: "page", targetId: "wallets" }
       ));
     }
 
@@ -1861,7 +1870,9 @@
           goal.name + " goal completed",
           "Goal progress reached " + goal.pct + "% of the target.",
           "View Goal",
-          targetDate || now
+          targetDate || now,
+          null,
+          { type: "page", targetId: "goals" }
         ));
         return;
       }
@@ -1873,9 +1884,10 @@
           daysUntil <= 7 ? "Critical" : "Due",
           goal.name + " deadline is approaching",
           goal.pct + "% complete with " + daysUntil + " day" + (daysUntil === 1 ? "" : "s") + " remaining.",
-          "Update Goal",
+          "View Goal",
           now,
-          targetDate
+          targetDate,
+          { type: "page", targetId: "goals" }
         ));
       }
     });
@@ -1891,8 +1903,10 @@
           "Milestone",
           asset.name + " has matured",
           "Fixed deposit status is marked Matured.",
-          "Review Asset",
-          now
+          "View Asset",
+          now,
+          null,
+          { type: "asset", targetId: asset.id }
         ));
         return;
       }
@@ -1910,9 +1924,10 @@
           fdDays <= 7 ? "Due" : "Insight",
           asset.name + " maturity is approaching",
           "Estimated fixed deposit maturity is in " + fdDays + " day" + (fdDays === 1 ? "" : "s") + ".",
-          "Plan Rollover",
+          "View Asset",
           now,
-          maturity
+          maturity,
+          { type: "asset", targetId: asset.id }
         ));
       }
     });
@@ -1928,9 +1943,10 @@
           dueIn <= 2 ? "Due" : "Insight",
           rule.name + " is due soon",
           "Recurring " + displayTransactionType(rule.transaction_type) + " of " + Number(rule.amount || 0).toFixed(2) + " BDT is due in " + dueIn + " day" + (dueIn === 1 ? "" : "s") + ".",
-          "Review Rule",
+          "Open Transactions",
           now,
-          nextRun
+          nextRun,
+          { type: "page", targetId: "transactions" }
         ));
       }
     });
@@ -2006,6 +2022,8 @@
         type: "asset",
         title: "Asset created",
         message: asset.name,
+        actionType: "asset",
+        targetId: asset.id,
         createdAt: formatDisplayDate(asset.created_at, true),
         createdAtRaw: asset.created_at || ""
       });
@@ -2016,6 +2034,8 @@
         type: "wallet",
         title: "Wallet created",
         message: wallet.name + " (" + displayWalletType(wallet.wallet_type) + ")",
+        actionType: "wallet",
+        targetId: wallet.id,
         createdAt: formatDisplayDate(wallet.created_at, true),
         createdAtRaw: wallet.created_at || ""
       });
@@ -2026,6 +2046,8 @@
         type: "transaction",
         title: "Transaction created",
         message: displayTransactionType(txn.transaction_type) + " - " + Number(txn.amount || 0).toFixed(2) + " BDT",
+        actionType: "transaction",
+        targetId: txn.id,
         createdAt: formatDisplayDate(txn.created_at || txn.transaction_date, true),
         createdAtRaw: txn.created_at || txn.transaction_date || ""
       });
@@ -2036,17 +2058,22 @@
         type: "allocation",
         title: "Allocation created",
         message: allocation.targetLabel + " - " + Number(allocation.totalAmount || 0).toFixed(2) + " BDT",
+        actionType: "allocation",
+        targetId: allocation.id,
+        sourceTransactionId: allocation.sourceTransactionId || "",
         createdAt: allocation.createdAt || allocation.allocationDate || "",
         createdAtRaw: allocation.createdAtRaw || allocation.allocationDate || ""
       });
     });
     goalRows.forEach(function (goal) {
-      var updateTime = goal.completed_at || goal.updated_at || goal.created_at || "";
+      var updateTime = goal.created_at || "";
       items.push({
         id: "goal-" + goal.id,
         type: "goal",
         title: goal.status === "completed" ? "Goal completed" : "Goal updated",
         message: goal.name + " - " + Number(goal.current_amount || 0).toFixed(2) + " / " + Number(goal.target_amount || 0).toFixed(2) + " BDT",
+        actionType: "page",
+        targetId: "goals",
         createdAt: formatDisplayDate(updateTime, true),
         createdAtRaw: updateTime
       });
