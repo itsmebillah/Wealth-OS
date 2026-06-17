@@ -389,7 +389,13 @@
 </div>
       
 <div class="page" id="page-recurring">
-  <div id="recurring-coming-soon"></div>
+  <div class="page-header-row">
+    <h2 class="page-title">Recurring Rules</h2>
+    <div class="page-actions">
+      <button class="btn-primary btn-sm" onclick="openRuleForm()"><i class="fa-solid fa-plus"></i> Create Rule</button>
+    </div>
+  </div>
+  <div id="rules-list"></div>
 </div>
 
 <div class="page" id="page-documents">
@@ -771,38 +777,67 @@
 </div>
 
 <div class="modal-overlay" id="modal-add-rule">
-  <div class="modal">
+  <div class="modal" style="max-width:760px;">
     <div class="modal-header">
-      <h3>Add Recurring Rule</h3>
+      <h3 id="rule-modal-title">Add Recurring Rule</h3>
       <button class="modal-close" onclick="closeModal('modal-add-rule')">&times;</button>
     </div>
     <div class="modal-body">
+      <input type="hidden" id="rule-id">
       <div class="form-grid">
         <div class="form-group">
           <label>Rule Name</label>
           <input class="form-input" id="rule-name" placeholder="e.g. Monthly DPS">
         </div>
         <div class="form-group">
+          <label>Rule Type</label>
+          <select class="form-input" id="rule-rule-type">
+            <option value="monthly_dps_contribution">Monthly DPS Contribution</option>
+            <option value="monthly_feed_cost">Monthly Feed Cost</option>
+            <option value="monthly_rent_income">Monthly Rent Income</option>
+            <option value="monthly_maintenance_fee">Monthly Maintenance Fee</option>
+            <option value="monthly_brokerage_charge">Monthly Brokerage Charge</option>
+            <option value="generic_income">Generic Income</option>
+            <option value="generic_expense">Generic Expense</option>
+          </select>
+        </div>
+        <div class="form-group">
           <label>Transaction Type</label>
           <select class="form-input" id="rule-type"></select>
+        </div>
+        <div class="form-group">
+          <label>Wallet</label>
+          <select class="form-input" id="rule-wallet"></select>
+        </div>
+        <div class="form-group" id="rule-to-wallet-group">
+          <label>To Wallet</label>
+          <select class="form-input" id="rule-to-wallet"></select>
         </div>
         <div class="form-group">
           <label>Asset (optional)</label>
           <select class="form-input" id="rule-asset"><option value="">&mdash; None &mdash;</option></select>
         </div>
         <div class="form-group">
-          <label>Wallet</label>
-          <select class="form-input" id="rule-wallet"></select>
-        </div>
-        <div class="form-group">
           <label>Amount (BDT)</label>
           <input class="form-input" type="number" id="rule-amount" placeholder="0">
         </div>
         <div class="form-group">
+          <label>Fee</label>
+          <input class="form-input" type="number" id="rule-fee" placeholder="0">
+        </div>
+        <div class="form-group">
+          <label>Tax</label>
+          <input class="form-input" type="number" id="rule-tax" placeholder="0">
+        </div>
+        <div class="form-group">
           <label>Frequency</label>
           <select class="form-input" id="rule-frequency">
-            <option>Daily</option><option>Weekly</option><option selected>Monthly</option><option>Quarterly</option><option>Yearly</option>
+            <option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly" selected>Monthly</option><option value="quarterly">Quarterly</option><option value="yearly">Yearly</option>
           </select>
+        </div>
+        <div class="form-group">
+          <label>Interval Count</label>
+          <input class="form-input" type="number" min="1" id="rule-interval" value="1">
         </div>
         <div class="form-group">
           <label>Start Date</label>
@@ -813,18 +848,33 @@
           <input class="form-input" type="date" id="rule-end">
         </div>
       </div>
-      <div class="form-group" style="display:flex;gap:24px;margin-top:10px;">
+      <div class="form-group">
+        <label>Description Template</label>
+        <input class="form-input" id="rule-description" placeholder="e.g. Monthly rent collection">
+      </div>
+      <div class="form-group" style="display:flex;gap:24px;margin-top:10px;flex-wrap:wrap;">
         <label style="display:flex;align-items:center;gap:8px;text-transform:none;font-size:14px;color:var(--text);">
-          <input type="checkbox" id="rule-autogen" checked> Auto Generate
-        </label>
-        <label style="display:flex;align-items:center;gap:8px;text-transform:none;font-size:14px;color:var(--text);">
-          <input type="checkbox" id="rule-autoconfirm"> Auto Confirm
+          <input type="checkbox" id="rule-allocation-enabled" onchange="updateRuleAllocationUI()"> Allocation Enabled
         </label>
       </div>
+      <div class="form-grid" id="rule-allocation-fields" style="display:none;">
+        <div class="form-group">
+          <label>Allocation Method</label>
+          <select class="form-input" id="rule-allocation-method">
+            <option value="equal">Equal</option>
+            <option value="value_based">Value Based</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Allocation Asset Type</label>
+          <select class="form-input" id="rule-allocation-asset-type"></select>
+        </div>
+      </div>
+      <div id="rule-preview" class="rule-preview"></div>
     </div>
     <div class="modal-footer">
       <button class="btn-secondary" onclick="closeModal('modal-add-rule')">Cancel</button>
-      <button class="btn-primary" onclick="saveRule()">Save Rule</button>
+      <button class="btn-primary" id="save-rule-btn" onclick="saveRule()">Save Rule</button>
     </div>
   </div>
 </div>

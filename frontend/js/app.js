@@ -1847,7 +1847,8 @@ function saveGoal() {
 
 /* ════ RECURRING PAGE ════ */
 function loadRecurringPage() {
-  renderComingSoon('recurring-coming-soon', 'recurring');
+  const target = document.getElementById('rules-list');
+  if (target) target.innerHTML = `<div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Loading recurring rules...</div>`;
 }
 
 function renderRules(list) {
@@ -1869,23 +1870,23 @@ function renderRules(list) {
 }
 
 function toggleRule(id, el) {
-  showComingSoon('recurring');
+  toast('Loading recurring rule actions...', 'info');
 }
 
 function removeRule(id) {
-  showComingSoon('recurring');
+  toast('Loading recurring rule actions...', 'info');
 }
 
 function openRuleForm() {
-  showComingSoon('recurring');
+  openModal('modal-add-rule');
 }
 
 function saveRule() {
-  showComingSoon('recurring');
+  toast('Loading recurring rule actions...', 'info');
 }
 
 function runAutomationNow() {
-  showComingSoon('recurring');
+  toast('Use Run Once on an individual recurring rule for now.', 'info');
 }
 
 /* ════ ASSET DETAIL MODAL ════ */
@@ -2865,24 +2866,242 @@ async function saveGoal() {
   }
 }
 
-async function loadRecurringPage() {
-  renderComingSoon('recurring-coming-soon', 'recurring');
+let _recurringRules = [];
+const RULE_TYPE_LABELS = {
+  monthly_dps_contribution: 'Monthly DPS Contribution',
+  monthly_feed_cost: 'Monthly Feed Cost',
+  monthly_rent_income: 'Monthly Rent Income',
+  monthly_maintenance_fee: 'Monthly Maintenance Fee',
+  monthly_brokerage_charge: 'Monthly Brokerage Charge',
+  generic_income: 'Generic Income',
+  generic_expense: 'Generic Expense'
+};
+
+function ruleStatusBadge(status) {
+  const normalized = String(status || 'active').toLowerCase();
+  const label = normalized.charAt(0).toUpperCase() + normalized.slice(1);
+  return `<span class="rule-status ${normalized}">${label}</span>`;
 }
 
-async function toggleRule(id, el) {
-  showComingSoon('recurring');
+function rulePayloadFromForm() {
+  const allocationEnabled = document.getElementById('rule-allocation-enabled').checked;
+  return {
+    name: document.getElementById('rule-name').value.trim(),
+    ruleType: document.getElementById('rule-rule-type').value,
+    transactionType: document.getElementById('rule-type').value,
+    walletId: document.getElementById('rule-wallet').value,
+    toWalletId: document.getElementById('rule-to-wallet').value,
+    assetId: document.getElementById('rule-asset').value,
+    amount: document.getElementById('rule-amount').value || 0,
+    fee: document.getElementById('rule-fee').value || 0,
+    tax: document.getElementById('rule-tax').value || 0,
+    frequency: document.getElementById('rule-frequency').value,
+    intervalCount: document.getElementById('rule-interval').value || 1,
+    startDate: document.getElementById('rule-start').value,
+    endDate: document.getElementById('rule-end').value,
+    descriptionTemplate: document.getElementById('rule-description').value,
+    allocationEnabled,
+    allocationMethod: allocationEnabled ? document.getElementById('rule-allocation-method').value : '',
+    allocationTargetScope: allocationEnabled ? 'asset_type' : '',
+    allocationTargetAssetTypeId: allocationEnabled ? document.getElementById('rule-allocation-asset-type').value : ''
+  };
+}
+
+function updateRuleAllocationUI() {
+  const enabled = document.getElementById('rule-allocation-enabled').checked;
+  document.getElementById('rule-allocation-fields').style.display = enabled ? 'grid' : 'none';
+}
+
+function updateRuleTransferUI() {
+  const type = document.getElementById('rule-type').value;
+  document.getElementById('rule-to-wallet-group').style.display = type === 'Transfer' ? 'block' : 'none';
+}
+
+function renderRules(list) {
+  const target = document.getElementById('rules-list');
+  if (!target) return;
+  if (!list.length) {
+    target.innerHTML = emptyStateHTML(
+      'fa-arrows-rotate',
+      'No recurring rules yet.',
+      'Create recurring DPS, rent income, feed costs, maintenance fees, and more.',
+      '<button class="btn-primary btn-sm" onclick="openRuleForm()"><i class="fa-solid fa-plus"></i> Create Rule</button>'
+    );
+    return;
+  }
+  target.innerHTML = `
+    <div class="card-panel" style="padding:0;">
+      <div class="table-wrap">
+        <table class="data-table rules-table">
+          <thead>
+            <tr><th>Rule Name</th><th>Rule Type</th><th>Transaction Type</th><th>Amount</th><th>Frequency</th><th>Next Run Date</th><th>Status</th><th></th></tr>
+          </thead>
+          <tbody>
+            ${list.map(rule => `
+              <tr>
+                <td>${rule.name}</td>
+                <td>${rule.ruleTypeLabel || RULE_TYPE_LABELS[rule.ruleType] || rule.ruleType || '—'}</td>
+                <td><span class="txn-type-badge">${rule.transactionType}</span></td>
+                <td>${fmtCurrency(rule.amount || 0, { space: false })}</td>
+                <td>${rule.intervalCount > 1 ? `${rule.intervalCount}x ` : ''}${rule.frequencyLabel || rule.frequency || '—'}</td>
+                <td>${rule.nextRunDisplay || '—'}</td>
+                <td>${ruleStatusBadge(rule.status)}</td>
+                <td>
+                  <div class="rule-actions">
+                    <button class="row-action-btn" title="Run Once" ${rule.status === 'active' ? `onclick="runRuleOnce('${rule.id}')"` : 'disabled'}><i class="fa-solid fa-play"></i></button>
+                    <button class="row-action-btn" title="Edit" onclick="openRuleForm('${rule.id}')"><i class="fa-solid fa-pen"></i></button>
+                    <button class="row-action-btn" title="${rule.status === 'active' ? 'Pause' : 'Resume'}" onclick="toggleRule('${rule.id}')"><i class="fa-solid ${rule.status === 'active' ? 'fa-pause' : 'fa-rotate-left'}"></i></button>
+                    <button class="row-action-btn" title="Archive" ${rule.status === 'archived' ? 'disabled' : `onclick="removeRule('${rule.id}')"`}><i class="fa-solid fa-box-archive"></i></button>
+                  </div>
+                </td>
+              </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>`;
+}
+
+async function prepareRuleFormSelects() {
+  if (!_txnTypes.length) _txnTypes = await window.wealthData.getTransactionTypes();
+  if (!_wallets.length) await loadWalletsForSelects();
+  if (!_assetsData.length) _assetsData = await window.wealthData.getAssets();
+  if (!_categories.length) _categories = await window.wealthData.getCategories();
+
+  const walletOptions = _wallets.length
+    ? _wallets.map(w => `<option value="${w.id}">${w.name}</option>`).join('')
+    : '<option value="">Add a wallet first</option>';
+  document.getElementById('rule-type').innerHTML = _txnTypes.map(t => `<option value="${t}">${t}</option>`).join('');
+  document.getElementById('rule-wallet').innerHTML = walletOptions;
+  document.getElementById('rule-to-wallet').innerHTML = walletOptions;
+  document.getElementById('rule-asset').innerHTML = '<option value="">&mdash; None &mdash;</option>' +
+    _assetsData.filter(a => a.status !== 'Archived').map(a => `<option value="${a.id}">${a.name}</option>`).join('');
+  document.getElementById('rule-allocation-asset-type').innerHTML =
+    '<option value="">Select asset type</option>' + _categories.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+}
+
+async function loadRecurringPage() {
+  const target = document.getElementById('rules-list');
+  if (target) target.innerHTML = `<div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Loading recurring rules...</div>`;
+  try {
+    _recurringRules = await window.wealthData.getRecurringRules();
+    renderRules(_recurringRules);
+  } catch (error) {
+    if (target) target.innerHTML = emptyStateHTML('fa-triangle-exclamation', 'Unable to load recurring rules', error && error.message ? error.message : 'Please try again.');
+  }
+}
+
+async function openRuleForm(id) {
+  try {
+    await prepareRuleFormSelects();
+    const rule = id ? _recurringRules.find(r => r.id === id) : null;
+    document.getElementById('rule-modal-title').textContent = rule ? 'Edit Recurring Rule' : 'Add Recurring Rule';
+    document.getElementById('rule-id').value = rule ? rule.id : '';
+    document.getElementById('rule-name').value = rule ? rule.name : '';
+    document.getElementById('rule-rule-type').value = rule ? (rule.ruleType || 'generic_expense') : 'monthly_dps_contribution';
+    document.getElementById('rule-type').value = rule ? rule.transactionType : 'Expense';
+    document.getElementById('rule-wallet').value = rule ? rule.walletId : (_wallets[0] ? _wallets[0].id : '');
+    document.getElementById('rule-to-wallet').value = rule ? rule.toWalletId : (_wallets[0] ? _wallets[0].id : '');
+    document.getElementById('rule-asset').value = rule ? rule.assetId : '';
+    document.getElementById('rule-amount').value = rule ? rule.amount : '';
+    document.getElementById('rule-fee').value = rule ? rule.fee : 0;
+    document.getElementById('rule-tax').value = rule ? rule.tax : 0;
+    document.getElementById('rule-frequency').value = rule ? String(rule.frequency || 'monthly').toLowerCase() : 'monthly';
+    document.getElementById('rule-interval').value = rule ? rule.intervalCount : 1;
+    document.getElementById('rule-start').value = rule ? rule.startDate : new Date().toISOString().split('T')[0];
+    document.getElementById('rule-end').value = rule ? rule.endDate : '';
+    document.getElementById('rule-description').value = rule ? rule.descriptionTemplate : '';
+    document.getElementById('rule-allocation-enabled').checked = !!(rule && rule.allocationEnabled);
+    document.getElementById('rule-allocation-method').value = rule && rule.allocationMethod ? rule.allocationMethod : 'equal';
+    document.getElementById('rule-allocation-asset-type').value = rule ? rule.allocationTargetAssetTypeId : '';
+    document.getElementById('rule-preview').innerHTML = '';
+    document.getElementById('rule-type').onchange = updateRuleTransferUI;
+    updateRuleTransferUI();
+    updateRuleAllocationUI();
+    openModal('modal-add-rule');
+  } catch (error) {
+    toast(error && error.message ? error.message : 'Failed to prepare rule form', 'error');
+  }
+}
+
+async function toggleRule(id) {
+  const rule = _recurringRules.find(r => r.id === id);
+  if (!rule) return;
+  const nextStatus = rule.status === 'active' ? 'paused' : 'active';
+  try {
+    const r = await window.wealthData.toggleRuleStatus(id, nextStatus);
+    if (r.success) {
+      toast(nextStatus === 'active' ? 'Rule resumed' : 'Rule paused', 'success');
+      loadRecurringPage();
+    }
+  } catch (error) {
+    toast(error && error.message ? error.message : 'Failed to update rule', 'error');
+  }
 }
 
 async function removeRule(id) {
-  showComingSoon('recurring');
+  if (!confirm('Archive this recurring rule?')) return;
+  try {
+    const r = await window.wealthData.deleteRecurringRule(id);
+    if (r.success) {
+      toast('Rule archived', 'success');
+      loadRecurringPage();
+    }
+  } catch (error) {
+    toast(error && error.message ? error.message : 'Failed to archive rule', 'error');
+  }
 }
 
 async function saveRule() {
-  showComingSoon('recurring');
+  const id = document.getElementById('rule-id').value;
+  const payload = rulePayloadFromForm();
+  if (!payload.name) return toast('Rule name required', 'error');
+  if (!payload.amount || Number(payload.amount) <= 0) return toast('Enter a valid amount', 'error');
+  if (!_wallets.length || !payload.walletId) return toast('Create a wallet before creating recurring rules', 'error');
+  if (payload.allocationEnabled && !payload.allocationTargetAssetTypeId) return toast('Select allocation asset type', 'error');
+
+  const btn = document.getElementById('save-rule-btn');
+  btn.disabled = true; btn.textContent = 'Previewing...';
+  try {
+    const preview = await window.wealthData.previewRecurringRule(payload);
+    const allocation = preview.allocation_preview || null;
+    document.getElementById('rule-preview').innerHTML = `Next run: <strong>${preview.next_run_date || '—'}</strong>` +
+      (allocation ? ` · Allocation: <strong>${allocation.active_asset_count || 0} asset${Number(allocation.active_asset_count || 0) === 1 ? '' : 's'}</strong>` : '');
+    btn.textContent = 'Saving...';
+    const r = id
+      ? await window.wealthData.updateRecurringRule(id, payload)
+      : await window.wealthData.addRecurringRule(payload);
+    btn.disabled = false; btn.textContent = 'Save Rule';
+    if (r.success) {
+      toast(id ? 'Rule updated' : 'Rule created', 'success');
+      closeModal('modal-add-rule');
+      loadRecurringPage();
+      _dashData = null;
+    }
+  } catch (error) {
+    btn.disabled = false; btn.textContent = 'Save Rule';
+    toast(error && error.message ? error.message : 'Failed to save rule', 'error');
+  }
+}
+
+async function runRuleOnce(id) {
+  const rule = _recurringRules.find(r => r.id === id);
+  if (!rule) return;
+  if (!confirm(`Run ${rule.name} for ${rule.nextRunDisplay || 'the next due date'}?`)) return;
+  try {
+    const r = await window.wealthData.runRecurringRuleOnce(id, rule.nextRunDate || new Date().toISOString().split('T')[0]);
+    if (r.success) {
+      const created = r.allocationId ? 'Allocation created' : 'Transaction created';
+      toast(`${created}. Next run: ${r.nextRunDate || '—'}`, 'success');
+      loadRecurringPage();
+      _dashData = null;
+    }
+  } catch (error) {
+    toast(error && error.message ? error.message : 'Failed to run rule', 'error');
+  }
 }
 
 async function runAutomationNow() {
-  showComingSoon('recurring');
+  toast('Use Run Once on an individual recurring rule for now.', 'info');
 }
 
 async function openAssetDetail(assetId) {
