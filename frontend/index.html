@@ -388,44 +388,15 @@
     <div class="empty-state"><i class="fa-solid fa-file-chart-column"></i>Select a month and click Generate</div>
   </div>
 
-  <div class="card-panel" style="margin-top:24px;">
-    <div class="panel-header"><span class="panel-title">Backup & Export</span></div>
-    <div style="display:flex;gap:12px;flex-wrap:wrap;">
-      <button class="btn-secondary" onclick="downloadBackup('json')"><i class="fa-solid fa-file-code"></i> Full Backup (JSON)</button>
-      <button class="btn-secondary" onclick="downloadBackup('csv')"><i class="fa-solid fa-file-csv"></i> Transactions (CSV)</button>
-    </div>
-  </div>
+  <div id="export-center" style="margin-top:24px;"></div>
 </div>
       
 <div class="page" id="page-recurring">
-  <div class="page-header-row">
-    <h2 class="page-title">Recurring Rules</h2>
-    <div class="page-actions">
-      <button class="btn-secondary btn-sm" onclick="runAutomationNow()"><i class="fa-solid fa-play"></i> Run Now</button>
-      <button class="btn-primary btn-sm" onclick="openRuleForm()"><i class="fa-solid fa-plus"></i> Add Rule</button>
-    </div>
-  </div>
-  <div class="card-panel" style="padding:0;">
-    <div class="table-wrap">
-      <table class="data-table">
-        <thead>
-          <tr><th>Name</th><th>Type</th><th>Amount</th><th>Frequency</th><th>Next Run</th><th>Mode</th><th>Status</th><th></th></tr>
-        </thead>
-        <tbody id="rules-table-body"></tbody>
-      </table>
-    </div>
-  </div>
+  <div id="recurring-coming-soon"></div>
 </div>
 
 <div class="page" id="page-documents">
-  <div class="page-header-row">
-    <h2 class="page-title">Documents</h2>
-    <div class="page-actions">
-      <input class="form-input search-sm" id="doc-search" placeholder="Search documents..." oninput="renderDocuments()">
-      <button class="btn-primary btn-sm" onclick="openModal('modal-upload-doc')"><i class="fa-solid fa-upload"></i> Upload</button>
-    </div>
-  </div>
-  <div id="docs-grid" class="docs-grid"></div>
+  <div id="documents-coming-soon"></div>
 </div>
 
 <div class="page" id="page-notifications">

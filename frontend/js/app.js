@@ -474,6 +474,106 @@ function fmtCurrency(n, options = {}) {
   return `${CURRENCY_SYMBOL}${space}${fmt(n)}`;
 }
 
+const COMING_SOON_MODULES = {
+  recurring: {
+    name: 'Recurring Rules',
+    phase: 'Phase 14',
+    description: 'Automated, scheduled financial activity will arrive after the production schema is hardened.',
+    features: [
+      'Monthly DPS automation',
+      'Recurring feed costs',
+      'Auto rent collection',
+      'Scheduled maintenance fees'
+    ]
+  },
+  documents: {
+    name: 'Documents',
+    phase: 'Phase 16',
+    description: 'A secure document vault and search layer for receipts, statements, contracts, and asset files.',
+    features: [
+      'Receipt and statement uploads',
+      'Asset-linked document storage',
+      'Searchable file metadata',
+      'Document review reminders'
+    ]
+  },
+  exports: {
+    name: 'Export Center',
+    phase: 'Phase 13.3',
+    description: 'Production-safe exports will return after the backup contract is aligned with the Supabase schema.',
+    features: [
+      'Full JSON backup',
+      'Transactions CSV export',
+      'Portfolio snapshot export',
+      'Audit-ready report bundle'
+    ]
+  },
+  assetNotes: {
+    name: 'Asset Notes',
+    phase: 'Phase 16',
+    description: 'Structured notes will be connected to the future documents and search module.',
+    features: [
+      'Asset-level notes',
+      'Valuation commentary',
+      'Maintenance history',
+      'Searchable note timeline'
+    ]
+  }
+};
+
+const COMING_SOON_ROADMAP = [
+  ['Phase 13.3', 'Production Hardening'],
+  ['Phase 14', 'Recurring Transactions'],
+  ['Phase 15', 'Budget & Forecast'],
+  ['Phase 16', 'Documents & Search']
+];
+
+function renderRoadmapHTML() {
+  return `
+    <div class="coming-roadmap">
+      <div class="coming-roadmap-title">Roadmap</div>
+      <div class="coming-roadmap-grid">
+        ${COMING_SOON_ROADMAP.map(([phase, label]) => `
+          <div class="coming-roadmap-item">
+            <div class="coming-roadmap-phase">${phase}</div>
+            <div class="coming-roadmap-label">${label}</div>
+          </div>`).join('')}
+      </div>
+    </div>`;
+}
+
+function comingSoonHTML(key) {
+  const item = COMING_SOON_MODULES[key] || COMING_SOON_MODULES.documents;
+  return `
+    <section class="coming-soon-panel">
+      <div class="coming-soon-head">
+        <div>
+          <h2 class="coming-title">${item.name}</h2>
+          <div class="coming-status">Status: Coming Soon</div>
+        </div>
+        <div class="coming-phase">${item.phase}</div>
+      </div>
+      <p class="coming-copy">${item.description}</p>
+      <div class="coming-section-title">Planned Features</div>
+      <div class="coming-feature-grid">
+        ${item.features.map(feature => `
+          <div class="coming-feature"><i class="fa-solid fa-circle-check"></i><span>${feature}</span></div>`).join('')}
+      </div>
+      <div class="coming-planned">Planned Phase: <strong>${item.phase}</strong></div>
+      ${renderRoadmapHTML()}
+    </section>`;
+}
+
+function renderComingSoon(targetId, key) {
+  const target = document.getElementById(targetId);
+  if (target) target.innerHTML = comingSoonHTML(key);
+}
+
+function showComingSoon(key) {
+  const item = COMING_SOON_MODULES[key] || { name: 'This module' };
+  toast(`${item.name} is coming soon`, 'info');
+}
+
 function ensureChartCanvas(canvasId) {
   const canvas = document.getElementById(canvasId);
   if (!canvas) return null;
@@ -1741,33 +1841,7 @@ function saveGoal() {
 
 /* ════ RECURRING PAGE ════ */
 function loadRecurringPage() {
-  if (!_txnTypes.length) {
-    google.script.run.withSuccessHandler(types => {
-      _txnTypes = types;
-      document.getElementById('rule-type').innerHTML = types.map(t=>`<option value="${t}">${t}</option>`).join('');
-    }).getTransactionTypes();
-  } else {
-    document.getElementById('rule-type').innerHTML = _txnTypes.map(t=>`<option value="${t}">${t}</option>`).join('');
-  }
-  if (!_wallets.length) loadWalletsForSelects();
-  else document.getElementById('rule-wallet').innerHTML = _wallets.map(w=>`<option value="${w.id}">${w.name}</option>`).join('');
-
-  if (_assetsData.length) {
-    document.getElementById('rule-asset').innerHTML = '<option value="">— None —</option>' +
-      _assetsData.filter(a=>a.status!=='Archived').map(a=>`<option value="${a.id}">${a.name}</option>`).join('');
-  } else {
-    google.script.run.withSuccessHandler(d => {
-      _assetsData = d;
-      document.getElementById('rule-asset').innerHTML = '<option value="">— None —</option>' +
-        d.filter(a=>a.status!=='Archived').map(a=>`<option value="${a.id}">${a.name}</option>`).join('');
-    }).getAssets();
-  }
-
-  document.getElementById('rules-table-body').innerHTML = `<tr><td colspan="8" class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Loading...</td></tr>`;
-  google.script.run.withSuccessHandler(data => {
-    if (data.error) { toast(data.error,'error'); return; }
-    renderRules(data);
-  }).getRecurringRules();
+  renderComingSoon('recurring-coming-soon', 'recurring');
 }
 
 function renderRules(list) {
@@ -1789,52 +1863,23 @@ function renderRules(list) {
 }
 
 function toggleRule(id, el) {
-  google.script.run.withSuccessHandler(r => {
-    if (r.success) el.className = `status-toggle ${r.status==='Active'?'active':'inactive'}`;
-  }).toggleRuleStatus(id);
+  showComingSoon('recurring');
 }
 
 function removeRule(id) {
-  if (!confirm('Delete this recurring rule?')) return;
-  google.script.run.withSuccessHandler(r => {
-    if (r.success) { toast('Deleted','success'); loadRecurringPage(); }
-  }).deleteRecurringRule(id);
+  showComingSoon('recurring');
 }
 
 function openRuleForm() {
-  document.getElementById('rule-start').value = new Date().toISOString().split('T')[0];
-  ['rule-name','rule-amount','rule-end'].forEach(id=>document.getElementById(id).value='');
-  document.getElementById('rule-autogen').checked = true;
-  document.getElementById('rule-autoconfirm').checked = false;
-  openModal('modal-add-rule');
+  showComingSoon('recurring');
 }
 
 function saveRule() {
-  const payload = {
-    name: document.getElementById('rule-name').value.trim(),
-    type: document.getElementById('rule-type').value,
-    assetId: document.getElementById('rule-asset').value,
-    walletId: document.getElementById('rule-wallet').value,
-    amount: document.getElementById('rule-amount').value || 0,
-    frequency: document.getElementById('rule-frequency').value,
-    startDate: document.getElementById('rule-start').value,
-    endDate: document.getElementById('rule-end').value,
-    autoGenerate: document.getElementById('rule-autogen').checked,
-    autoConfirm: document.getElementById('rule-autoconfirm').checked
-  };
-  if (!payload.name || !payload.amount) return toast('Name and amount required','error');
-  google.script.run.withSuccessHandler(r => {
-    if (r.success) { toast('Rule added','success'); closeModal('modal-add-rule'); loadRecurringPage(); }
-    else toast(r.message||'Failed','error');
-  }).addRecurringRule(payload);
+  showComingSoon('recurring');
 }
 
 function runAutomationNow() {
-  toast('Running automation...','info');
-  google.script.run.withSuccessHandler(r => {
-    if (r.success) { toast(`Generated ${r.generated} transaction(s)`,'success'); loadRecurringPage(); _dashData=null; }
-    else toast(r.message||'Failed','error');
-  }).runRecurringAutomation();
+  showComingSoon('recurring');
 }
 
 /* ════ ASSET DETAIL MODAL ════ */
@@ -1897,13 +1942,7 @@ function renderAssetDetail(d) {
         </div>`).join('') : '<div class="empty-state">No transactions yet</div>'}
     </div>
     <div class="ad-tab-content" id="ad-notes">
-      <div style="display:flex;gap:8px;margin-bottom:14px;">
-        <input class="form-input" id="ad-note-input" placeholder="Add a note...">
-        <button class="btn-primary btn-sm" onclick="addAssetNoteFn('${a.id}')">Add</button>
-      </div>
-      <div id="ad-notes-list">
-        ${d.notes.length ? d.notes.map(n=>`<div class="note-item">${n.text}<div class="note-date">${n.date}</div></div>`).join('') : '<div class="empty-state">No notes yet</div>'}
-      </div>
+      ${comingSoonHTML('assetNotes')}
     </div>
     <div class="ad-tab-content" id="ad-valuation">
       ${d.valuations.length ? `<div class="chart-wrap" style="height:200px;"><canvas id="ad-val-chart"></canvas></div>` : '<div class="empty-state">No valuation history yet</div>'}
@@ -1928,11 +1967,7 @@ function adTab(el, name) {
 }
 
 function addAssetNoteFn(assetId) {
-  const text = document.getElementById('ad-note-input').value.trim();
-  if (!text) return;
-  google.script.run.withSuccessHandler(r => {
-    if (r.success) { toast('Note added','success'); openAssetDetail(assetId); }
-  }).addAssetNote(assetId, text);
+  showComingSoon('assetNotes');
 }
 
 /* ════ NOTIFICATIONS PAGE ════ */
@@ -2109,23 +2144,7 @@ function genSmartNotifs() {
 /* ════ DOCUMENTS PAGE ════ */
 let _docsData = [];
 function loadDocumentsPage() {
-  document.getElementById('docs-grid').innerHTML = `<div class="empty-state" style="grid-column:1/-1;"><i class="fa-solid fa-spinner fa-spin"></i>Loading...</div>`;
-  google.script.run.withSuccessHandler(data => {
-    if (data.error) { toast(data.error,'error'); return; }
-    _docsData = data;
-    renderDocuments();
-  }).getDocuments();
-
-  if (_assetsData.length) {
-    document.getElementById('doc-asset').innerHTML = '<option value="">— None —</option>' +
-      _assetsData.filter(a=>a.status!=='Archived').map(a=>`<option value="${a.id}">${a.name}</option>`).join('');
-  } else {
-    google.script.run.withSuccessHandler(d=>{
-      _assetsData = d;
-      document.getElementById('doc-asset').innerHTML = '<option value="">— None —</option>' +
-        d.filter(a=>a.status!=='Archived').map(a=>`<option value="${a.id}">${a.name}</option>`).join('');
-    }).getAssets();
-  }
+  renderComingSoon('documents-coming-soon', 'documents');
 }
 
 const DOC_ICONS = { Receipt:'fa-receipt', Invoice:'fa-file-invoice', Contract:'fa-file-contract', Photo:'fa-image', PDF:'fa-file-pdf', Statement:'fa-file-lines' };
@@ -2151,32 +2170,11 @@ function renderDocuments() {
 }
 
 function removeDoc(id) {
-  if (!confirm('Delete this document record? (File stays in Drive)')) return;
-  google.script.run.withSuccessHandler(r => { if(r.success){ toast('Deleted','success'); loadDocumentsPage(); } }).deleteDocument(id);
+  showComingSoon('documents');
 }
 
 function uploadDocFn() {
-  const fileInput = document.getElementById('doc-file');
-  if (!fileInput.files.length) return toast('Select a file','error');
-  const file = fileInput.files[0];
-  const reader = new FileReader();
-  const btn = document.getElementById('upload-doc-btn');
-  btn.disabled = true; btn.textContent = 'Uploading...';
-
-  reader.onload = function(e) {
-    const base64 = e.target.result.split(',')[1];
-    google.script.run.withSuccessHandler(r => {
-      btn.disabled = false; btn.textContent = 'Upload';
-      if (r.success) {
-        toast('Document uploaded','success');
-        closeModal('modal-upload-doc');
-        fileInput.value = '';
-        loadDocumentsPage();
-      } else toast(r.message||'Failed','error');
-    }).withFailureHandler(()=>{btn.disabled=false;btn.textContent='Upload';toast('Upload failed','error');})
-    .uploadDocument(base64, file.name, file.type, document.getElementById('doc-type').value, document.getElementById('doc-asset').value, document.getElementById('doc-notes').value);
-  };
-  reader.readAsDataURL(file);
+  showComingSoon('documents');
 }
 
 /* ════ REPORTS PAGE ════ */
@@ -2190,6 +2188,7 @@ function loadReportsPage() {
     const yr = new Date().getFullYear();
     yearSel.innerHTML = [yr,yr-1,yr-2].map(y=>`<option value="${y}">${y}</option>`).join('');
   }
+  renderComingSoon('export-center', 'exports');
   loadMonthlyReport();
 }
 
@@ -2289,18 +2288,7 @@ function renderReport(r) {
 
 /* ════ BACKUP/EXPORT ════ */
 function downloadBackup(type) {
-  toast('Preparing export...','info');
-  if (type === 'json') {
-    google.script.run.withSuccessHandler(r => {
-      if (r.success) downloadFile(r.data, 'wealthos-backup-'+new Date().toISOString().split('T')[0]+'.json', 'application/json');
-      else toast(r.message||'Failed','error');
-    }).exportFullBackupJSON();
-  } else {
-    google.script.run.withSuccessHandler(r => {
-      if (r.success) downloadFile(r.data, 'transactions-'+new Date().toISOString().split('T')[0]+'.csv', 'text/csv');
-      else toast(r.message||'Failed','error');
-    }).exportTransactionsCSV();
-  }
+  showComingSoon('exports');
 }
 
 function downloadFile(content, filename, mime) {
@@ -2872,61 +2860,23 @@ async function saveGoal() {
 }
 
 async function loadRecurringPage() {
-  if (!_txnTypes.length) _txnTypes = await window.wealthData.getTransactionTypes();
-  document.getElementById('rule-type').innerHTML = _txnTypes.map(t=>`<option value="${t}">${t}</option>`).join('');
-  if (!_wallets.length) await loadWalletsForSelects();
-  else document.getElementById('rule-wallet').innerHTML = _wallets.map(w=>`<option value="${w.id}">${w.name}</option>`).join('');
-  if (_assetsData.length) {
-    document.getElementById('rule-asset').innerHTML = '<option value="">&mdash; None &mdash;</option>' +
-      _assetsData.filter(a=>a.status!=='Archived').map(a=>`<option value="${a.id}">${a.name}</option>`).join('');
-  } else {
-    _assetsData = await window.wealthData.getAssets();
-    document.getElementById('rule-asset').innerHTML = '<option value="">&mdash; None &mdash;</option>' +
-      _assetsData.filter(a=>a.status!=='Archived').map(a=>`<option value="${a.id}">${a.name}</option>`).join('');
-  }
-  document.getElementById('rules-table-body').innerHTML = `<tr><td colspan="8" class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Loading...</td></tr>`;
-  const data = await window.wealthData.getRecurringRules();
-  if (data.error) { toast(data.error,'error'); return; }
-  renderRules(data);
+  renderComingSoon('recurring-coming-soon', 'recurring');
 }
 
 async function toggleRule(id, el) {
-  const r = await window.wealthData.toggleRuleStatus(id);
-  if (r.success) el.className = `status-toggle ${r.status==='Active'?'active':'inactive'}`;
-  else if (r.message) toast(r.message,'error');
+  showComingSoon('recurring');
 }
 
 async function removeRule(id) {
-  if (!confirm('Delete this recurring rule?')) return;
-  const r = await window.wealthData.deleteRecurringRule(id);
-  if (r.success) { toast('Deleted','success'); loadRecurringPage(); }
-  else if (r.message) toast(r.message,'error');
+  showComingSoon('recurring');
 }
 
 async function saveRule() {
-  const payload = {
-    name: document.getElementById('rule-name').value.trim(),
-    type: document.getElementById('rule-type').value,
-    assetId: document.getElementById('rule-asset').value,
-    walletId: document.getElementById('rule-wallet').value,
-    amount: document.getElementById('rule-amount').value || 0,
-    frequency: document.getElementById('rule-frequency').value,
-    startDate: document.getElementById('rule-start').value,
-    endDate: document.getElementById('rule-end').value,
-    autoGenerate: document.getElementById('rule-autogen').checked,
-    autoConfirm: document.getElementById('rule-autoconfirm').checked
-  };
-  if (!payload.name || !payload.amount) return toast('Name and amount required','error');
-  const r = await window.wealthData.addRecurringRule(payload);
-  if (r.success) { toast('Rule added','success'); closeModal('modal-add-rule'); loadRecurringPage(); }
-  else toast(r.message||'Failed','error');
+  showComingSoon('recurring');
 }
 
 async function runAutomationNow() {
-  toast('Running automation...','info');
-  const r = await window.wealthData.runRecurringAutomation();
-  if (r.success) { toast(`Generated ${r.generated} transaction(s)`,'success'); loadRecurringPage(); _dashData=null; }
-  else toast(r.message||'Failed','error');
+  showComingSoon('recurring');
 }
 
 async function openAssetDetail(assetId) {
@@ -2943,11 +2893,7 @@ async function openAssetDetail(assetId) {
 }
 
 async function addAssetNoteFn(assetId) {
-  const text = document.getElementById('ad-note-input').value.trim();
-  if (!text) return;
-  const r = await window.wealthData.addAssetNote(assetId, text);
-  if (r.success) { toast('Note added','success'); openAssetDetail(assetId); }
-  else toast(r.message||'Failed','error');
+  showComingSoon('assetNotes');
 }
 
 async function loadNotificationsPage() {
@@ -2982,48 +2928,15 @@ async function genSmartNotifs() {
 }
 
 async function loadDocumentsPage() {
-  document.getElementById('docs-grid').innerHTML = `<div class="empty-state" style="grid-column:1/-1;"><i class="fa-solid fa-spinner fa-spin"></i>Loading...</div>`;
-  const data = await window.wealthData.getDocuments();
-  if (data.error) { toast(data.error,'error'); return; }
-  _docsData = data;
-  renderDocuments();
-  if (_assetsData.length) {
-    document.getElementById('doc-asset').innerHTML = '<option value="">&mdash; None &mdash;</option>' +
-      _assetsData.filter(a=>a.status!=='Archived').map(a=>`<option value="${a.id}">${a.name}</option>`).join('');
-  } else {
-    _assetsData = await window.wealthData.getAssets();
-    document.getElementById('doc-asset').innerHTML = '<option value="">&mdash; None &mdash;</option>' +
-      _assetsData.filter(a=>a.status!=='Archived').map(a=>`<option value="${a.id}">${a.name}</option>`).join('');
-  }
+  renderComingSoon('documents-coming-soon', 'documents');
 }
 
 async function removeDoc(id) {
-  if (!confirm('Delete this document record?')) return;
-  const r = await window.wealthData.deleteDocument(id);
-  if(r.success){ toast('Deleted','success'); loadDocumentsPage(); }
-  else toast(r.message||'Failed','error');
+  showComingSoon('documents');
 }
 
 async function uploadDocFn() {
-  const fileInput = document.getElementById('doc-file');
-  if (!fileInput.files.length) return toast('Select a file','error');
-  const file = fileInput.files[0];
-  const reader = new FileReader();
-  const btn = document.getElementById('upload-doc-btn');
-  btn.disabled = true; btn.textContent = 'Uploading...';
-
-  reader.onload = async function(e) {
-    const base64 = e.target.result.split(',')[1];
-    const r = await window.wealthData.uploadDocument(base64, file.name, file.type, document.getElementById('doc-type').value, document.getElementById('doc-asset').value, document.getElementById('doc-notes').value);
-    btn.disabled = false; btn.textContent = 'Upload';
-    if (r.success) {
-      toast('Document uploaded','success');
-      closeModal('modal-upload-doc');
-      fileInput.value = '';
-      loadDocumentsPage();
-    } else toast(r.message||'Failed','error');
-  };
-  reader.readAsDataURL(file);
+  showComingSoon('documents');
 }
 
 async function loadMonthlyReport() {
@@ -3036,12 +2949,7 @@ async function loadMonthlyReport() {
 }
 
 async function downloadBackup(type) {
-  toast('Preparing export...','info');
-  const r = type === 'json'
-    ? await window.wealthData.exportFullBackupJSON()
-    : await window.wealthData.exportTransactionsCSV();
-  if (r.success) downloadFile(r.data, type === 'json' ? 'wealthos-backup-'+new Date().toISOString().split('T')[0]+'.json' : 'transactions-'+new Date().toISOString().split('T')[0]+'.csv', type === 'json' ? 'application/json' : 'text/csv');
-  else toast(r.message||'Failed','error');
+  showComingSoon('exports');
 }
 
 async function loadAnalytics(days, btn) {
