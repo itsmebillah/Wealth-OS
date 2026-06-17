@@ -112,6 +112,41 @@
     });
   }
 
+  function addDays(date, days) {
+    var next = new Date(date);
+    next.setDate(next.getDate() + Number(days || 0));
+    return next;
+  }
+
+  function daysBetween(from, to) {
+    var start = new Date(from.getFullYear(), from.getMonth(), from.getDate());
+    var end = new Date(to.getFullYear(), to.getMonth(), to.getDate());
+    return Math.ceil((end - start) / (24 * 60 * 60 * 1000));
+  }
+
+  function notificationStateKey(profile) {
+    return "wealthos_notifications_state_" + (profile && profile.id ? profile.id : "anonymous");
+  }
+
+  function readNotificationState(profile) {
+    try {
+      return JSON.parse(localStorage.getItem(notificationStateKey(profile)) || "{}") || {};
+    } catch (error) {
+      return {};
+    }
+  }
+
+  function writeNotificationState(profile, state) {
+    localStorage.setItem(notificationStateKey(profile), JSON.stringify(state || {}));
+  }
+
+  function normalizeNotificationState(profile, id, patch) {
+    var state = readNotificationState(profile);
+    state[id] = Object.assign({}, state[id] || {}, patch || {});
+    writeNotificationState(profile, state);
+    return state[id];
+  }
+
   function titleCase(value) {
     if (!value) return "";
     return String(value)
@@ -431,7 +466,7 @@
     if (!profile) return [];
     var response = await sb
       .from("goals")
-      .select("id, name, target_amount, current_amount, target_date, priority, notes, status, created_at")
+      .select("id, name, target_amount, current_amount, target_date, priority, notes, status, created_at, updated_at, completed_at")
       .eq("user_id", profile.id)
       .order("created_at", { ascending: false });
     if (response.error) throw response.error;
@@ -1385,6 +1420,9 @@
         id: row.id,
         sourceTransactionId: row.source_transaction_id,
         dateDisplay: formatDisplayDate(row.allocation_date, false),
+        allocationDate: row.allocation_date || "",
+        createdAt: formatDisplayDate(row.created_at, true),
+        createdAtRaw: row.created_at || row.allocation_date || "",
         allocationMethod: row.allocation_method || "",
         targetScope: row.target_scope || "",
         targetLabel: row.target_scope_label || "Asset Type",
@@ -1718,7 +1756,10 @@
     var assets = await getAssets();
     var goals = await getGoals();
     var walletStats = computeWalletStats(walletRows, txnRows);
-    return buildDashboard(walletRows, walletStats, assets, txnRows, goals);
+    var dashboard = buildDashboard(walletRows, walletStats, assets, txnRows, goals);
+    var notifications = await buildFinancialNotifications();
+    dashboard.unreadNotif = notifications.filter(function (item) { return item.readStatus === "Unread"; }).length;
+    return dashboard;
   }
 
   async function getRecurringRules() {
@@ -1741,24 +1782,280 @@
     return pendingResult("Recurring automation migration is still pending.");
   }
 
-  async function getNotifications() {
-    return [];
+  async function getRecurringRuleRows() {
+    var sb = ensureClient();
+    var profile = await getCurrentProfile();
+    if (!profile) return [];
+    try {
+      var response = await sb
+        .from("recurring_rules")
+        .select("id, name, transaction_type, amount, next_run_date, status, created_at")
+        .eq("user_id", profile.id)
+        .order("next_run_date", { ascending: true });
+      if (response.error) return [];
+      return response.data || [];
+    } catch (error) {
+      return [];
+    }
   }
 
-  async function markNotificationRead() {
-    return pendingResult("Notifications migration is still pending.");
+  function buildNotification(id, category, title, message, actionLabel, createdAt, dueDate) {
+    return {
+      id: id,
+      type: category,
+      category: category,
+      title: title,
+      message: message,
+      actionLabel: actionLabel,
+      dueDate: dueDate ? toIsoDate(dueDate) : "",
+      createdAt: formatDisplayDate(createdAt || new Date(), false),
+      createdAtRaw: createdAt ? new Date(createdAt).toISOString() : new Date().toISOString(),
+      readStatus: "Unread"
+    };
+  }
+
+  async function buildFinancialNotifications() {
+    var profile = await getCurrentProfile();
+    var walletRows = await getWalletRows();
+    var txnRows = await getTransactionRows();
+    var assets = await getAssets();
+    var goals = await getGoals();
+    var walletStats = computeWalletStats(walletRows, txnRows);
+    var rules = await getRecurringRuleRows();
+    var now = new Date();
+    var notifications = [];
+    var totalCash = 0;
+
+    walletRows.filter(isActiveWallet).forEach(function (wallet) {
+      var balance = Number((walletStats[wallet.id] || {}).balance || 0);
+      totalCash += balance;
+      if (balance < 0) {
+        notifications.push(buildNotification(
+          "wallet-negative-" + wallet.id,
+          "Critical",
+          wallet.name + " has a negative balance",
+          displayWalletType(wallet.wallet_type) + " wallet is at " + balance.toFixed(2) + " " + (wallet.currency_code || "BDT") + ".",
+          "Review Wallet",
+          now
+        ));
+      }
+    });
+
+    if (walletRows.filter(isActiveWallet).length && totalCash >= 0 && totalCash < 10000) {
+      notifications.push(buildNotification(
+        "cash-low-total",
+        "Due",
+        "Cash balance is running low",
+        "Available cash across active wallets is " + totalCash.toFixed(2) + " BDT.",
+        "Add Cash",
+        now
+      ));
+    }
+
+    goals.forEach(function (goal) {
+      var targetDate = goal.targetDate ? new Date(goal.targetDate) : null;
+      if (goal.pct >= 100 || goal.status === "Completed") {
+        notifications.push(buildNotification(
+          "goal-complete-" + goal.id,
+          "Milestone",
+          goal.name + " goal completed",
+          "Goal progress reached " + goal.pct + "% of the target.",
+          "View Goal",
+          targetDate || now
+        ));
+        return;
+      }
+      if (!targetDate || Number.isNaN(targetDate.getTime())) return;
+      var daysUntil = daysBetween(now, targetDate);
+      if (daysUntil >= 0 && daysUntil <= 30) {
+        notifications.push(buildNotification(
+          "goal-deadline-" + goal.id,
+          daysUntil <= 7 ? "Critical" : "Due",
+          goal.name + " deadline is approaching",
+          goal.pct + "% complete with " + daysUntil + " day" + (daysUntil === 1 ? "" : "s") + " remaining.",
+          "Update Goal",
+          now,
+          targetDate
+        ));
+      }
+    });
+
+    assets.forEach(function (asset) {
+      var name = String(asset.categoryName || "").toLowerCase();
+      var isFixedDeposit = name.indexOf("fixed") >= 0 && name.indexOf("deposit") >= 0;
+      if (!isFixedDeposit) return;
+
+      if (asset.status === "Matured") {
+        notifications.push(buildNotification(
+          "fd-matured-" + asset.id,
+          "Milestone",
+          asset.name + " has matured",
+          "Fixed deposit status is marked Matured.",
+          "Review Asset",
+          now
+        ));
+        return;
+      }
+
+      var maturityDate = asset.targetDate || asset.maturityDate || "";
+      if (!maturityDate && asset.purchaseDate) {
+        maturityDate = addDays(new Date(asset.purchaseDate), 365);
+      }
+      var maturity = maturityDate ? new Date(maturityDate) : null;
+      if (!maturity || Number.isNaN(maturity.getTime())) return;
+      var fdDays = daysBetween(now, maturity);
+      if (fdDays >= 0 && fdDays <= 30) {
+        notifications.push(buildNotification(
+          "fd-maturity-" + asset.id,
+          fdDays <= 7 ? "Due" : "Insight",
+          asset.name + " maturity is approaching",
+          "Estimated fixed deposit maturity is in " + fdDays + " day" + (fdDays === 1 ? "" : "s") + ".",
+          "Plan Rollover",
+          now,
+          maturity
+        ));
+      }
+    });
+
+    rules.forEach(function (rule) {
+      if (String(rule.status || "").toLowerCase() !== "active") return;
+      var nextRun = rule.next_run_date ? new Date(rule.next_run_date) : null;
+      if (!nextRun || Number.isNaN(nextRun.getTime())) return;
+      var dueIn = daysBetween(now, nextRun);
+      if (dueIn >= 0 && dueIn <= 7) {
+        notifications.push(buildNotification(
+          "recurring-due-" + rule.id,
+          dueIn <= 2 ? "Due" : "Insight",
+          rule.name + " is due soon",
+          "Recurring " + displayTransactionType(rule.transaction_type) + " of " + Number(rule.amount || 0).toFixed(2) + " BDT is due in " + dueIn + " day" + (dueIn === 1 ? "" : "s") + ".",
+          "Review Rule",
+          now,
+          nextRun
+        ));
+      }
+    });
+
+    var state = readNotificationState(profile);
+    return notifications
+      .filter(function (item) { return !(state[item.id] && state[item.id].deleted); })
+      .map(function (item) {
+        item.readStatus = state[item.id] && state[item.id].read ? "Read" : "Unread";
+        return item;
+      })
+      .sort(function (a, b) {
+        var severity = { Critical: 0, Due: 1, Insight: 2, Milestone: 3 };
+        var aRank = severity[a.category] == null ? 9 : severity[a.category];
+        var bRank = severity[b.category] == null ? 9 : severity[b.category];
+        if (aRank !== bRank) return aRank - bRank;
+        return new Date(b.createdAtRaw) - new Date(a.createdAtRaw);
+      });
+  }
+
+  async function getNotifications() {
+    return buildFinancialNotifications();
+  }
+
+  async function markNotificationRead(id) {
+    var profile = await getCurrentProfile();
+    normalizeNotificationState(profile, id, { read: true });
+    return { success: true };
   }
 
   async function markAllRead() {
-    return pendingResult("Notifications migration is still pending.");
+    var profile = await getCurrentProfile();
+    var list = await buildFinancialNotifications();
+    var state = readNotificationState(profile);
+    list.forEach(function (item) {
+      state[item.id] = Object.assign({}, state[item.id] || {}, { read: true });
+    });
+    writeNotificationState(profile, state);
+    return { success: true };
   }
 
-  async function deleteNotification() {
-    return pendingResult("Notifications migration is still pending.");
+  async function deleteNotification(id) {
+    var profile = await getCurrentProfile();
+    normalizeNotificationState(profile, id, { deleted: true });
+    return { success: true };
   }
 
   async function generateSmartNotifications() {
-    return pendingResult("Notifications migration is still pending.");
+    var list = await buildFinancialNotifications();
+    return {
+      success: true,
+      created: list.filter(function (item) { return item.readStatus === "Unread"; }).length,
+      scanned: true
+    };
+  }
+
+  async function getActivityLog() {
+    var walletRows = await getWalletRows();
+    var assetRows = await getAssetRows();
+    var txnRows = await getTransactionRows();
+    var goalRows = await getGoalRows();
+    var allocations = [];
+    try {
+      allocations = await getAllocatedExpenseHistory(25);
+    } catch (error) {
+      allocations = [];
+    }
+    var items = [];
+
+    assetRows.forEach(function (asset) {
+      items.push({
+        id: "asset-" + asset.id,
+        type: "asset",
+        title: "Asset created",
+        message: asset.name,
+        createdAt: formatDisplayDate(asset.created_at, true),
+        createdAtRaw: asset.created_at || ""
+      });
+    });
+    walletRows.forEach(function (wallet) {
+      items.push({
+        id: "wallet-" + wallet.id,
+        type: "wallet",
+        title: "Wallet created",
+        message: wallet.name + " (" + displayWalletType(wallet.wallet_type) + ")",
+        createdAt: formatDisplayDate(wallet.created_at, true),
+        createdAtRaw: wallet.created_at || ""
+      });
+    });
+    txnRows.forEach(function (txn) {
+      items.push({
+        id: "txn-" + txn.id,
+        type: "transaction",
+        title: "Transaction created",
+        message: displayTransactionType(txn.transaction_type) + " - " + Number(txn.amount || 0).toFixed(2) + " BDT",
+        createdAt: formatDisplayDate(txn.created_at || txn.transaction_date, true),
+        createdAtRaw: txn.created_at || txn.transaction_date || ""
+      });
+    });
+    allocations.forEach(function (allocation) {
+      items.push({
+        id: "allocation-" + allocation.id,
+        type: "allocation",
+        title: "Allocation created",
+        message: allocation.targetLabel + " - " + Number(allocation.totalAmount || 0).toFixed(2) + " BDT",
+        createdAt: allocation.createdAt || allocation.allocationDate || "",
+        createdAtRaw: allocation.createdAtRaw || allocation.allocationDate || ""
+      });
+    });
+    goalRows.forEach(function (goal) {
+      var updateTime = goal.completed_at || goal.updated_at || goal.created_at || "";
+      items.push({
+        id: "goal-" + goal.id,
+        type: "goal",
+        title: goal.status === "completed" ? "Goal completed" : "Goal updated",
+        message: goal.name + " - " + Number(goal.current_amount || 0).toFixed(2) + " / " + Number(goal.target_amount || 0).toFixed(2) + " BDT",
+        createdAt: formatDisplayDate(updateTime, true),
+        createdAtRaw: updateTime
+      });
+    });
+
+    return items
+      .filter(function (item) { return !!item.createdAtRaw; })
+      .sort(function (a, b) { return new Date(b.createdAtRaw) - new Date(a.createdAtRaw); })
+      .slice(0, 80);
   }
 
   async function getDocuments() {
@@ -2081,6 +2378,7 @@
     markAllRead: markAllRead,
     deleteNotification: deleteNotification,
     generateSmartNotifications: generateSmartNotifications,
+    getActivityLog: getActivityLog,
     getDocuments: getDocuments,
     uploadDocument: uploadDocument,
     deleteDocument: deleteDocument,

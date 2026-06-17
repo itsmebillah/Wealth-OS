@@ -178,7 +178,7 @@ const roi = totalInvested > 0
     }));
 
     // ── NOTIFICATIONS ──
-    const unreadNotif = notifData.filter(n => n[7] === "Unread").length;
+    const unreadNotif = notifData.filter(n => n[6] === "Unread").length;
 
     // ── WALLET LIST ──
     console.log(walletMap);

@@ -1925,6 +1925,8 @@ function addAssetNoteFn(assetId) {
 
 /* ════ NOTIFICATIONS PAGE ════ */
 let _notifData = [];
+let _activityLogData = [];
+let _notifTab = 'alerts';
 function loadNotificationsPage() {
   document.getElementById('notif-list').innerHTML = `<div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Loading...</div>`;
   google.script.run.withSuccessHandler(data => {
@@ -1934,19 +1936,54 @@ function loadNotificationsPage() {
   }).getNotifications();
 }
 
-const NOTIF_ICONS = { Recurring:'fa-arrows-rotate', Goal:'fa-bullseye', Financial:'fa-coins', Asset:'fa-chart-line', System:'fa-gear' };
+const NOTIF_ICONS = { Critical:'fa-triangle-exclamation', Due:'fa-calendar-day', Insight:'fa-lightbulb', Milestone:'fa-trophy', Recurring:'fa-arrows-rotate', Goal:'fa-bullseye', Financial:'fa-coins', Asset:'fa-chart-line', System:'fa-gear' };
+const ACTIVITY_ICONS = { asset:'fa-chart-line', wallet:'fa-wallet', transaction:'fa-receipt', allocation:'fa-layer-group', goal:'fa-bullseye' };
+function setNotificationTab(tab) {
+  _notifTab = tab;
+  document.querySelectorAll('#page-notifications .notif-tab').forEach(btn => btn.classList.toggle('active', btn.dataset.tab === tab));
+  renderNotifications();
+}
+function updateNotificationBadge() {
+  const unread = (_notifData || []).filter(n => n.readStatus === 'Unread').length;
+  const badge = document.getElementById('notif-count');
+  const dot = document.getElementById('notif-dot');
+  if (badge) badge.textContent = unread;
+  if (dot) dot.style.display = unread > 0 ? 'block' : 'none';
+}
 function renderNotifications() {
-  if (!_notifData.length) {
-    document.getElementById('notif-list').innerHTML = emptyStateHTML('fa-bell', 'No notifications yet', 'Smart alerts will appear here as more automation is migrated.', '<button class="btn-secondary btn-sm" onclick="genSmartNotifs()"><i class="fa-solid fa-wand-magic-sparkles"></i> Generate</button>');
+  updateNotificationBadge();
+  const listEl = document.getElementById('notif-list');
+  if (_notifTab === 'activity') {
+    if (!_activityLogData.length) {
+      listEl.innerHTML = emptyStateHTML('fa-clock-rotate-left', 'No activity yet', 'Create assets, wallets, transactions, allocations, or goals to build the log.');
+      return;
+    }
+    listEl.innerHTML = _activityLogData.map(a => `
+      <div class="notif-item activity-item">
+        <div class="notif-icon Activity"><i class="fa-solid ${ACTIVITY_ICONS[a.type]||'fa-clock-rotate-left'}"></i></div>
+        <div class="notif-body">
+          <div class="notif-title">${a.title}</div>
+          <div class="notif-msg">${a.message}</div>
+          <div class="notif-meta">${a.createdAt}</div>
+        </div>
+      </div>`).join('');
     return;
   }
-  document.getElementById('notif-list').innerHTML = _notifData.map(n => `
+  if (!_notifData.length) {
+    listEl.innerHTML = emptyStateHTML('fa-bell', 'No alerts right now', 'Run a portfolio scan to refresh financial health alerts.', '<button class="btn-secondary btn-sm" onclick="genSmartNotifs()"><i class="fa-solid fa-magnifying-glass-chart"></i> Scan Portfolio</button>');
+    return;
+  }
+  listEl.innerHTML = _notifData.map(n => `
     <div class="notif-item ${n.readStatus==='Unread'?'unread':''}">
-      <div class="notif-icon ${n.priority}"><i class="fa-solid ${NOTIF_ICONS[n.type]||'fa-bell'}"></i></div>
+      <div class="notif-icon ${n.category || n.type}"><i class="fa-solid ${NOTIF_ICONS[n.category]||NOTIF_ICONS[n.type]||'fa-bell'}"></i></div>
       <div class="notif-body">
         <div class="notif-title">${n.title}</div>
-        <div class="notif-msg">${n.message}</div>
-        <div class="notif-meta">${n.dueDate ? 'Due: '+new Date(n.dueDate).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}) : n.createdAt} · ${n.priority}</div>
+        <div class="notif-msg">${n.message || ''}</div>
+        <div class="notif-meta">${n.createdAt}${n.dueDate ? ' · Due: '+new Date(n.dueDate).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}) : ''}</div>
+        <div class="notif-card-foot">
+          <span class="notif-category ${n.category || n.type}">${n.category || n.type}</span>
+          <span class="notif-action-label">${n.actionLabel || 'Review'}</span>
+        </div>
       </div>
       <div class="notif-actions">
         ${n.readStatus==='Unread'?`<button class="row-action-btn" onclick="markRead('${n.id}')"><i class="fa-solid fa-check"></i></button>`:''}
@@ -1965,9 +2002,9 @@ function removeNotif(id) {
   google.script.run.withSuccessHandler(r => { if(r.success) loadNotificationsPage(); }).deleteNotification(id);
 }
 function genSmartNotifs() {
-  toast('Generating notifications...','info');
+  toast('Scanning portfolio...','info');
   google.script.run.withSuccessHandler(r => {
-    if (r.success) { toast(`${r.created} new notification(s)`,'success'); loadNotificationsPage(); }
+    if (r.success) { toast(`${r.created} unread alert(s) found`,'success'); loadNotificationsPage(); }
     else toast(r.message||'Failed','error');
   }).generateSmartNotifications();
 }
@@ -2818,15 +2855,19 @@ async function addAssetNoteFn(assetId) {
 
 async function loadNotificationsPage() {
   document.getElementById('notif-list').innerHTML = `<div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Loading...</div>`;
-  const data = await window.wealthData.getNotifications();
+  const [data, activity] = await Promise.all([
+    window.wealthData.getNotifications(),
+    window.wealthData.getActivityLog ? window.wealthData.getActivityLog() : Promise.resolve([])
+  ]);
   if (data.error) { toast(data.error,'error'); return; }
   _notifData = data;
+  _activityLogData = activity && !activity.error ? activity : [];
   renderNotifications();
 }
 
 async function markRead(id) {
   const r = await window.wealthData.markNotificationRead(id);
-  if(r.success) loadNotificationsPage(); else if(r.message) toast(r.message,'error');
+  if(r.success) { await loadNotificationsPage(); _dashData=null; } else if(r.message) toast(r.message,'error');
 }
 async function markAllNotifRead() {
   const r = await window.wealthData.markAllRead();
@@ -2834,12 +2875,12 @@ async function markAllNotifRead() {
 }
 async function removeNotif(id) {
   const r = await window.wealthData.deleteNotification(id);
-  if(r.success) loadNotificationsPage(); else if(r.message) toast(r.message,'error');
+  if(r.success) { await loadNotificationsPage(); _dashData=null; } else if(r.message) toast(r.message,'error');
 }
 async function genSmartNotifs() {
-  toast('Generating notifications...','info');
+  toast('Scanning portfolio...','info');
   const r = await window.wealthData.generateSmartNotifications();
-  if (r.success) { toast(`${r.created} new notification(s)`,'success'); loadNotificationsPage(); }
+  if (r.success) { toast(`${r.created} unread alert(s) found`,'success'); loadNotificationsPage(); _dashData=null; }
   else toast(r.message||'Failed','error');
 }
 

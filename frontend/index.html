@@ -432,9 +432,13 @@
   <div class="page-header-row">
     <h2 class="page-title">Notifications</h2>
     <div class="page-actions">
-      <button class="btn-secondary btn-sm" onclick="genSmartNotifs()"><i class="fa-solid fa-wand-magic-sparkles"></i> Generate</button>
+      <button class="btn-secondary btn-sm" onclick="genSmartNotifs()"><i class="fa-solid fa-magnifying-glass-chart"></i> Scan Portfolio</button>
       <button class="btn-secondary btn-sm" onclick="markAllNotifRead()"><i class="fa-solid fa-check-double"></i> Mark All Read</button>
     </div>
+  </div>
+  <div class="notif-tabs">
+    <button class="notif-tab active" data-tab="alerts" onclick="setNotificationTab('alerts')">Alerts</button>
+    <button class="notif-tab" data-tab="activity" onclick="setNotificationTab('activity')">Activity Log</button>
   </div>
   <div id="notif-list"></div>
 </div>
