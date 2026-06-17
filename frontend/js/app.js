@@ -97,10 +97,16 @@ function bootApp(profile){
 }
 
 /* ════ THEME ════ */
+function updateThemeControl(t){
+  const icon = document.getElementById('settings-theme-icon');
+  const label = document.getElementById('settings-theme-label');
+  if (icon) icon.className = t === 'light' ? 'fa-solid fa-sun' : 'fa-solid fa-moon';
+  if (label) label.textContent = t === 'light' ? 'Light Mode' : 'Dark Mode';
+}
 function applyTheme(t){
   _theme=t;
   document.body.classList.toggle('light-mode',t==='light');
-  document.getElementById('theme-icon').className=t==='light'?'fa-solid fa-sun':'fa-solid fa-moon';
+  updateThemeControl(t);
   sessionStorage.setItem('wos_theme',t);
 }
 function toggleTheme(){
