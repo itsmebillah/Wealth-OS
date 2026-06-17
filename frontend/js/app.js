@@ -425,7 +425,7 @@ function renderDashboard(d) {
         <div class="asset-rank">${i+1}</div>
         <div class="asset-perf-info">
           <div class="asset-perf-name">${a.name}</div>
-          <div class="asset-perf-val">৳ ${fmt(a.currentValue)}</div>
+          <div class="asset-perf-val">Profit: ৳ ${fmt(a.profit)}</div>
         </div>
         <div class="asset-perf-roi" style="color:${a.roi>=0?'#22C55E':'#EF4444'}">${a.roi>=0?'+':''}${parseFloat(a.roi).toFixed(1)}%</div>
       </div>`).join('');

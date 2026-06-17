@@ -1512,20 +1512,46 @@
   }
 
   function buildDashboard(walletRows, walletStats, assets, txnRows, goals) {
+    function toNumber(value) {
+      var num = Number(value || 0);
+      return Number.isFinite(num) ? num : 0;
+    }
+
+    function compareAssetPerformanceDesc(a, b) {
+      var roiDiff = toNumber(b.roi) - toNumber(a.roi);
+      if (roiDiff !== 0) return roiDiff;
+      return toNumber(b.profit) - toNumber(a.profit);
+    }
+
+    function compareAssetPerformanceAsc(a, b) {
+      var roiDiff = toNumber(a.roi) - toNumber(b.roi);
+      if (roiDiff !== 0) return roiDiff;
+      return toNumber(a.profit) - toNumber(b.profit);
+    }
+
     var totalCash = walletRows.reduce(function (sum, wallet) {
       var stats = walletStats[wallet.id] || { balance: 0 };
-      return sum + Number(stats.balance || 0);
+      return sum + toNumber(stats.balance);
     }, 0);
     var totalPortfolio = assets.reduce(function (sum, asset) {
-      return sum + Number(asset.currentValue || 0);
+      return sum + toNumber(asset.currentValue);
     }, 0);
     var totalInvested = assets.reduce(function (sum, asset) {
-      return sum + Number(asset.purchaseValue || 0);
+      return sum + toNumber(asset.purchaseValue);
     }, 0);
     var totalProfit = assets.reduce(function (sum, asset) {
-      return sum + Number(asset.profit || 0);
+      return sum + toNumber(asset.profit);
     }, 0);
-    var roi = totalInvested > 0 ? ((totalProfit / totalInvested) * 100).toFixed(1) : "0.0";
+    var roiAssets = assets.filter(function (asset) {
+      return Number.isFinite(Number(asset.roi));
+    });
+    var roi = roiAssets.length
+      ? (
+        roiAssets.reduce(function (sum, asset) {
+          return sum + toNumber(asset.roi);
+        }, 0) / roiAssets.length
+      ).toFixed(1)
+      : "0.0";
     var passiveIncome = txnRows.reduce(function (sum, txn) {
       if (txn.transaction_type === "dividend" || txn.transaction_type === "interest" || txn.transaction_type === "profit") {
         return sum + Number(txn.amount || 0);
@@ -1587,12 +1613,12 @@
     }
 
     var allocation = assets.reduce(function (acc, asset) {
-      acc[asset.categoryName] = (acc[asset.categoryName] || 0) + Number(asset.currentValue || 0);
+      acc[asset.categoryName] = (acc[asset.categoryName] || 0) + toNumber(asset.currentValue);
       return acc;
     }, {});
 
-    var topAssets = assets.slice().sort(function (a, b) { return Number(b.roi) - Number(a.roi); }).slice(0, 3);
-    var worstAssets = assets.slice().sort(function (a, b) { return Number(a.roi) - Number(b.roi); }).slice(0, 3);
+    var topAssets = assets.slice().sort(compareAssetPerformanceDesc).slice(0, 3);
+    var worstAssets = assets.slice().sort(compareAssetPerformanceAsc).slice(0, 3);
     var recentTxn = txnRows.slice(0, 5).map(function (txn) {
       return {
         id: txn.id,
