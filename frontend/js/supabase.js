@@ -838,16 +838,51 @@
     };
   }
 
+  async function getAssetProfitabilityRows() {
+    var sb = ensureClient();
+    var profile = await getCurrentProfile();
+    if (!profile) return [];
+    var response = await sb.rpc("asset_profitability_snapshot");
+    if (response.error) throw response.error;
+    return response.data || [];
+  }
+
+  function mergeAssetProfitability(asset, profitabilityRow) {
+    if (!profitabilityRow) {
+      asset.directExpense = Number(asset.directExpense || 0);
+      asset.allocatedExpense = Number(asset.allocatedExpense || 0);
+      asset.totalExpense = Number(asset.totalExpense || 0);
+      asset.profit = Number(asset.profit || 0);
+      asset.roi = typeof asset.roi === "string" ? asset.roi : Number(asset.roi || 0).toFixed(1);
+      return asset;
+    }
+
+    asset.directExpense = Number(profitabilityRow.direct_expense || 0);
+    asset.allocatedExpense = Number(profitabilityRow.allocated_expense || 0);
+    asset.totalExpense = Number(profitabilityRow.total_expense || 0);
+    asset.profit = Number(profitabilityRow.profit || 0);
+    asset.roi = Number(profitabilityRow.roi || 0).toFixed(1);
+    return asset;
+  }
+
   async function getAssets() {
     var categories = await getCategories();
     var txnRows = await getTransactionRows();
+    var profitabilityRows = await getAssetProfitabilityRows();
     var categoryMap = categories.reduce(function (acc, row) {
       acc[row.id] = row;
       return acc;
     }, {});
+    var profitabilityMap = profitabilityRows.reduce(function (acc, row) {
+      acc[row.asset_id] = row;
+      return acc;
+    }, {});
 
     return (await getAssetRows()).map(function (assetRow) {
-      return computeAssetMetrics(assetRow, txnRows, categoryMap);
+      return mergeAssetProfitability(
+        computeAssetMetrics(assetRow, txnRows, categoryMap),
+        profitabilityMap[assetRow.id]
+      );
     });
   }
 
@@ -1007,25 +1042,19 @@
   }
 
   async function getAssetDetail(assetId) {
-    var categories = await getCategories();
     var walletRows = await getWalletRows();
     var txnRows = await getTransactionRows();
-    var categoryMap = categories.reduce(function (acc, row) {
-      acc[row.id] = row;
-      return acc;
-    }, {});
     var walletMap = walletRows.reduce(function (acc, row) {
       acc[row.id] = row.name;
       return acc;
     }, {});
-    var assetRows = await getAssetRows();
-    var assetRow = assetRows.find(function (row) { return row.id === assetId; });
+    var assets = await getAssets();
+    var asset = assets.find(function (row) { return row.id === assetId; });
 
-    if (!assetRow) {
+    if (!asset) {
       return { error: "Asset not found" };
     }
 
-    var asset = computeAssetMetrics(assetRow, txnRows, categoryMap);
     asset.fundingWalletName = asset.fundingWalletId ? (walletMap[asset.fundingWalletId] || "") : "";
     asset.custodyWalletName = asset.custodyWalletId ? (walletMap[asset.custodyWalletId] || "") : "";
     var transactions = txnRows
