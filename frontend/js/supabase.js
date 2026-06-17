@@ -1226,6 +1226,66 @@
     return { success: true, id: response.data.id };
   }
 
+  async function createAllocatedExpense(payload) {
+    var sb = ensureClient();
+    var profile = await getCurrentProfile();
+    if (!profile) throw new Error("You must be signed in.");
+    if (!payload) throw new Error("Allocated expense payload is required.");
+
+    var targetScope = String(payload.targetScope || "asset_type").toLowerCase();
+    if (targetScope !== "asset_type") {
+      throw new Error("Phase 12.1 supports asset_type target scope only.");
+    }
+
+    var allocationMethod = String(payload.allocationMethod || "equal").toLowerCase();
+    if (allocationMethod !== "equal" && allocationMethod !== "value_based") {
+      throw new Error("Supported allocation methods are equal and value_based.");
+    }
+
+    if (!payload.assetTypeId) {
+      throw new Error("Allocated expense workflow requires asset type.");
+    }
+
+    if (!payload.walletId) {
+      throw new Error("Allocated expense workflow requires source wallet.");
+    }
+
+    var transactionType = TRANSACTION_TYPE_LOOKUP[payload.transactionType] || String(payload.transactionType || "expense").toLowerCase();
+    if (transactionType !== "expense" && transactionType !== "maintenance_fee") {
+      throw new Error("Allocated expense source transaction type must be expense or maintenance_fee.");
+    }
+
+    var amount = Number(payload.amount || 0);
+    var fee = Number(payload.fee || 0);
+    var tax = Number(payload.tax || 0);
+    if (amount < 0 || fee < 0 || tax < 0) {
+      throw new Error("Amount, fee, and tax must be greater than or equal to zero.");
+    }
+
+    var response = await sb.rpc("create_allocated_expense", {
+      p_asset_type_id: payload.assetTypeId,
+      p_wallet_id: payload.walletId,
+      p_transaction_date: payload.transactionDate || toIsoDate(new Date()),
+      p_amount: amount,
+      p_fee: fee,
+      p_tax: tax,
+      p_description: payload.description || "",
+      p_reference_no: payload.referenceNo || "",
+      p_allocation_method: allocationMethod,
+      p_source_transaction_type: transactionType
+    });
+    if (response.error) throw response.error;
+
+    var row = Array.isArray(response.data) ? response.data[0] : response.data;
+    return {
+      success: true,
+      transactionId: row ? row.source_transaction_id : null,
+      allocationId: row ? row.allocation_id : null,
+      allocatedAssetCount: row ? Number(row.allocated_asset_count || 0) : 0,
+      allocatedTotalAmount: row ? Number(row.allocated_total_amount || 0) : 0
+    };
+  }
+
   async function deleteTransaction(id) {
     var sb = ensureClient();
     var response = await sb.from("transactions").delete().eq("id", id);
@@ -1699,6 +1759,7 @@
     getTransactionTypes: getTransactionTypes,
     getTransactions: getTransactions,
     addTransaction: addTransaction,
+    createAllocatedExpense: createAllocatedExpense,
     deleteTransaction: deleteTransaction,
     addWallet: addWallet,
     getGoals: getGoals,
