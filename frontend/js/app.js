@@ -1839,8 +1839,11 @@ function openAssetDetail(assetId) {
 function renderAssetDetail(d) {
   const a = d.asset;
   document.getElementById('ad-title').textContent = a.name;
-  const profit = (a.currentValue - a.purchaseValue);
-  const roi = a.purchaseValue > 0 ? ((profit / a.purchaseValue) * 100).toFixed(1) : 0;
+  const directExpense = Number(a.directExpense || 0);
+  const allocatedExpense = Number(a.allocatedExpense || 0);
+  const totalExpense = Number(a.totalExpense || 0);
+  const profit = Number(a.profit || 0);
+  const roi = Number(a.roi || 0);
   const positionRows = a.isMarketAsset ? `
       <div class="report-list-item"><span>Quantity</span><span>${a.quantity}</span></div>
       <div class="report-list-item"><span>Unit Cost</span><span>BDT ${fmt(a.unitCost || 0)}</span></div>
@@ -1851,17 +1854,22 @@ function renderAssetDetail(d) {
     <div class="ad-stat-row">
       <div class="ad-stat"><div class="ad-stat-val">BDT ${fmt(a.currentValue)}</div><div class="ad-stat-label">Current Value</div></div>
       <div class="ad-stat"><div class="ad-stat-val">BDT ${fmt(a.purchaseValue)}</div><div class="ad-stat-label">Purchase Value</div></div>
-      <div class="ad-stat"><div class="ad-stat-val" style="color:${profit >= 0 ? '#22C55E' : '#EF4444'}">BDT ${fmt(profit)}</div><div class="ad-stat-label">Unrealized P/L</div></div>
-      <div class="ad-stat"><div class="ad-stat-val" style="color:${roi >= 0 ? '#22C55E' : '#EF4444'}">${roi}%</div><div class="ad-stat-label">ROI</div></div>
+      <div class="ad-stat"><div class="ad-stat-val">BDT ${fmt(totalExpense)}</div><div class="ad-stat-label">Total Expense</div></div>
+      <div class="ad-stat"><div class="ad-stat-val" style="color:${profit >= 0 ? '#22C55E' : '#EF4444'}">BDT ${fmt(profit)}</div><div class="ad-stat-label">Profit</div></div>
+      <div class="ad-stat"><div class="ad-stat-val" style="color:${roi >= 0 ? '#22C55E' : '#EF4444'}">${roi.toFixed(1)}%</div><div class="ad-stat-label">ROI</div></div>
     </div>
     <div class="card-panel" style="margin-bottom:16px;padding:16px;">
       <div class="report-list-item"><span>Acquisition Mode</span><span>${a.acquisitionMode || 'imported'}</span></div>
       <div class="report-list-item"><span>Funding Wallet</span><span>${a.fundingWalletName || 'Not derivable'}</span></div>
       <div class="report-list-item"><span>Custody Wallet</span><span>${a.custodyWalletName || 'Not assigned'}</span></div>
       ${positionRows}
+      <div class="report-list-item"><span>Direct Expense</span><span>BDT ${fmt(directExpense)}</span></div>
+      <div class="report-list-item"><span>Allocated Expense</span><span>BDT ${fmt(allocatedExpense)}</span></div>
+      <div class="report-list-item"><span>Total Expense</span><span>BDT ${fmt(totalExpense)}</span></div>
       <div class="report-list-item"><span>Purchase Value</span><span>BDT ${fmt(a.purchaseValue)}</span></div>
       <div class="report-list-item"><span>Current Value</span><span>BDT ${fmt(a.currentValue)}</span></div>
-      <div class="report-list-item"><span>Unrealized Profit/Loss</span><span style="color:${profit >= 0 ? '#22C55E' : '#EF4444'}">BDT ${fmt(profit)}</span></div>
+      <div class="report-list-item"><span>Profit</span><span style="color:${profit >= 0 ? '#22C55E' : '#EF4444'}">BDT ${fmt(profit)}</span></div>
+      <div class="report-list-item"><span>ROI</span><span style="color:${roi >= 0 ? '#22C55E' : '#EF4444'}">${roi.toFixed(1)}%</span></div>
     </div>
     <div class="ad-tabs">
       <div class="ad-tab active" onclick="adTab(this,'transactions')">Transactions</div>
@@ -2265,7 +2273,7 @@ function renderAnalytics(d) {
     ? d.ranking.map((a,i)=>`
       <div class="rank-item">
         <div class="rank-num">${i+1}</div>
-        <div class="rank-info"><div class="rank-name">${a.name}</div><div class="rank-sub">${a.category} · ৳${fmt(a.value)}</div></div>
+        <div class="rank-info"><div class="rank-name">${a.name}</div><div class="rank-sub">${a.category} · Profit ৳${fmt(a.value)}</div></div>
         <div class="rank-val" style="color:${a.roi>=0?'#22C55E':'#EF4444'}">${a.roi>=0?'+':''}${a.roi}%</div>
       </div>`).join('')
     : emptyStateHTML('fa-chart-bar', 'No asset ranking yet', 'Add assets to compare performance here.', '<button class="btn-secondary btn-sm" onclick="openAssetForm(\'\')"><i class="fa-solid fa-plus"></i> Add Asset</button>');
