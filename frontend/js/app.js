@@ -1993,7 +1993,7 @@ function loadNotificationsPage() {
 }
 
 const NOTIF_ICONS = { Critical:'fa-triangle-exclamation', Due:'fa-calendar-day', Insight:'fa-lightbulb', Milestone:'fa-trophy', Recurring:'fa-arrows-rotate', Goal:'fa-bullseye', Financial:'fa-coins', Asset:'fa-chart-line', System:'fa-gear' };
-const ACTIVITY_ICONS = { asset:'fa-chart-line', wallet:'fa-wallet', transaction:'fa-receipt', allocation:'fa-layer-group', goal:'fa-bullseye' };
+const ACTIVITY_ICONS = { asset:'fa-chart-line', wallet:'fa-wallet', transaction:'fa-receipt', allocation:'fa-layer-group', goal:'fa-bullseye', recurring:'fa-arrows-rotate' };
 function openNotificationsCenter(tab) {
   if (tab) _notifTab = tab;
   showPage('notifications');
@@ -2052,6 +2052,16 @@ async function handleRoutedAction(item) {
   }
   if (actionType === 'transaction' && targetId) {
     await openTransactionView(targetId);
+    return;
+  }
+  if (actionType === 'recurring_rule' && targetId) {
+    showPage('recurring');
+    setTimeout(() => openRuleForm(targetId), 120);
+    return;
+  }
+  if (actionType === 'run_recurring' && targetId) {
+    showPage('recurring');
+    setTimeout(() => runRuleOnce(targetId), 180);
     return;
   }
   if (actionType === 'allocation') {
@@ -3009,6 +3019,10 @@ async function loadRecurringPage() {
 async function openRuleForm(id) {
   try {
     await prepareRuleFormSelects();
+    if (id && !_recurringRules.find(r => r.id === id)) {
+      _recurringRules = await window.wealthData.getRecurringRules();
+      renderRules(_recurringRules);
+    }
     const rule = id ? _recurringRules.find(r => r.id === id) : null;
     document.getElementById('rule-modal-title').textContent = rule ? 'Edit Recurring Rule' : 'Add Recurring Rule';
     document.getElementById('rule-id').value = rule ? rule.id : '';
@@ -3105,6 +3119,10 @@ async function saveRule() {
 }
 
 async function runRuleOnce(id) {
+  if (id && !_recurringRules.find(r => r.id === id)) {
+    _recurringRules = await window.wealthData.getRecurringRules();
+    renderRules(_recurringRules);
+  }
   const rule = _recurringRules.find(r => r.id === id);
   if (!rule) return;
   if (!confirm(`Run ${rule.name} for ${rule.nextRunDisplay || 'the next due date'}?`)) return;

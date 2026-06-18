@@ -1895,9 +1895,27 @@
     try {
       var response = await sb
         .from("recurring_rules")
-        .select("id, name, transaction_type, amount, next_run_date, status, created_at")
+        .select("id, name, rule_type, transaction_type, amount, frequency, next_run_date, last_run_date, status, created_at, updated_at")
         .eq("user_id", profile.id)
         .order("next_run_date", { ascending: true });
+      if (response.error) return [];
+      return response.data || [];
+    } catch (error) {
+      return [];
+    }
+  }
+
+  async function getRecurringRuleRunRows(limit) {
+    var sb = ensureClient();
+    var profile = await getCurrentProfile();
+    if (!profile) return [];
+    try {
+      var response = await sb
+        .from("recurring_rule_runs")
+        .select("id, rule_id, scheduled_for, run_mode, run_status, transaction_id, allocation_id, error_message, created_at")
+        .eq("user_id", profile.id)
+        .order("created_at", { ascending: false })
+        .limit(Math.max(1, Number(limit || 25)));
       if (response.error) return [];
       return response.data || [];
     } catch (error) {
@@ -1932,6 +1950,11 @@
     var goals = await getGoals();
     var walletStats = computeWalletStats(walletRows, txnRows);
     var rules = await getRecurringRuleRows();
+    var recurringRuns = await getRecurringRuleRunRows(25);
+    var ruleMap = rules.reduce(function (acc, rule) {
+      acc[rule.id] = rule;
+      return acc;
+    }, {});
     var now = new Date();
     var notifications = [];
     var totalCash = 0;
@@ -2038,20 +2061,87 @@
     });
 
     rules.forEach(function (rule) {
-      if (String(rule.status || "").toLowerCase() !== "active") return;
+      var ruleStatus = String(rule.status || "").toLowerCase();
+      if (ruleStatus === "paused") {
+        notifications.push(buildNotification(
+          "recurring-paused-" + rule.id,
+          "Insight",
+          rule.name + " is paused",
+          "Recurring rule is paused and will not generate transactions until resumed.",
+          "View Rule",
+          rule.updated_at || rule.created_at || now,
+          null,
+          { type: "recurring_rule", targetId: rule.id, fallbackPage: "recurring" }
+        ));
+        return;
+      }
+      if (ruleStatus === "active" && rule.updated_at && rule.created_at && new Date(rule.updated_at) > new Date(rule.created_at)) {
+        notifications.push(buildNotification(
+          "recurring-resumed-" + rule.id,
+          "Insight",
+          rule.name + " has been resumed",
+          "Recurring rule is active and ready to generate transactions.",
+          "View Rule",
+          rule.updated_at,
+          null,
+          { type: "recurring_rule", targetId: rule.id, fallbackPage: "recurring" }
+        ));
+      }
+      if (ruleStatus !== "active") return;
       var nextRun = rule.next_run_date ? new Date(rule.next_run_date) : null;
       if (!nextRun || Number.isNaN(nextRun.getTime())) return;
       var dueIn = daysBetween(now, nextRun);
-      if (dueIn >= 0 && dueIn <= 7) {
+      if (dueIn === 0) {
         notifications.push(buildNotification(
-          "recurring-due-" + rule.id,
-          dueIn <= 2 ? "Due" : "Insight",
-          rule.name + " is due soon",
-          "Recurring " + displayTransactionType(rule.transaction_type) + " of " + Number(rule.amount || 0).toFixed(2) + " BDT is due in " + dueIn + " day" + (dueIn === 1 ? "" : "s") + ".",
-          "Open Transactions",
+          "recurring-due-today-" + rule.id,
+          "Due",
+          rule.name + " is due today",
+          "Recurring " + displayTransactionType(rule.transaction_type) + " of " + Number(rule.amount || 0).toFixed(2) + " BDT is due today.",
+          "Run Now",
           now,
           nextRun,
-          { type: "page", targetId: "transactions" }
+          { type: "run_recurring", targetId: rule.id, dueDate: toIsoDate(nextRun), fallbackPage: "recurring" }
+        ));
+      } else if (dueIn === 1) {
+        notifications.push(buildNotification(
+          "recurring-due-tomorrow-" + rule.id,
+          "Insight",
+          rule.name + " is due tomorrow",
+          "Recurring " + displayTransactionType(rule.transaction_type) + " of " + Number(rule.amount || 0).toFixed(2) + " BDT is due tomorrow.",
+          "View Rule",
+          now,
+          nextRun,
+          { type: "recurring_rule", targetId: rule.id, fallbackPage: "recurring" }
+        ));
+      }
+    });
+
+    recurringRuns.forEach(function (run) {
+      var rule = ruleMap[run.rule_id] || {};
+      var ruleName = rule.name || "Recurring rule";
+      if (run.run_status === "generated") {
+        notifications.push(buildNotification(
+          "recurring-generated-" + run.id,
+          "Milestone",
+          ruleName + " generated a transaction",
+          "Recurring run for " + formatDisplayDate(run.scheduled_for, false) + " completed successfully.",
+          run.transaction_id ? "View Transaction" : "View Rule",
+          run.created_at || now,
+          run.scheduled_for,
+          run.transaction_id
+            ? { type: "transaction", targetId: run.transaction_id, fallbackPage: "transactions" }
+            : { type: "recurring_rule", targetId: run.rule_id, fallbackPage: "recurring" }
+        ));
+      } else if (run.run_status === "failed") {
+        notifications.push(buildNotification(
+          "recurring-failed-" + run.id,
+          "Critical",
+          ruleName + " failed to generate",
+          run.error_message || "Recurring run failed. Review the rule before running again.",
+          "View Rule",
+          run.created_at || now,
+          run.scheduled_for,
+          { type: "recurring_rule", targetId: run.rule_id, fallbackPage: "recurring" }
         ));
       }
     });
@@ -2113,6 +2203,12 @@
     var assetRows = await getAssetRows();
     var txnRows = await getTransactionRows();
     var goalRows = await getGoalRows();
+    var recurringRules = await getRecurringRuleRows();
+    var recurringRuns = await getRecurringRuleRunRows(25);
+    var recurringRuleMap = recurringRules.reduce(function (acc, rule) {
+      acc[rule.id] = rule;
+      return acc;
+    }, {});
     var allocations = [];
     try {
       allocations = await getAllocatedExpenseHistory(25);
@@ -2181,6 +2277,52 @@
         targetId: "goals",
         createdAt: formatDisplayDate(updateTime, true),
         createdAtRaw: updateTime
+      });
+    });
+    recurringRules.forEach(function (rule) {
+      var status = String(rule.status || "active").toLowerCase();
+      items.push({
+        id: "recurring-created-" + rule.id,
+        type: "recurring",
+        title: "Recurring rule created",
+        message: rule.name + " - " + displayTransactionType(rule.transaction_type),
+        actionType: "recurring_rule",
+        targetId: rule.id,
+        createdAt: formatDisplayDate(rule.created_at, true),
+        createdAtRaw: rule.created_at || ""
+      });
+
+      if (rule.updated_at && rule.created_at && new Date(rule.updated_at) > new Date(rule.created_at)) {
+        var title = "Recurring rule updated";
+        if (status === "paused") title = "Recurring rule paused";
+        if (status === "active") title = "Recurring rule resumed";
+        if (status === "archived") title = "Recurring rule archived";
+        items.push({
+          id: "recurring-status-" + rule.id,
+          type: "recurring",
+          title: title,
+          message: rule.name + " - " + displayTransactionType(rule.transaction_type),
+          actionType: "recurring_rule",
+          targetId: rule.id,
+          createdAt: formatDisplayDate(rule.updated_at, true),
+          createdAtRaw: rule.updated_at || ""
+        });
+      }
+    });
+    recurringRuns.forEach(function (run) {
+      if (run.run_status !== "generated") return;
+      var rule = recurringRuleMap[run.rule_id] || {};
+      items.push({
+        id: "recurring-run-" + run.id,
+        type: "recurring",
+        title: "Recurring transaction generated",
+        message: (rule.name || "Recurring rule") + " - " + formatDisplayDate(run.scheduled_for, false),
+        actionType: run.transaction_id ? "transaction" : "recurring_rule",
+        targetId: run.transaction_id || run.rule_id,
+        sourceTransactionId: run.transaction_id || "",
+        allocationId: run.allocation_id || "",
+        createdAt: formatDisplayDate(run.created_at, true),
+        createdAtRaw: run.created_at || ""
       });
     });
 
