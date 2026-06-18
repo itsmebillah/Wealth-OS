@@ -100,6 +100,10 @@
         <span class="nav-icon"><i class="fa-solid fa-file-chart-column"></i></span>
         <span class="nav-label">Reports</span>
       </a>
+      <a class="nav-item" onclick="showPage('exports')">
+        <span class="nav-icon"><i class="fa-solid fa-file-export"></i></span>
+        <span class="nav-label">Export Center</span>
+      </a>
 
       <div class="nav-section-label">Management</div>
       <a class="nav-item" onclick="showPage('recurring')">
@@ -404,8 +408,13 @@
   <div id="report-content">
     <div class="empty-state"><i class="fa-solid fa-file-chart-column"></i>Select a month and click Generate</div>
   </div>
+</div>
 
-  <div id="export-center" style="margin-top:24px;"></div>
+<div class="page" id="page-exports">
+  <div class="page-header-row">
+    <h2 class="page-title">Export Center</h2>
+  </div>
+  <div id="export-center"></div>
 </div>
       
 <div class="page" id="page-recurring">

@@ -157,6 +157,7 @@ function showPage(name) {
   if (name === 'notifications') loadNotificationsPage();
   if (name === 'documents') loadDocumentsPage();
   if (name === 'reports') loadReportsPage();
+  if (name === 'exports') loadExportCenterPage();
 }
 
 /* ════ FAB ════ */
@@ -2771,7 +2772,6 @@ function loadReportsPage() {
     const yr = new Date().getFullYear();
     yearSel.innerHTML = [yr,yr-1,yr-2].map(y=>`<option value="${y}">${y}</option>`).join('');
   }
-  renderComingSoon('export-center', 'exports');
   loadMonthlyReport();
 }
 
@@ -3779,7 +3779,80 @@ async function loadMonthlyReport() {
 }
 
 async function downloadBackup(type) {
-  showComingSoon('exports');
+  await downloadExport(type);
+}
+
+const EXPORT_CENTER_ITEMS = [
+  { type: 'transactions_csv', title: 'Transactions CSV', description: 'Transaction ledger with dates, wallets, assets, references, fees, and tax.', icon: 'fa-receipt', group: 'Exports' },
+  { type: 'assets_csv', title: 'Assets CSV', description: 'Portfolio holdings, categories, values, risk, tags, and notes.', icon: 'fa-coins', group: 'Exports' },
+  { type: 'wallets_csv', title: 'Wallets CSV', description: 'Wallet balances, account types, notes, and status.', icon: 'fa-wallet', group: 'Exports' },
+  { type: 'budgets_csv', title: 'Budgets CSV', description: 'Budget periods, scopes, amounts, thresholds, and status.', icon: 'fa-scale-balanced', group: 'Exports' },
+  { type: 'recurring_rules_csv', title: 'Recurring Rules CSV', description: 'Recurring rule configuration, frequency, next run, and allocation settings.', icon: 'fa-arrows-rotate', group: 'Exports' },
+  { type: 'full_json_backup', title: 'Full JSON Backup', description: 'Complete Wealth OS data backup for recovery and portability.', icon: 'fa-database', group: 'Backup' },
+  { type: 'net_worth_snapshot', title: 'Net Worth Snapshot', description: 'Cash, portfolio value, goals, and top-level net worth summary.', icon: 'fa-chart-pie', group: 'Reports' },
+  { type: 'budget_summary', title: 'Budget Summary', description: 'Monthly and yearly budget utilization summary.', icon: 'fa-chart-column', group: 'Reports' },
+  { type: 'profitability_summary', title: 'Profitability Summary', description: 'Asset profitability, ROI, income, and expense summary.', icon: 'fa-arrow-trend-up', group: 'Reports' }
+];
+
+function loadExportCenterPage() {
+  renderExportCenter();
+}
+
+function renderExportCenter() {
+  const target = document.getElementById('export-center');
+  if (!target) return;
+  const groups = ['Exports', 'Backup', 'Reports'];
+  target.innerHTML = `
+    <div class="export-hero">
+      <div>
+        <div class="export-kicker">Phase 18.0</div>
+        <div class="export-title">Backup and export your Wealth OS data</div>
+        <div class="export-copy">Download clean CSV files, a full JSON backup, and report snapshots from the data already in your workspace.</div>
+      </div>
+      <button class="btn-primary export-primary" onclick="downloadExport('full_json_backup')"><i class="fa-solid fa-database"></i> Full Backup</button>
+    </div>
+    ${groups.map(group => `
+      <section class="export-section">
+        <div class="export-section-title">${group}</div>
+        <div class="export-grid">
+          ${EXPORT_CENTER_ITEMS.filter(item => item.group === group).map(item => `
+            <div class="export-card">
+              <div class="export-card-top">
+                <div class="export-icon"><i class="fa-solid ${item.icon}"></i></div>
+                <div>
+                  <div class="export-card-title">${item.title}</div>
+                  <div class="export-card-copy">${item.description}</div>
+                </div>
+              </div>
+              <button class="btn-secondary export-download" onclick="downloadExport('${item.type}')">
+                <i class="fa-solid fa-download"></i> Download
+              </button>
+            </div>`).join('')}
+        </div>
+      </section>`).join('')}`;
+}
+
+function triggerDownload(filename, content, mimeType) {
+  const blob = new Blob([content], { type: mimeType || 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename || 'wealth-os-export.txt';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function downloadExport(type) {
+  try {
+    toast('Preparing export...', 'info');
+    const file = await window.wealthData.exportData(type);
+    triggerDownload(file.filename, file.content, file.mimeType);
+    toast('Export downloaded', 'success');
+  } catch (error) {
+    toast(error && error.message ? error.message : 'Export failed', 'error');
+  }
 }
 
 async function loadAnalytics(days, btn) {

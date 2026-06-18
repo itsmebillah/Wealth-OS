@@ -155,6 +155,37 @@
       .join(" ");
   }
 
+  function compactDateTime() {
+    return new Date().toISOString().replace(/[:.]/g, "-");
+  }
+
+  function csvEscape(value) {
+    if (value == null) return "";
+    var text = Array.isArray(value) ? value.join(", ") : String(value);
+    if (/[",\r\n]/.test(text)) return '"' + text.replace(/"/g, '""') + '"';
+    return text;
+  }
+
+  function rowsToCSV(rows, columns) {
+    rows = rows || [];
+    columns = columns || [];
+    var header = columns.map(function (column) { return csvEscape(column.label); }).join(",");
+    var body = rows.map(function (row) {
+      return columns.map(function (column) {
+        return csvEscape(typeof column.value === "function" ? column.value(row) : row[column.key]);
+      }).join(",");
+    });
+    return [header].concat(body).join("\r\n");
+  }
+
+  function exportFile(filename, content, mimeType) {
+    return {
+      filename: filename,
+      content: content,
+      mimeType: mimeType || "text/plain;charset=utf-8"
+    };
+  }
+
   function displayStatus(value) {
     return STATUS_LABELS[value] || titleCase(value);
   }
@@ -2776,11 +2807,205 @@
   }
 
   async function exportFullBackupJSON() {
-    return pendingResult("Exports migration is still pending.");
+    return exportData("full_json_backup");
   }
 
   async function exportTransactionsCSV() {
-    return pendingResult("Exports migration is still pending.");
+    return exportData("transactions_csv");
+  }
+
+  async function exportData(type) {
+    type = String(type || "").toLowerCase();
+    var stamp = compactDateTime();
+
+    if (type === "transactions_csv") {
+      var txnRows = await getTransactionRows();
+      var walletRows = await getWalletRows();
+      var assetRows = await getAssetRows();
+      var walletMap = walletRows.reduce(function (acc, row) { acc[row.id] = row.name; return acc; }, {});
+      var assetMap = assetRows.reduce(function (acc, row) { acc[row.id] = row.name; return acc; }, {});
+      return exportFile("wealth-os-transactions-" + stamp + ".csv", rowsToCSV(txnRows, [
+        { label: "ID", key: "id" },
+        { label: "Date", key: "transaction_date" },
+        { label: "Type", value: function (row) { return displayTransactionType(row.transaction_type); } },
+        { label: "Wallet", value: function (row) { return walletMap[row.wallet_id] || ""; } },
+        { label: "To Wallet", value: function (row) { return walletMap[row.to_wallet_id] || ""; } },
+        { label: "Asset", value: function (row) { return assetMap[row.asset_id] || ""; } },
+        { label: "Amount", key: "amount" },
+        { label: "Fee", key: "fee" },
+        { label: "Tax", key: "tax" },
+        { label: "Reference No", key: "reference_no" },
+        { label: "Description", key: "description" },
+        { label: "Created At", key: "created_at" }
+      ]), "text/csv;charset=utf-8");
+    }
+
+    if (type === "assets_csv") {
+      var assets = await getAssets();
+      return exportFile("wealth-os-assets-" + stamp + ".csv", rowsToCSV(assets, [
+        { label: "ID", key: "id" },
+        { label: "Name", key: "name" },
+        { label: "Category", key: "categoryName" },
+        { label: "Status", key: "status" },
+        { label: "Risk", key: "riskLevel" },
+        { label: "Purchase Date", key: "purchaseDate" },
+        { label: "Invested Amount", key: "purchaseValue" },
+        { label: "Current Value", key: "currentValue" },
+        { label: "Profit", key: "profit" },
+        { label: "ROI", key: "roi" },
+        { label: "Tags", key: "tags" },
+        { label: "Notes", key: "notes" }
+      ]), "text/csv;charset=utf-8");
+    }
+
+    if (type === "wallets_csv") {
+      var wallets = await getWalletsDetailed();
+      return exportFile("wealth-os-wallets-" + stamp + ".csv", rowsToCSV(wallets, [
+        { label: "ID", key: "id" },
+        { label: "Name", key: "name" },
+        { label: "Type", key: "type" },
+        { label: "Cash Balance", key: "cashBalance" },
+        { label: "Held Asset Value", key: "custodyCurrentValue" },
+        { label: "Total Exposure", key: "totalEconomicValue" },
+        { label: "Currency", key: "currency" },
+        { label: "Status", key: "status" },
+        { label: "Notes", key: "notes" }
+      ]), "text/csv;charset=utf-8");
+    }
+
+    if (type === "budgets_csv") {
+      var budgetRows = await getBudgetActivityRows();
+      var periodMap = (budgetRows.periods || []).reduce(function (acc, period) { acc[period.id] = period; return acc; }, {});
+      return exportFile("wealth-os-budgets-" + stamp + ".csv", rowsToCSV(budgetRows.lines || [], [
+        { label: "ID", key: "id" },
+        { label: "Period Type", value: function (row) { return (periodMap[row.budget_period_id] || {}).period_type || ""; } },
+        { label: "Period Start", value: function (row) { return (periodMap[row.budget_period_id] || {}).period_start || ""; } },
+        { label: "Period End", value: function (row) { return (periodMap[row.budget_period_id] || {}).period_end || ""; } },
+        { label: "Budget Name", value: function (row) { return (periodMap[row.budget_period_id] || {}).name || ""; } },
+        { label: "Scope", key: "scope_type" },
+        { label: "Scope Key", key: "scope_key" },
+        { label: "Direction", key: "direction" },
+        { label: "Budget Amount", key: "budget_amount" },
+        { label: "Alert Threshold %", key: "alert_threshold_pct" },
+        { label: "Status", key: "status" },
+        { label: "Notes", key: "notes" }
+      ]), "text/csv;charset=utf-8");
+    }
+
+    if (type === "recurring_rules_csv") {
+      var rules = await getRecurringRules();
+      return exportFile("wealth-os-recurring-rules-" + stamp + ".csv", rowsToCSV(rules, [
+        { label: "ID", key: "id" },
+        { label: "Name", key: "name" },
+        { label: "Rule Type", key: "ruleTypeLabel" },
+        { label: "Transaction Type", key: "transactionType" },
+        { label: "Amount", key: "amount" },
+        { label: "Fee", key: "fee" },
+        { label: "Tax", key: "tax" },
+        { label: "Frequency", key: "frequency" },
+        { label: "Interval Count", key: "intervalCount" },
+        { label: "Start Date", key: "startDate" },
+        { label: "End Date", key: "endDate" },
+        { label: "Next Run Date", key: "nextRunDate" },
+        { label: "Last Run Date", key: "lastRunDate" },
+        { label: "Status", key: "status" },
+        { label: "Allocation Enabled", key: "allocationEnabled" },
+        { label: "Allocation Method", key: "allocationMethod" },
+        { label: "Description Template", key: "descriptionTemplate" }
+      ]), "text/csv;charset=utf-8");
+    }
+
+    if (type === "net_worth_snapshot") {
+      var dashboard = await getDashboardData();
+      var snapshot = {
+        exportedAt: new Date().toISOString(),
+        netWorth: dashboard.kpi ? dashboard.kpi.netWorth : 0,
+        totalCash: dashboard.kpi ? dashboard.kpi.totalCash : 0,
+        totalPortfolio: dashboard.kpi ? dashboard.kpi.totalPortfolio : 0,
+        totalInvested: dashboard.kpi ? dashboard.kpi.totalInvested : 0,
+        totalProfit: dashboard.kpi ? dashboard.kpi.totalProfit : 0,
+        roi: dashboard.kpi ? dashboard.kpi.roi : 0,
+        allocation: dashboard.allocation || {},
+        wallets: dashboard.wallets || [],
+        topAssets: dashboard.topAssets || [],
+        worstAssets: dashboard.worstAssets || [],
+        goals: dashboard.goals || []
+      };
+      return exportFile("wealth-os-net-worth-snapshot-" + stamp + ".json", JSON.stringify(snapshot, null, 2), "application/json;charset=utf-8");
+    }
+
+    if (type === "budget_summary") {
+      var monthly = [];
+      var yearly = [];
+      var monthlySummary = null;
+      var yearlySummary = null;
+      try {
+        monthly = await getBudgetTracking("monthly");
+        yearly = await getBudgetTracking("yearly");
+        monthlySummary = await getBudgetTrackingSummary("monthly");
+        yearlySummary = await getBudgetTrackingSummary("yearly");
+      } catch (error) {
+        monthly = [];
+        yearly = [];
+      }
+      return exportFile("wealth-os-budget-summary-" + stamp + ".json", JSON.stringify({
+        exportedAt: new Date().toISOString(),
+        monthlySummary: monthlySummary,
+        yearlySummary: yearlySummary,
+        monthly: monthly,
+        yearly: yearly
+      }, null, 2), "application/json;charset=utf-8");
+    }
+
+    if (type === "profitability_summary") {
+      var assetList = await getAssets();
+      var analytics = await getAnalyticsData();
+      return exportFile("wealth-os-profitability-summary-" + stamp + ".json", JSON.stringify({
+        exportedAt: new Date().toISOString(),
+        profitabilityScore: analytics.health ? analytics.health.profitability : null,
+        ranking: analytics.ranking || [],
+        assets: assetList.map(function (asset) {
+          return {
+            id: asset.id,
+            name: asset.name,
+            categoryName: asset.categoryName,
+            currentValue: asset.currentValue,
+            investedAmount: asset.purchaseValue,
+            directExpense: asset.directExpense,
+            allocatedExpense: asset.allocatedExpense,
+            totalExpense: asset.totalExpense,
+            profit: asset.profit,
+            roi: asset.roi
+          };
+        })
+      }, null, 2), "application/json;charset=utf-8");
+    }
+
+    if (type === "full_json_backup") {
+      var backupWalletRows = await getWalletRows();
+      var backupAssetRows = await getAssetRows();
+      var backupTxnRows = await getTransactionRows();
+      var backupGoalRows = await getGoalRows();
+      var backupRules = await getRecurringRules();
+      var backupBudgetRows = await getBudgetActivityRows();
+      var backupNotifications = await getNotifications();
+      var backupActivity = await getActivityLog();
+      return exportFile("wealth-os-full-backup-" + stamp + ".json", JSON.stringify({
+        exportedAt: new Date().toISOString(),
+        schema: "wealth-os-client-backup-v1",
+        wallets: backupWalletRows,
+        assets: backupAssetRows,
+        transactions: backupTxnRows,
+        goals: backupGoalRows,
+        recurringRules: backupRules,
+        budgetPeriods: backupBudgetRows.periods || [],
+        budgetLines: backupBudgetRows.lines || [],
+        notifications: backupNotifications || [],
+        activityLog: backupActivity || []
+      }, null, 2), "application/json;charset=utf-8");
+    }
+
+    throw new Error("Unsupported export type: " + type);
   }
 
   async function getAnalyticsData() {
@@ -2982,6 +3207,7 @@
     uploadDocument: uploadDocument,
     deleteDocument: deleteDocument,
     generateMonthlyReport: generateMonthlyReport,
+    exportData: exportData,
     exportFullBackupJSON: exportFullBackupJSON,
     exportTransactionsCSV: exportTransactionsCSV,
     getAnalyticsData: getAnalyticsData
