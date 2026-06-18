@@ -74,6 +74,7 @@ order by routine_name, privilege_type;
 select
   public.budget_status_for_values(100, 25, 75, 25, 80) as healthy_status,
   public.budget_status_for_values(100, 80, 20, 80, 80) as warning_status,
+  public.budget_status_for_values(100, 100, 0, 100, 80) as fully_used_exceeded_status,
   public.budget_status_for_values(100, 125, -25, 125, 80) as exceeded_status,
   public.budget_status_for_values(0, 10, -10, 100, 80) as zero_budget_exceeded_status;
 

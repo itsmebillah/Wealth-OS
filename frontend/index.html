@@ -92,6 +92,10 @@
         <span class="nav-icon"><i class="fa-solid fa-bullseye"></i></span>
         <span class="nav-label">Goals</span>
       </a>
+      <a class="nav-item" onclick="showPage('budget')">
+        <span class="nav-icon"><i class="fa-solid fa-scale-balanced"></i></span>
+        <span class="nav-label">Budget</span>
+      </a>
       <a class="nav-item" onclick="showPage('reports')">
         <span class="nav-icon"><i class="fa-solid fa-file-chart-column"></i></span>
         <span class="nav-label">Reports</span>
@@ -370,6 +374,21 @@
     <button class="btn-primary btn-sm" onclick="openGoalForm()"><i class="fa-solid fa-plus"></i> Add Goal</button>
   </div>
   <div id="goals-page-grid" class="goals-page-grid"></div>
+</div>
+
+<div class="page" id="page-budget">
+  <div class="page-header-row">
+    <h2 class="page-title">Budget</h2>
+    <div class="page-actions">
+      <div class="panel-filters">
+        <button class="filter-btn active" id="budget-period-monthly" onclick="setBudgetPeriod('monthly', this)">Monthly</button>
+        <button class="filter-btn" id="budget-period-yearly" onclick="setBudgetPeriod('yearly', this)">Yearly</button>
+      </div>
+      <button class="btn-primary btn-sm" onclick="openBudgetForm()"><i class="fa-solid fa-plus"></i> Add Budget</button>
+    </div>
+  </div>
+  <div id="budget-summary"></div>
+  <div id="budget-content"></div>
 </div>
 
 <div class="page" id="page-reports">
@@ -875,6 +894,68 @@
     <div class="modal-footer">
       <button class="btn-secondary" onclick="closeModal('modal-add-rule')">Cancel</button>
       <button class="btn-primary" id="save-rule-btn" onclick="saveRule()">Save Rule</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-add-budget">
+  <div class="modal" style="max-width:720px;">
+    <div class="modal-header">
+      <h3 id="budget-modal-title">Add Budget</h3>
+      <button class="modal-close" onclick="closeModal('modal-add-budget')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="budget-line-id">
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Budget Name</label>
+          <input class="form-input" id="budget-name" placeholder="e.g. July household budget">
+        </div>
+        <div class="form-group">
+          <label>Budget Scope</label>
+          <select class="form-input" id="budget-scope" onchange="updateBudgetScopeUI()">
+            <option value="overall">Overall Budget</option>
+            <option value="category">Category Budget</option>
+            <option value="asset_type">Asset Type Budget</option>
+            <option value="wallet">Wallet Budget</option>
+          </select>
+        </div>
+        <div class="form-group" id="budget-category-group">
+          <label>Category</label>
+          <select class="form-input" id="budget-category"></select>
+        </div>
+        <div class="form-group" id="budget-asset-type-group">
+          <label>Asset Type</label>
+          <select class="form-input" id="budget-asset-type"></select>
+        </div>
+        <div class="form-group" id="budget-wallet-group">
+          <label>Wallet</label>
+          <select class="form-input" id="budget-wallet"></select>
+        </div>
+        <div class="form-group">
+          <label>Budget Amount (BDT)</label>
+          <input class="form-input" type="number" min="0" id="budget-amount" placeholder="0">
+        </div>
+        <div class="form-group">
+          <label>Period</label>
+          <select class="form-input" id="budget-period">
+            <option value="monthly">Monthly</option>
+            <option value="yearly">Yearly</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Start Date</label>
+          <input class="form-input" type="date" id="budget-start">
+        </div>
+        <div class="form-group">
+          <label>End Date</label>
+          <input class="form-input" type="date" id="budget-end" disabled>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" onclick="closeModal('modal-add-budget')">Cancel</button>
+      <button class="btn-primary" id="save-budget-btn" onclick="saveBudget()">Save Budget</button>
     </div>
   </div>
 </div>

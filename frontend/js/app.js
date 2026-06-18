@@ -151,6 +151,7 @@ function showPage(name) {
   if (name === 'transactions') loadTransactionsPage();
   if (name === 'wallets') loadWalletsPage();
   if (name === 'goals') loadGoalsPage();
+  if (name === 'budget') loadBudgetPage();
   if (name === 'recurring') loadRecurringPage();
   if (name === 'analytics') loadAnalyticsPage();
   if (name === 'notifications') loadNotificationsPage();
@@ -1843,6 +1844,327 @@ function saveGoal() {
       _dashData = null;
     } else toast(r.message||'Failed','error');
   })[fn](payload);
+}
+
+/* ════ BUDGET PAGE ════ */
+let _budgetPeriodType = 'monthly';
+let _budgetTracking = [];
+let _budgetSummary = null;
+let _budgetMeta = { periods: [], lines: [] };
+
+function budgetStatusBadge(status) {
+  const normalized = String(status || 'healthy').toLowerCase();
+  return `<span class="budget-status ${normalized}">${normalized.charAt(0).toUpperCase() + normalized.slice(1)}</span>`;
+}
+
+function budgetScopeLabel(scope) {
+  const labels = {
+    overall: 'Overall Budget',
+    category: 'Category Budget',
+    asset_type: 'Asset Type Budget',
+    wallet: 'Wallet Budget'
+  };
+  return labels[scope] || scope || 'Budget';
+}
+
+function budgetCategoryValue(label) {
+  return String(label || '').trim().toLowerCase().replace(/\s+/g, '_');
+}
+
+function budgetDateDisplay(value) {
+  if (!value) return '';
+  return new Date(value).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+function localDateString(date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function normalizedBudgetPeriodStart(periodType, startValue) {
+  const d = new Date(startValue + 'T00:00:00');
+  if (periodType === 'yearly') return `${d.getFullYear()}-01-01`;
+  return localDateString(new Date(d.getFullYear(), d.getMonth(), 1));
+}
+
+function budgetLineMeta(id) {
+  return (_budgetMeta.lines || []).find(line => line.id === id) || null;
+}
+
+function budgetPeriodMeta(id) {
+  return (_budgetMeta.periods || []).find(period => period.id === id) || null;
+}
+
+function syncBudgetPeriodButtons() {
+  document.querySelectorAll('#page-budget .filter-btn').forEach(btn => btn.classList.remove('active'));
+  const active = document.getElementById(`budget-period-${_budgetPeriodType}`);
+  if (active) active.classList.add('active');
+}
+
+async function setBudgetPeriod(periodType, btn) {
+  _budgetPeriodType = periodType === 'yearly' ? 'yearly' : 'monthly';
+  if (btn) {
+    document.querySelectorAll('#page-budget .filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+  await loadBudgetPage();
+}
+
+async function loadBudgetPage() {
+  const summaryEl = document.getElementById('budget-summary');
+  const contentEl = document.getElementById('budget-content');
+  if (!summaryEl || !contentEl) return;
+  syncBudgetPeriodButtons();
+  summaryEl.innerHTML = '';
+  contentEl.innerHTML = `<div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Loading budgets...</div>`;
+  try {
+    const [tracking, summary, meta] = await Promise.all([
+      window.wealthData.getBudgetTracking(_budgetPeriodType),
+      window.wealthData.getBudgetTrackingSummary(_budgetPeriodType),
+      window.wealthData.getBudgetMetadata(_budgetPeriodType)
+    ]);
+    _budgetTracking = tracking || [];
+    _budgetSummary = summary || null;
+    _budgetMeta = meta || { periods: [], lines: [] };
+    renderBudgetPage();
+  } catch (error) {
+    contentEl.innerHTML = emptyStateHTML('fa-triangle-exclamation', 'Unable to load budgets', error && error.message ? error.message : 'Please try again.');
+  }
+}
+
+function renderBudgetPage() {
+  const summaryEl = document.getElementById('budget-summary');
+  const contentEl = document.getElementById('budget-content');
+  if (!_budgetTracking.length) {
+    summaryEl.innerHTML = '';
+    contentEl.innerHTML = emptyStateHTML(
+      'fa-scale-balanced',
+      'No budgets yet',
+      'Create monthly or yearly budgets for overall spend, transaction categories, asset types, or wallets.',
+      '<button class="btn-primary btn-sm" onclick="openBudgetForm()"><i class="fa-solid fa-plus"></i> Add Budget</button>'
+    );
+    return;
+  }
+
+  const summary = _budgetSummary || {};
+  summaryEl.innerHTML = `
+    <div class="budget-summary-grid">
+      <div class="budget-summary-card">
+        <span>Budget Amount</span>
+        <strong>${fmtCurrency(summary.totalBudgetAmount || 0)}</strong>
+      </div>
+      <div class="budget-summary-card">
+        <span>Actual Amount</span>
+        <strong>${fmtCurrency(summary.totalActualAmount || 0)}</strong>
+      </div>
+      <div class="budget-summary-card ${Number(summary.totalRemainingAmount || 0) < 0 ? 'danger' : ''}">
+        <span>Remaining Amount</span>
+        <strong>${fmtCurrency(summary.totalRemainingAmount || 0)}</strong>
+      </div>
+      <div class="budget-summary-card">
+        <span>Utilization</span>
+        <strong>${Number(summary.averageUtilizationPercent || 0).toFixed(1)}%</strong>
+        ${budgetStatusBadge(summary.budgetStatus || 'healthy')}
+      </div>
+    </div>`;
+
+  const groups = [
+    ['overall', 'Overall Budget'],
+    ['category', 'Category Budgets'],
+    ['asset_type', 'Asset Type Budgets'],
+    ['wallet', 'Wallet Budgets']
+  ];
+  contentEl.innerHTML = groups.map(([scope, title]) => {
+    const rows = _budgetTracking.filter(row => row.scopeType === scope);
+    if (!rows.length) return '';
+    return `
+      <section class="budget-section">
+        <div class="budget-section-title">${title}</div>
+        <div class="budget-card-grid">
+          ${rows.map(renderBudgetCard).join('')}
+        </div>
+      </section>`;
+  }).join('');
+}
+
+function renderBudgetCard(row) {
+  const remaining = Number(row.remainingAmount || 0);
+  const utilization = Math.max(0, Number(row.utilizationPercent || 0));
+  const barWidth = Math.min(100, utilization);
+  const period = budgetPeriodMeta(row.budgetPeriodId);
+  const rangeText = row.periodStart && row.periodEnd
+    ? `${budgetDateDisplay(row.periodStart)} - ${budgetDateDisplay(row.periodEnd)}`
+    : '';
+  return `
+    <div class="budget-card budget-${row.budgetStatus}">
+      <div class="budget-card-top">
+        <div>
+          <div class="budget-card-name">${row.scopeLabel || budgetScopeLabel(row.scopeType)}</div>
+          <div class="budget-card-meta">${budgetScopeLabel(row.scopeType)}${period && period.name ? ` · ${period.name}` : ''}</div>
+        </div>
+        ${budgetStatusBadge(row.budgetStatus)}
+      </div>
+      <div class="budget-amount-row">
+        <div><span>Budget</span><strong>${fmtCurrency(row.budgetAmount || 0)}</strong></div>
+        <div><span>Actual</span><strong>${fmtCurrency(row.actualAmount || 0)}</strong></div>
+        <div><span>Remaining</span><strong class="${remaining < 0 ? 'amt-neg' : 'amt-pos'}">${fmtCurrency(remaining)}</strong></div>
+      </div>
+      <div class="budget-progress">
+        <div class="budget-progress-fill ${row.budgetStatus}" style="width:${barWidth}%"></div>
+      </div>
+      <div class="budget-card-footer">
+        <span>${utilization.toFixed(1)}% used${rangeText ? ` · ${rangeText}` : ''}</span>
+        <div class="budget-card-actions">
+          <button class="row-action-btn" title="Edit" onclick="openBudgetForm('${row.budgetLineId}')"><i class="fa-solid fa-pen"></i></button>
+          <button class="row-action-btn" title="Archive" onclick="archiveBudget('${row.budgetLineId}')"><i class="fa-solid fa-box-archive"></i></button>
+        </div>
+      </div>
+    </div>`;
+}
+
+async function prepareBudgetFormSelects() {
+  if (!_txnTypes.length) _txnTypes = await window.wealthData.getTransactionTypes();
+  if (!_categories.length) _categories = await window.wealthData.getCategories();
+  if (!_wallets.length) await loadWalletsForSelects();
+
+  document.getElementById('budget-category').innerHTML = _txnTypes
+    .map(type => `<option value="${budgetCategoryValue(type)}">${type}</option>`)
+    .join('');
+  document.getElementById('budget-asset-type').innerHTML = _categories.length
+    ? _categories.map(type => `<option value="${type.id}">${type.name}</option>`).join('')
+    : '<option value="">No asset types</option>';
+  document.getElementById('budget-wallet').innerHTML = _wallets.length
+    ? _wallets.map(wallet => `<option value="${wallet.id}">${wallet.name}</option>`).join('')
+    : '<option value="">No wallets</option>';
+}
+
+function updateBudgetScopeUI() {
+  const scope = document.getElementById('budget-scope').value;
+  document.getElementById('budget-category-group').style.display = scope === 'category' ? 'block' : 'none';
+  document.getElementById('budget-asset-type-group').style.display = scope === 'asset_type' ? 'block' : 'none';
+  document.getElementById('budget-wallet-group').style.display = scope === 'wallet' ? 'block' : 'none';
+}
+
+function updateBudgetEndDate() {
+  const startEl = document.getElementById('budget-start');
+  const endEl = document.getElementById('budget-end');
+  const period = document.getElementById('budget-period').value;
+  if (!startEl.value) {
+    endEl.value = '';
+    return;
+  }
+  const start = new Date(startEl.value + 'T00:00:00');
+  if (period === 'yearly') {
+    endEl.value = `${start.getFullYear()}-12-31`;
+  } else {
+    const end = new Date(start.getFullYear(), start.getMonth() + 1, 0);
+    endEl.value = localDateString(end);
+  }
+}
+
+async function openBudgetForm(lineId = '') {
+  try {
+    await prepareBudgetFormSelects();
+    const line = lineId ? budgetLineMeta(lineId) : null;
+    const period = line ? budgetPeriodMeta(line.budget_period_id) : null;
+    document.getElementById('budget-modal-title').textContent = line ? 'Edit Budget' : 'Add Budget';
+    document.getElementById('budget-line-id').value = line ? line.id : '';
+    document.getElementById('budget-name').value = period ? (period.name || '') : '';
+    document.getElementById('budget-scope').value = line ? line.scope_type : 'overall';
+    document.getElementById('budget-category').value = line && line.scope_key ? line.scope_key : (document.getElementById('budget-category').value || '');
+    document.getElementById('budget-asset-type').value = line && line.asset_type_id ? line.asset_type_id : (document.getElementById('budget-asset-type').value || '');
+    document.getElementById('budget-wallet').value = line && line.wallet_id ? line.wallet_id : (document.getElementById('budget-wallet').value || '');
+    document.getElementById('budget-amount').value = line ? Number(line.budget_amount || 0) : '';
+    document.getElementById('budget-period').value = period ? period.period_type : _budgetPeriodType;
+    document.getElementById('budget-start').value = period ? period.period_start : new Date().toISOString().split('T')[0];
+    document.getElementById('budget-period').onchange = updateBudgetEndDate;
+    document.getElementById('budget-start').onchange = updateBudgetEndDate;
+    updateBudgetScopeUI();
+    updateBudgetEndDate();
+    openModal('modal-add-budget');
+  } catch (error) {
+    toast(error && error.message ? error.message : 'Failed to prepare budget form', 'error');
+  }
+}
+
+function budgetPayloadFromForm() {
+  const scope = document.getElementById('budget-scope').value;
+  return {
+    name: document.getElementById('budget-name').value.trim(),
+    scopeType: scope,
+    scopeKey: scope === 'category' ? document.getElementById('budget-category').value : '',
+    assetTypeId: scope === 'asset_type' ? document.getElementById('budget-asset-type').value : '',
+    walletId: scope === 'wallet' ? document.getElementById('budget-wallet').value : '',
+    budgetAmount: Number(document.getElementById('budget-amount').value || 0),
+    periodType: document.getElementById('budget-period').value,
+    periodStart: document.getElementById('budget-start').value,
+    direction: 'expense',
+    alertThresholdPct: 80
+  };
+}
+
+function budgetScopeChanged(original, payload, targetPeriodStart, targetPeriodType) {
+  if (!original) return false;
+  const period = budgetPeriodMeta(original.budget_period_id);
+  if (!period) return true;
+  if (period.period_type !== targetPeriodType) return true;
+  if (period.period_start !== targetPeriodStart) return true;
+  if (original.scope_type !== payload.scopeType) return true;
+  if ((original.scope_key || '') !== (payload.scopeKey || '')) return true;
+  if ((original.asset_type_id || '') !== (payload.assetTypeId || '')) return true;
+  if ((original.wallet_id || '') !== (payload.walletId || '')) return true;
+  return false;
+}
+
+async function saveBudget() {
+  const lineId = document.getElementById('budget-line-id').value;
+  const original = lineId ? budgetLineMeta(lineId) : null;
+  const payload = budgetPayloadFromForm();
+  if (!payload.name) return toast('Budget name required', 'error');
+  if (!(payload.budgetAmount >= 0)) return toast('Enter a valid budget amount', 'error');
+  if (!payload.periodStart) return toast('Start date required', 'error');
+  if (payload.scopeType === 'asset_type' && !payload.assetTypeId) return toast('Select an asset type', 'error');
+  if (payload.scopeType === 'wallet' && !payload.walletId) return toast('Select a wallet', 'error');
+  if (payload.scopeType === 'category' && !payload.scopeKey) return toast('Select a category', 'error');
+
+  const targetPeriodStart = normalizedBudgetPeriodStart(payload.periodType, payload.periodStart);
+  if (original && budgetScopeChanged(original, payload, targetPeriodStart, payload.periodType)) {
+    payload.replaceBudgetLineId = original.id;
+  }
+
+  const btn = document.getElementById('save-budget-btn');
+  btn.disabled = true;
+  btn.textContent = 'Saving...';
+  try {
+    const result = await window.wealthData.saveBudgetLine(payload);
+    btn.disabled = false;
+    btn.textContent = 'Save Budget';
+    if (result.success) {
+      toast(lineId ? 'Budget updated' : 'Budget created', 'success');
+      closeModal('modal-add-budget');
+      _budgetPeriodType = payload.periodType;
+      await loadBudgetPage();
+    }
+  } catch (error) {
+    btn.disabled = false;
+    btn.textContent = 'Save Budget';
+    toast(error && error.message ? error.message : 'Failed to save budget', 'error');
+  }
+}
+
+async function archiveBudget(lineId) {
+  if (!confirm('Archive this budget?')) return;
+  try {
+    const result = await window.wealthData.archiveBudgetLine(lineId);
+    if (result.success) {
+      toast('Budget archived', 'success');
+      await loadBudgetPage();
+    }
+  } catch (error) {
+    toast(error && error.message ? error.message : 'Failed to archive budget', 'error');
+  }
 }
 
 /* ════ RECURRING PAGE ════ */

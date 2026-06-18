@@ -44,6 +44,7 @@ set search_path = public
 as $$
   select case
     when coalesce(p_remaining_amount, 0) < 0 then 'exceeded'
+    when coalesce(p_utilization_percent, 0) >= 100 then 'exceeded'
     when coalesce(p_budget_amount, 0) = 0 and coalesce(p_actual_amount, 0) > 0 then 'exceeded'
     when coalesce(p_utilization_percent, 0) >= coalesce(p_alert_threshold_pct, 80) then 'warning'
     else 'healthy'
