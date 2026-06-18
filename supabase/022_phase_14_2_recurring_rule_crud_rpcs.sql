@@ -22,37 +22,6 @@ begin
   end if;
 end $$;
 
-do $$
-begin
-  if not exists (
-    select 1
-    from pg_type t
-    join pg_namespace n on n.oid = t.typnamespace
-    where n.nspname = 'public'
-      and t.typname = 'transaction_type'
-  ) then
-    raise exception 'Phase 14.2 requires public.transaction_type';
-  end if;
-
-  alter type public.transaction_type add value if not exists 'deposit';
-  alter type public.transaction_type add value if not exists 'withdrawal';
-  alter type public.transaction_type add value if not exists 'transfer';
-  alter type public.transaction_type add value if not exists 'buy';
-  alter type public.transaction_type add value if not exists 'sell';
-  alter type public.transaction_type add value if not exists 'dividend';
-  alter type public.transaction_type add value if not exists 'interest';
-  alter type public.transaction_type add value if not exists 'expense';
-  alter type public.transaction_type add value if not exists 'income';
-  alter type public.transaction_type add value if not exists 'maintenance_fee';
-  alter type public.transaction_type add value if not exists 'profit';
-  alter type public.transaction_type add value if not exists 'adjustment';
-  alter type public.transaction_type add value if not exists 'valuation_update';
-  alter type public.transaction_type add value if not exists 'bonus_share';
-  alter type public.transaction_type add value if not exists 'rights_share';
-  alter type public.transaction_type add value if not exists 'asset_purchase';
-  alter type public.transaction_type add value if not exists 'asset_sale';
-end $$;
-
 create or replace function public.is_supported_recurring_transaction_type(p_transaction_type text)
 returns boolean
 language sql
@@ -61,21 +30,21 @@ set search_path = public
 as $$
   select lower(trim(coalesce(p_transaction_type, ''))) in (
     'deposit',
+    'expense',
+    'profit',
+    'bonus_share',
+    'rights_share',
+    'asset_purchase',
     'withdrawal',
     'transfer',
     'buy',
     'sell',
     'dividend',
     'interest',
-    'expense',
     'income',
     'maintenance_fee',
-    'profit',
     'adjustment',
     'valuation_update',
-    'bonus_share',
-    'rights_share',
-    'asset_purchase',
     'asset_sale'
   );
 $$;
@@ -395,7 +364,7 @@ begin
     v_user_id,
     v_name,
     v_rule_type,
-    v_transaction_type::public.transaction_type,
+    v_transaction_type,
     v_amount,
     v_fee,
     v_tax,
@@ -570,7 +539,7 @@ begin
   set
     name = v_name,
     rule_type = v_rule_type,
-    transaction_type = v_transaction_type::public.transaction_type,
+    transaction_type = v_transaction_type,
     amount = v_amount,
     fee = v_fee,
     tax = v_tax,

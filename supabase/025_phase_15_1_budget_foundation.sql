@@ -529,14 +529,24 @@ begin
       raise exception 'scope_key is required for category budgets';
     end if;
 
-    if not exists (
-      select 1
-      from pg_enum e
-      join pg_type t on t.oid = e.enumtypid
-      join pg_namespace n on n.oid = t.typnamespace
-      where n.nspname = 'public'
-        and t.typname = 'transaction_type'
-        and e.enumlabel = v_scope_key
+    if v_scope_key not in (
+      'asset_purchase',
+      'bonus_share',
+      'deposit',
+      'expense',
+      'profit',
+      'rights_share',
+      'withdrawal',
+      'transfer',
+      'buy',
+      'sell',
+      'dividend',
+      'interest',
+      'income',
+      'maintenance_fee',
+      'adjustment',
+      'valuation_update',
+      'asset_sale'
     ) then
       raise exception 'Unsupported budget category transaction type: %', v_scope_key;
     end if;

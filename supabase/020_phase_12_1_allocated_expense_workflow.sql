@@ -189,7 +189,7 @@ begin
     p_wallet_id,
     null,
     p_transaction_date,
-    v_source_transaction_type::public.transaction_type,
+    v_source_transaction_type,
     v_amount,
     v_fee,
     v_tax,

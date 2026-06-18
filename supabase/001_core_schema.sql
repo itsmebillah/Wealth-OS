@@ -55,27 +55,6 @@ begin
     create type public.goal_status as enum ('active', 'completed', 'cancelled');
   end if;
 
-  if not exists (select 1 from pg_type where typname = 'transaction_type') then
-    create type public.transaction_type as enum (
-      'deposit',
-      'withdrawal',
-      'transfer',
-      'buy',
-      'sell',
-      'dividend',
-      'interest',
-      'expense',
-      'income',
-      'maintenance_fee',
-      'profit',
-      'adjustment',
-      'valuation_update',
-      'bonus_share',
-      'rights_share',
-      'asset_purchase',
-      'asset_sale'
-    );
-  end if;
 end $$;
 
 -- ============================================================================
@@ -218,7 +197,7 @@ create table if not exists public.transactions (
   to_wallet_id uuid references public.wallets(id) on delete set null,
   asset_id uuid references public.assets(id) on delete set null,
   transaction_date date not null,
-  transaction_type public.transaction_type not null,
+  transaction_type text not null,
   amount numeric(18,2) not null,
   quantity numeric(20,8),
   unit_price numeric(18,8),
@@ -231,6 +210,27 @@ create table if not exists public.transactions (
   constraint transactions_amount_non_negative check (amount >= 0),
   constraint transactions_fee_non_negative check (fee >= 0),
   constraint transactions_tax_non_negative check (tax >= 0),
+  constraint transactions_type_allowed check (
+    transaction_type in (
+      'asset_purchase',
+      'bonus_share',
+      'deposit',
+      'expense',
+      'profit',
+      'rights_share',
+      'withdrawal',
+      'transfer',
+      'buy',
+      'sell',
+      'dividend',
+      'interest',
+      'income',
+      'maintenance_fee',
+      'adjustment',
+      'valuation_update',
+      'asset_sale'
+    )
+  ),
   constraint transactions_transfer_wallets_distinct check (
     to_wallet_id is null or wallet_id is distinct from to_wallet_id
   )
