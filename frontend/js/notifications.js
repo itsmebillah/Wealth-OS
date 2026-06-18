@@ -1,0 +1,316 @@
+/* ════ NOTIFICATIONS PAGE ════ */
+let _notifData = [];
+let _activityLogData = [];
+let _notifTab = 'alerts';
+let _activityFocusId = '';
+let _transactionFocusId = '';
+let _activityFilterType = 'all';
+let _activitySearchTerm = '';
+function loadNotificationsPage() {
+  document.getElementById('notif-list').innerHTML = `<div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Loading...</div>`;
+  google.script.run.withSuccessHandler(data => {
+    if (data.error) { toast(data.error,'error'); return; }
+    _notifData = data;
+    renderNotifications();
+  }).getNotifications();
+}
+
+const NOTIF_ICONS = { Critical:'fa-triangle-exclamation', Due:'fa-calendar-day', Insight:'fa-lightbulb', Milestone:'fa-trophy', Recurring:'fa-arrows-rotate', Goal:'fa-bullseye', Financial:'fa-coins', Asset:'fa-chart-line', Budget:'fa-scale-balanced', System:'fa-gear' };
+const ACTIVITY_ICONS = { asset:'fa-chart-line', wallet:'fa-wallet', transaction:'fa-receipt', allocation:'fa-layer-group', goal:'fa-bullseye', recurring:'fa-arrows-rotate', budget:'fa-scale-balanced' };
+const ACTIVITY_FILTERS = [
+  { type: 'all', label: 'All' },
+  { type: 'asset', label: 'Assets' },
+  { type: 'transaction', label: 'Transactions' },
+  { type: 'allocation', label: 'Allocations' },
+  { type: 'recurring', label: 'Recurring' },
+  { type: 'budget', label: 'Budgets' },
+  { type: 'goal', label: 'Goals' },
+  { type: 'wallet', label: 'Wallets' }
+];
+function openNotificationsCenter(tab) {
+  if (tab) _notifTab = tab;
+  showPage('notifications');
+}
+function setNotificationTab(tab) {
+  _notifTab = tab;
+  document.querySelectorAll('#page-notifications .notif-tab').forEach(btn => btn.classList.toggle('active', btn.dataset.tab === tab));
+  renderNotifications();
+}
+function focusActivityEntry() {
+  if (!_activityFocusId) return;
+  setTimeout(() => {
+    const el = document.querySelector(`[data-activity-id="${_activityFocusId}"]`);
+    if (!el) return;
+    el.classList.add('activity-focus');
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setTimeout(() => el.classList.remove('activity-focus'), 2200);
+    _activityFocusId = '';
+  }, 80);
+}
+async function openTransactionView(transactionId) {
+  _transactionFocusId = transactionId || '';
+  showPage('transactions');
+  const searchEl = document.getElementById('txn-search');
+  if (transactionId && searchEl) searchEl.value = transactionId;
+  if (typeof loadTransactionsList === 'function') await loadTransactionsList();
+}
+function activityTypeLabel(type) {
+  const found = ACTIVITY_FILTERS.find(item => item.type === type);
+  return found ? found.label.replace(/s$/, '') : 'Activity';
+}
+function activityActionHint(item) {
+  const actionType = item.actionType || '';
+  if (actionType === 'allocation') return 'Open source transaction';
+  if (actionType === 'recurring_rule') return item.sourceTransactionId ? 'Open recurring rule' : 'Open rule';
+  if (actionType === 'transaction') return 'Open transaction';
+  if (actionType === 'asset') return 'Open asset';
+  if (actionType === 'wallet') return 'Open wallet';
+  if (actionType === 'goal') return 'Open goal';
+  if (actionType === 'budget') return 'View budget';
+  if (actionType === 'edit_budget') return 'Edit budget';
+  return 'Open';
+}
+function filteredActivityLog() {
+  const term = (_activitySearchTerm || '').trim().toLowerCase();
+  return (_activityLogData || []).filter(item => {
+    const matchesType = _activityFilterType === 'all' || item.type === _activityFilterType;
+    if (!matchesType) return false;
+    if (!term) return true;
+    const haystack = [
+      item.title,
+      item.message,
+      item.type,
+      item.createdAt,
+      item.targetId,
+      item.sourceTransactionId,
+      item.allocationId
+    ].filter(Boolean).join(' ').toLowerCase();
+    return haystack.includes(term);
+  });
+}
+function setActivityFilter(type) {
+  _activityFilterType = type || 'all';
+  renderNotifications();
+}
+function setActivitySearch(value) {
+  _activitySearchTerm = value || '';
+  renderNotifications();
+}
+function inferNotificationAction(item) {
+  const text = `${item.title || ''} ${item.category || ''} ${item.type || ''}`.toLowerCase();
+  if (item.actionType) return item;
+  if (text.includes('allocation')) return Object.assign({}, item, { actionType: 'allocation', targetId: item.targetId || String(item.id || '').replace(/^allocation-/, ''), fallbackPage: 'transactions' });
+  if (text.includes('cash') || text.includes('wallet') || text.includes('balance')) return Object.assign({}, item, { actionType: 'page', targetId: 'wallets' });
+  if (text.includes('goal')) return Object.assign({}, item, { actionType: 'page', targetId: 'goals' });
+  if (text.includes('budget')) return Object.assign({}, item, { actionType: 'budget', targetId: item.targetId || '', fallbackPage: 'budget' });
+  if (text.includes('fixed deposit') || text.includes('matur')) return Object.assign({}, item, { actionType: item.targetId ? 'asset' : 'page', targetId: item.targetId || 'assets' });
+  if (text.includes('recurring') || text.includes('due soon')) return Object.assign({}, item, { actionType: 'page', targetId: 'transactions' });
+  return Object.assign({}, item, { actionType: 'page', targetId: item.fallbackPage || 'notifications' });
+}
+async function handleRoutedAction(item) {
+  if (!item) return;
+  item = inferNotificationAction(item);
+  const actionType = item.actionType || '';
+  const targetId = item.targetId || '';
+  if (actionType === 'page') {
+    showPage(targetId || item.fallbackPage || 'dashboard');
+    return;
+  }
+  if (actionType === 'asset' && targetId) {
+    showPage('assets');
+    setTimeout(() => openAssetDetail(targetId), 80);
+    return;
+  }
+  if (actionType === 'wallet' && targetId) {
+    showPage('wallets');
+    setTimeout(() => openWalletDetail(targetId), 80);
+    return;
+  }
+  if ((actionType === 'goal' || actionType === 'forecast_goal') && targetId) {
+    showPage('goals');
+    setTimeout(async () => {
+      try {
+        if (typeof loadGoalsPage === 'function') await loadGoalsPage();
+        openGoalForm(targetId);
+      } catch (error) {
+        toast(error && error.message ? error.message : 'Unable to open goal', 'error');
+      }
+    }, 120);
+    return;
+  }
+  if (actionType === 'transaction' && targetId) {
+    await openTransactionView(targetId);
+    return;
+  }
+  if (actionType === 'recurring_rule' && targetId) {
+    showPage('recurring');
+    setTimeout(() => openRuleForm(targetId), 120);
+    return;
+  }
+  if (actionType === 'run_recurring' && targetId) {
+    showPage('recurring');
+    setTimeout(() => runRuleOnce(targetId), 180);
+    return;
+  }
+  if (actionType === 'budget') {
+    if (item.periodType) _budgetPeriodType = item.periodType;
+    showPage('budget');
+    await loadBudgetPage();
+    if (targetId) {
+      focusBudgetCard(targetId);
+    }
+    return;
+  }
+  if (actionType === 'edit_budget' && targetId) {
+    if (item.periodType) _budgetPeriodType = item.periodType;
+    showPage('budget');
+    await loadBudgetPage();
+    openBudgetForm(targetId);
+    return;
+  }
+  if (actionType === 'allocation') {
+    const activityId = item.id && String(item.id).indexOf('allocation-') === 0 ? item.id : ('allocation-' + targetId);
+    const activity = (_activityLogData || []).find(a => a.id === activityId);
+    if (activity) {
+      _activityFocusId = activity.id;
+      setNotificationTab('activity');
+      focusActivityEntry();
+      return;
+    }
+    await openTransactionView(item.sourceTransactionId || targetId || '');
+    return;
+  }
+  if (item.fallbackPage) showPage(item.fallbackPage);
+}
+function handleNotificationAction(notificationId) {
+  const item = (_notifData || []).find(n => n.id === notificationId);
+  handleRoutedAction(item);
+}
+function handleActivityAction(activityId) {
+  const item = (_activityLogData || []).find(a => a.id === activityId);
+  if (!item) return;
+  if (item.actionType === 'allocation') {
+    if (item.sourceTransactionId) openTransactionView(item.sourceTransactionId);
+    else toast('Source transaction is not available for this allocation', 'info');
+    return;
+  }
+  handleRoutedAction(item);
+}
+function updateNotificationBadge() {
+  const unread = (_notifData || []).filter(n => n.readStatus === 'Unread').length;
+  const badge = document.getElementById('notif-count');
+  const dot = document.getElementById('notif-dot');
+  if (badge) badge.textContent = unread;
+  if (dot) dot.style.display = unread > 0 ? 'block' : 'none';
+}
+function renderNotifications() {
+  updateNotificationBadge();
+  const listEl = document.getElementById('notif-list');
+  if (_notifTab === 'activity') {
+    if (!_activityLogData.length) {
+      listEl.innerHTML = emptyStateHTML('fa-clock-rotate-left', 'No activity yet', 'Create assets, wallets, transactions, allocations, or goals to build the log.');
+      return;
+    }
+    const activityItems = filteredActivityLog();
+    const toolbar = `
+      <div class="activity-toolbar">
+        <div class="activity-filter-chips">
+          ${ACTIVITY_FILTERS.map(filter => `
+            <button type="button" class="activity-filter-btn ${_activityFilterType === filter.type ? 'active' : ''}" onclick="setActivityFilter('${filter.type}')">${filter.label}</button>
+          `).join('')}
+        </div>
+        <div class="activity-search-wrap">
+          <i class="fa-solid fa-magnifying-glass"></i>
+          <input class="activity-search-input" value="${escapeHTML(_activitySearchTerm)}" placeholder="Search activity" oninput="setActivitySearch(this.value)">
+        </div>
+      </div>`;
+    if (!activityItems.length) {
+      listEl.innerHTML = toolbar + emptyStateHTML('fa-filter', 'No matching activity', 'Adjust the filter or search term to inspect another part of the timeline.');
+      return;
+    }
+    listEl.innerHTML = toolbar + `<div class="activity-timeline">` + activityItems.map(a => `
+      <button type="button" class="notif-item activity-item activity-timeline-item" data-activity-id="${a.id}" onclick="handleActivityAction('${a.id}')">
+        <div class="notif-icon Activity"><i class="fa-solid ${ACTIVITY_ICONS[a.type]||'fa-clock-rotate-left'}"></i></div>
+        <div class="notif-body">
+          <div class="activity-item-head">
+            <div class="notif-title">${escapeHTML(a.title || 'Activity')}</div>
+            <span class="activity-type-pill">${activityTypeLabel(a.type)}</span>
+          </div>
+          <div class="notif-msg">${escapeHTML(a.message || '')}</div>
+          <div class="notif-meta">${escapeHTML(a.createdAt || '')}</div>
+          <div class="activity-route-hint"><i class="fa-solid fa-arrow-up-right-from-square"></i>${activityActionHint(a)}</div>
+        </div>
+      </button>`).join('') + `</div>`;
+    focusActivityEntry();
+    return;
+  }
+  if (!_notifData.length) {
+    listEl.innerHTML = emptyStateHTML('fa-bell', 'No alerts right now', 'Run a portfolio scan to refresh financial health alerts.', '<button class="btn-secondary btn-sm" onclick="genSmartNotifs()"><i class="fa-solid fa-magnifying-glass-chart"></i> Scan Portfolio</button>');
+    return;
+  }
+  listEl.innerHTML = _notifData.map(n => `
+    <div class="notif-item ${n.readStatus==='Unread'?'unread':''}">
+      <div class="notif-icon ${n.category || n.type}"><i class="fa-solid ${NOTIF_ICONS[n.category]||NOTIF_ICONS[n.type]||'fa-bell'}"></i></div>
+      <div class="notif-body">
+        <div class="notif-title">${n.title}</div>
+        <div class="notif-msg">${n.message || ''}</div>
+        <div class="notif-meta">${n.createdAt}${n.dueDate ? ' · Due: '+new Date(n.dueDate).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}) : ''}</div>
+        <div class="notif-card-foot">
+          <span class="notif-category ${n.category || n.type}">${n.category || n.type}</span>
+          <button type="button" class="notif-action-btn" onclick="handleNotificationAction('${n.id}')">${n.actionLabel || 'Review'}</button>
+        </div>
+      </div>
+      <div class="notif-actions">
+        ${n.readStatus==='Unread'?`<button class="row-action-btn" onclick="markRead('${n.id}')"><i class="fa-solid fa-check"></i></button>`:''}
+        <button class="row-action-btn" onclick="removeNotif('${n.id}')"><i class="fa-solid fa-trash"></i></button>
+      </div>
+    </div>`).join('');
+}
+
+function markRead(id) {
+  google.script.run.withSuccessHandler(r => { if(r.success) loadNotificationsPage(); }).markNotificationRead(id);
+}
+function markAllNotifRead() {
+  google.script.run.withSuccessHandler(r => { if(r.success){ toast('All marked read','success'); loadNotificationsPage(); _dashData=null;} }).markAllRead();
+}
+function removeNotif(id) {
+  google.script.run.withSuccessHandler(r => { if(r.success) loadNotificationsPage(); }).deleteNotification(id);
+}
+function genSmartNotifs() {
+  toast('Scanning portfolio...','info');
+  google.script.run.withSuccessHandler(r => {
+    if (r.success) { toast(`${r.created} unread alert(s) found`,'success'); loadNotificationsPage(); }
+    else toast(r.message||'Failed','error');
+  }).generateSmartNotifications();
+}
+
+async function loadNotificationsPage() {
+  document.getElementById('notif-list').innerHTML = `<div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Loading...</div>`;
+  const [data, activity] = await Promise.all([
+    window.wealthData.getNotifications(),
+    window.wealthData.getActivityLog ? window.wealthData.getActivityLog() : Promise.resolve([])
+  ]);
+  if (data.error) { toast(data.error,'error'); return; }
+  _notifData = data;
+  _activityLogData = activity && !activity.error ? activity : [];
+  renderNotifications();
+}
+
+async function markRead(id) {
+  const r = await window.wealthData.markNotificationRead(id);
+  if(r.success) { await loadNotificationsPage(); _dashData=null; } else if(r.message) toast(r.message,'error');
+}
+async function markAllNotifRead() {
+  const r = await window.wealthData.markAllRead();
+  if(r.success){ toast('All marked read','success'); loadNotificationsPage(); _dashData=null;} else if(r.message) toast(r.message,'error');
+}
+async function removeNotif(id) {
+  const r = await window.wealthData.deleteNotification(id);
+  if(r.success) { await loadNotificationsPage(); _dashData=null; } else if(r.message) toast(r.message,'error');
+}
+async function genSmartNotifs() {
+  toast('Scanning portfolio...','info');
+  const r = await window.wealthData.generateSmartNotifications();
+  if (r.success) { toast(`${r.created} unread alert(s) found`,'success'); loadNotificationsPage(); _dashData=null; }
+  else toast(r.message||'Failed','error');
+}
