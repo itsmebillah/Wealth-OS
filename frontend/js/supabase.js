@@ -44,6 +44,7 @@
     asset_sale: "Asset Sale"
   };
   var TRANSACTION_TYPES = Object.keys(TRANSACTION_LABELS);
+  var DOCUMENT_BUCKET = "wealth-documents";
   var TRANSACTION_TYPE_LOOKUP = Object.keys(TRANSACTION_LABELS).reduce(function (acc, key) {
     acc[TRANSACTION_LABELS[key]] = key;
     return acc;
@@ -2680,15 +2681,155 @@
   }
 
   async function getDocuments() {
-    return [];
+    var sb = ensureClient();
+    var profile = await getCurrentProfile();
+    if (!profile) return [];
+
+    var response = await sb
+      .from("documents")
+      .select("id, title, category, linked_entity_type, linked_entity_id, file_name, file_path, mime_type, file_size, notes, created_at, asset_id, document_type")
+      .eq("user_id", profile.id)
+      .order("created_at", { ascending: false });
+    if (response.error) throw response.error;
+
+    var rows = response.data || [];
+    var assetRows = await getAssetRows();
+    var walletRows = await getWalletRows();
+    var goalRows = await getGoalRows();
+    var assetMap = assetRows.reduce(function (acc, row) { acc[row.id] = row.name; return acc; }, {});
+    var walletMap = walletRows.reduce(function (acc, row) { acc[row.id] = row.name; return acc; }, {});
+    var goalMap = goalRows.reduce(function (acc, row) { acc[row.id] = row.name; return acc; }, {});
+
+    return rows.map(function (row) {
+      var linkedType = row.linked_entity_type || (row.asset_id ? "asset" : "general");
+      var linkedId = row.linked_entity_id || row.asset_id || "";
+      var linkedLabel = "";
+      if (linkedType === "asset") linkedLabel = assetMap[linkedId] || "";
+      if (linkedType === "wallet") linkedLabel = walletMap[linkedId] || "";
+      if (linkedType === "goal") linkedLabel = goalMap[linkedId] || "";
+      return {
+        id: row.id,
+        title: row.title || row.file_name || "Untitled Document",
+        category: row.category || row.document_type || "General",
+        linkedEntityType: linkedType,
+        linkedEntityId: linkedId,
+        linkedEntityLabel: linkedLabel,
+        fileName: row.file_name || "",
+        filePath: row.file_path || "",
+        mimeType: row.mime_type || "",
+        fileSize: Number(row.file_size || 0),
+        notes: row.notes || "",
+        uploadDate: formatDisplayDate(row.created_at, false),
+        createdAtRaw: row.created_at || ""
+      };
+    });
   }
 
-  async function uploadDocument() {
-    return pendingResult("Documents migration is still pending.");
+  function sanitizeStorageFileName(name) {
+    return String(name || "document")
+      .replace(/[^a-zA-Z0-9._-]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 120) || "document";
   }
 
-  async function deleteDocument() {
-    return pendingResult("Documents migration is still pending.");
+  async function uploadDocument(file, payload) {
+    var sb = ensureClient();
+    var profile = await getCurrentProfile();
+    if (!profile) throw new Error("You must be signed in.");
+    if (!file) throw new Error("Choose a file to upload.");
+
+    payload = payload || {};
+    var linkedType = ["asset", "wallet", "goal", "general"].indexOf(payload.linkedEntityType) >= 0
+      ? payload.linkedEntityType
+      : "general";
+    var linkedId = linkedType === "general" ? null : (payload.linkedEntityId || null);
+    var documentId = window.crypto && window.crypto.randomUUID ? window.crypto.randomUUID() : String(Date.now());
+    var fileName = sanitizeStorageFileName(file.name);
+    var filePath = profile.id + "/" + documentId + "-" + fileName;
+
+    var uploadResponse = await sb.storage
+      .from(DOCUMENT_BUCKET)
+      .upload(filePath, file, {
+        cacheControl: "3600",
+        upsert: false,
+        contentType: file.type || undefined
+      });
+    if (uploadResponse.error) throw uploadResponse.error;
+
+    var insertResponse = await sb
+      .from("documents")
+      .insert({
+        id: documentId.length === 36 ? documentId : undefined,
+        user_id: profile.id,
+        title: payload.title || file.name,
+        category: payload.category || "General",
+        linked_entity_type: linkedType,
+        linked_entity_id: linkedId,
+        asset_id: linkedType === "asset" ? linkedId : null,
+        file_name: file.name,
+        file_path: filePath,
+        file_url: filePath,
+        document_type: payload.category || "General",
+        mime_type: file.type || "",
+        file_size: file.size || 0,
+        notes: payload.notes || ""
+      })
+      .select("id")
+      .single();
+
+    if (insertResponse.error) {
+      await sb.storage.from(DOCUMENT_BUCKET).remove([filePath]).catch(function () { return null; });
+      throw insertResponse.error;
+    }
+
+    return { success: true, id: insertResponse.data.id, filePath: filePath };
+  }
+
+  async function getDocumentUrl(id, download) {
+    var sb = ensureClient();
+    var profile = await getCurrentProfile();
+    if (!profile) throw new Error("You must be signed in.");
+    var response = await sb
+      .from("documents")
+      .select("id, file_path, file_name")
+      .eq("user_id", profile.id)
+      .eq("id", id)
+      .single();
+    if (response.error) throw response.error;
+    var signed = await sb.storage
+      .from(DOCUMENT_BUCKET)
+      .createSignedUrl(
+        response.data.file_path,
+        60 * 5,
+        download ? { download: response.data.file_name || undefined } : undefined
+      );
+    if (signed.error) throw signed.error;
+    return { success: true, url: signed.data.signedUrl, fileName: response.data.file_name || "document" };
+  }
+
+  async function deleteDocument(id) {
+    var sb = ensureClient();
+    var profile = await getCurrentProfile();
+    if (!profile) throw new Error("You must be signed in.");
+    var response = await sb
+      .from("documents")
+      .select("id, file_path")
+      .eq("user_id", profile.id)
+      .eq("id", id)
+      .single();
+    if (response.error) throw response.error;
+
+    var deleteResponse = await sb
+      .from("documents")
+      .delete()
+      .eq("user_id", profile.id)
+      .eq("id", id);
+    if (deleteResponse.error) throw deleteResponse.error;
+
+    if (response.data && response.data.file_path) {
+      await sb.storage.from(DOCUMENT_BUCKET).remove([response.data.file_path]).catch(function () { return null; });
+    }
+    return { success: true, id: id };
   }
 
   async function generateMonthlyReport(year, month) {
@@ -2988,6 +3129,7 @@
       var backupGoalRows = await getGoalRows();
       var backupRules = await getRecurringRules();
       var backupBudgetRows = await getBudgetActivityRows();
+      var backupDocuments = await getDocuments();
       var backupNotifications = await getNotifications();
       var backupActivity = await getActivityLog();
       return exportFile("wealth-os-full-backup-" + stamp + ".json", JSON.stringify({
@@ -3000,6 +3142,7 @@
         recurringRules: backupRules,
         budgetPeriods: backupBudgetRows.periods || [],
         budgetLines: backupBudgetRows.lines || [],
+        documents: backupDocuments || [],
         notifications: backupNotifications || [],
         activityLog: backupActivity || []
       }, null, 2), "application/json;charset=utf-8");
@@ -3205,6 +3348,7 @@
     getActivityLog: getActivityLog,
     getDocuments: getDocuments,
     uploadDocument: uploadDocument,
+    getDocumentUrl: getDocumentUrl,
     deleteDocument: deleteDocument,
     generateMonthlyReport: generateMonthlyReport,
     exportData: exportData,

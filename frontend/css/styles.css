@@ -1185,7 +1185,9 @@ html,body{height:100%;font-family:'Inter',sans-serif;background:var(--bg);color:
 .doc-link{
   color:var(--primary);text-decoration:none;font-size:12px;
   border:1px solid var(--border2);padding:5px 12px;border-radius:8px;
+  background:transparent;cursor:pointer;font-family:'Inter',sans-serif;
 }
+.doc-link:hover{border-color:var(--primary);background:rgba(99,102,241,.1);}
 
 /* REPORTS */
 .report-hero{

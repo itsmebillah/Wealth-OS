@@ -428,7 +428,17 @@
 </div>
 
 <div class="page" id="page-documents">
-  <div id="documents-coming-soon"></div>
+  <div class="page-header-row">
+    <h2 class="page-title">Documents</h2>
+    <div class="page-actions">
+      <input class="form-input search-sm" id="doc-search" placeholder="Search documents..." oninput="renderDocuments()">
+      <select class="form-input search-sm" id="doc-category-filter" onchange="renderDocuments()">
+        <option value="">All Categories</option>
+      </select>
+      <button class="btn-primary btn-sm" onclick="openDocumentUpload()"><i class="fa-solid fa-upload"></i> Upload</button>
+    </div>
+  </div>
+  <div id="docs-grid" class="docs-grid"></div>
 </div>
 
 <div class="page" id="page-notifications">
@@ -1002,24 +1012,56 @@
     </div>
     <div class="modal-body">
       <div class="form-group">
+        <label>Title</label>
+        <input class="form-input" id="doc-title" placeholder="e.g. Land Deed">
+      </div>
+      <div class="form-group">
         <label>File</label>
         <input class="form-input" type="file" id="doc-file">
       </div>
       <div class="form-grid">
         <div class="form-group">
-          <label>Document Type</label>
+          <label>Category</label>
           <select class="form-input" id="doc-type">
-            <option>Receipt</option><option>Invoice</option><option>Contract</option><option>Photo</option><option>PDF</option><option>Statement</option>
+            <option>Land Deed</option>
+            <option>FD Certificate</option>
+            <option>Bank Statement</option>
+            <option>BO Statement</option>
+            <option>Tax Document</option>
+            <option>Receipt</option>
+            <option>Invoice</option>
+            <option>Contract</option>
+            <option>Photo</option>
+            <option>PDF</option>
+            <option>Statement</option>
+            <option>General</option>
           </select>
         </div>
         <div class="form-group">
-          <label>Link to Asset (optional)</label>
-          <select class="form-input" id="doc-asset"><option value="">&mdash; None &mdash;</option></select>
+          <label>Linked Entity</label>
+          <select class="form-input" id="doc-entity-type" onchange="updateDocumentEntitySelect()">
+            <option value="general">General Document</option>
+            <option value="asset">Asset Document</option>
+            <option value="wallet">Wallet Document</option>
+            <option value="goal">Goal Document</option>
+          </select>
         </div>
+      </div>
+      <div class="form-group" id="doc-entity-group" style="display:none;">
+        <label>Link To</label>
+        <select class="form-input" id="doc-entity-id"></select>
+      </div>
+      <div class="form-group" style="display:none;">
+        <label>Legacy Asset Link</label>
+        <select class="form-input" id="doc-asset"><option value="">&mdash; None &mdash;</option></select>
       </div>
       <div class="form-group">
         <label>Notes</label>
-        <input class="form-input" id="doc-notes" placeholder="Optional">
+        <input class="form-input" id="doc-notes" placeholder="Optional notes">
+      </div>
+      <div class="form-group">
+        <label>Upload Date</label>
+        <input class="form-input" id="doc-upload-date" disabled>
       </div>
     </div>
     <div class="modal-footer">
