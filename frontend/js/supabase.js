@@ -1995,6 +1995,46 @@
     return { periods: periods, lines: linesResponse.data || [] };
   }
 
+  async function getBudgetActivityRows() {
+    var sb = ensureClient();
+    var profile = await getCurrentProfile();
+    if (!profile) return { periods: [], lines: [] };
+    var periodsResponse = await sb
+      .from("budget_periods")
+      .select("id, period_type, period_start, period_end, name, status, created_at, updated_at")
+      .eq("user_id", profile.id)
+      .order("created_at", { ascending: false });
+    if (periodsResponse.error) return { periods: [], lines: [] };
+    var periods = periodsResponse.data || [];
+    var periodIds = periods.map(function (period) { return period.id; });
+    if (!periodIds.length) return { periods: periods, lines: [] };
+    var linesResponse = await sb
+      .from("budget_lines")
+      .select("id, budget_period_id, scope_type, scope_key, asset_type_id, wallet_id, direction, budget_amount, alert_threshold_pct, status, notes, created_at, updated_at")
+      .eq("user_id", profile.id)
+      .in("budget_period_id", periodIds)
+      .order("created_at", { ascending: false });
+    if (linesResponse.error) return { periods: periods, lines: [] };
+    return { periods: periods, lines: linesResponse.data || [] };
+  }
+
+  function budgetScopeLabel(scopeType, scopeLabel) {
+    if (scopeLabel) return scopeLabel;
+    var labels = {
+      overall: "Overall Budget",
+      category: "Category Budget",
+      asset_type: "Asset Type Budget",
+      wallet: "Wallet Budget"
+    };
+    return labels[scopeType] || "Budget";
+  }
+
+  function budgetPeriodLabel(row) {
+    if (!row) return "Budget";
+    return (row.period_type === "yearly" ? "Yearly" : "Monthly") + " budget"
+      + (row.period_start ? " from " + formatDisplayDate(row.period_start, false) : "");
+  }
+
   async function saveBudgetLine(payload) {
     var sb = ensureClient();
     payload = payload || {};
@@ -2084,6 +2124,7 @@
       actionType: action.type || "",
       targetId: action.targetId || "",
       fallbackPage: action.fallbackPage || "",
+      periodType: action.periodType || "",
       dueDate: dueDate ? toIsoDate(dueDate) : "",
       createdAt: formatDisplayDate(createdAt || new Date(), false),
       createdAtRaw: createdAt ? new Date(createdAt).toISOString() : new Date().toISOString(),
@@ -2100,6 +2141,15 @@
     var walletStats = computeWalletStats(walletRows, txnRows);
     var rules = await getRecurringRuleRows();
     var recurringRuns = await getRecurringRuleRunRows(25);
+    var monthlyBudgets = [];
+    var yearlyBudgets = [];
+    try {
+      monthlyBudgets = await getBudgetTracking("monthly");
+      yearlyBudgets = await getBudgetTracking("yearly");
+    } catch (error) {
+      monthlyBudgets = [];
+      yearlyBudgets = [];
+    }
     var ruleMap = rules.reduce(function (acc, rule) {
       acc[rule.id] = rule;
       return acc;
@@ -2295,6 +2345,36 @@
       }
     });
 
+    monthlyBudgets.concat(yearlyBudgets).forEach(function (budget) {
+      var utilization = Number(budget.utilizationPercent || 0);
+      var remaining = Number(budget.remainingAmount || 0);
+      var periodPrefix = budget.periodType === "yearly" ? "Yearly" : "Monthly";
+      var label = budgetScopeLabel(budget.scopeType, budget.scopeLabel);
+      if (utilization >= 100) {
+        notifications.push(buildNotification(
+          "budget-exceeded-" + budget.budgetLineId,
+          "Critical",
+          "Budget Exceeded",
+          label + " has used " + utilization.toFixed(1) + "%. Exceeded by " + Math.abs(remaining).toFixed(2) + " BDT.",
+          "Edit Budget",
+          now,
+          budget.periodEnd || null,
+          { type: "edit_budget", targetId: budget.budgetLineId, fallbackPage: "budget", periodType: budget.periodType }
+        ));
+      } else if (utilization >= 80) {
+        notifications.push(buildNotification(
+          "budget-warning-" + budget.budgetLineId,
+          "Due",
+          "Budget Near Limit",
+          periodPrefix + " " + label + " has used " + utilization.toFixed(1) + "%. Remaining: " + Math.max(remaining, 0).toFixed(2) + " BDT.",
+          "View Budget",
+          now,
+          budget.periodEnd || null,
+          { type: "budget", targetId: budget.budgetLineId, fallbackPage: "budget", periodType: budget.periodType }
+        ));
+      }
+    });
+
     var state = readNotificationState(profile);
     return notifications
       .filter(function (item) { return !(state[item.id] && state[item.id].deleted); })
@@ -2354,8 +2434,19 @@
     var goalRows = await getGoalRows();
     var recurringRules = await getRecurringRuleRows();
     var recurringRuns = await getRecurringRuleRunRows(25);
+    var budgetRows = await getBudgetActivityRows();
+    var budgetTrackingRows = [];
+    try {
+      budgetTrackingRows = (await getBudgetTracking("monthly")).concat(await getBudgetTracking("yearly"));
+    } catch (error) {
+      budgetTrackingRows = [];
+    }
     var recurringRuleMap = recurringRules.reduce(function (acc, rule) {
       acc[rule.id] = rule;
+      return acc;
+    }, {});
+    var budgetPeriodMap = (budgetRows.periods || []).reduce(function (acc, period) {
+      acc[period.id] = period;
       return acc;
     }, {});
     var allocations = [];
@@ -2426,6 +2517,53 @@
         targetId: "goals",
         createdAt: formatDisplayDate(updateTime, true),
         createdAtRaw: updateTime
+      });
+    });
+    (budgetRows.lines || []).forEach(function (line) {
+      var period = budgetPeriodMap[line.budget_period_id] || {};
+      var label = budgetScopeLabel(line.scope_type, line.scope_key ? titleCase(String(line.scope_key).replace(/_/g, " ")) : "");
+      items.push({
+        id: "budget-created-" + line.id,
+        type: "budget",
+        title: "Budget created",
+        message: label + " - " + Number(line.budget_amount || 0).toFixed(2) + " BDT",
+        actionType: "budget",
+        targetId: line.id,
+        periodType: period.period_type || "",
+        createdAt: formatDisplayDate(line.created_at, true),
+        createdAtRaw: line.created_at || ""
+      });
+
+      if (line.updated_at && line.created_at && new Date(line.updated_at) > new Date(line.created_at)) {
+        items.push({
+          id: "budget-updated-" + line.id,
+          type: "budget",
+          title: line.status === "archived" ? "Budget archived" : "Budget updated",
+          message: budgetPeriodLabel(period) + " - " + label,
+          actionType: line.status === "archived" ? "page" : "edit_budget",
+          targetId: line.status === "archived" ? "budget" : line.id,
+          periodType: period.period_type || "",
+          createdAt: formatDisplayDate(line.updated_at, true),
+          createdAtRaw: line.updated_at || ""
+        });
+      }
+    });
+    budgetTrackingRows.forEach(function (budget) {
+      var utilization = Number(budget.utilizationPercent || 0);
+      if (utilization < 80) return;
+      var remaining = Number(budget.remainingAmount || 0);
+      var exceeded = utilization >= 100;
+      items.push({
+        id: (exceeded ? "budget-exceeded-" : "budget-warning-") + budget.budgetLineId,
+        type: "budget",
+        title: exceeded ? "Budget exceeded" : "Budget warning triggered",
+        message: budgetScopeLabel(budget.scopeType, budget.scopeLabel) + " - " + utilization.toFixed(1) + "% used"
+          + (exceeded ? " · Exceeded by " + Math.abs(remaining).toFixed(2) + " BDT" : " · Remaining " + Math.max(remaining, 0).toFixed(2) + " BDT"),
+        actionType: exceeded ? "edit_budget" : "budget",
+        targetId: budget.budgetLineId,
+        periodType: budget.periodType || "",
+        createdAt: formatDisplayDate(new Date(), true),
+        createdAtRaw: new Date().toISOString()
       });
     });
     recurringRules.forEach(function (rule) {

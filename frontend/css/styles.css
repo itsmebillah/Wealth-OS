@@ -556,6 +556,7 @@ html,body{height:100%;font-family:'Inter',sans-serif;background:var(--bg);color:
 }
 .budget-card.budget-warning{border-color:rgba(245,158,11,.45);}
 .budget-card.budget-exceeded{border-color:rgba(239,68,68,.48);}
+.budget-card.budget-card-focus{box-shadow:0 0 0 3px var(--primary-glow);border-color:var(--primary);}
 .budget-card-top,.budget-card-footer{
   display:flex;align-items:flex-start;justify-content:space-between;gap:12px;
 }

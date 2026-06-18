@@ -1998,7 +1998,7 @@ function renderBudgetCard(row) {
     ? `${budgetDateDisplay(row.periodStart)} - ${budgetDateDisplay(row.periodEnd)}`
     : '';
   return `
-    <div class="budget-card budget-${row.budgetStatus}">
+    <div class="budget-card budget-${row.budgetStatus}" data-budget-line-id="${row.budgetLineId}">
       <div class="budget-card-top">
         <div>
           <div class="budget-card-name">${row.scopeLabel || budgetScopeLabel(row.scopeType)}</div>
@@ -2022,6 +2022,15 @@ function renderBudgetCard(row) {
         </div>
       </div>
     </div>`;
+}
+
+function focusBudgetCard(lineId) {
+  if (!lineId) return;
+  const card = document.querySelector(`[data-budget-line-id="${lineId}"]`);
+  if (!card) return;
+  card.classList.add('budget-card-focus');
+  card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  setTimeout(() => card.classList.remove('budget-card-focus'), 2200);
 }
 
 async function prepareBudgetFormSelects() {
@@ -2314,8 +2323,8 @@ function loadNotificationsPage() {
   }).getNotifications();
 }
 
-const NOTIF_ICONS = { Critical:'fa-triangle-exclamation', Due:'fa-calendar-day', Insight:'fa-lightbulb', Milestone:'fa-trophy', Recurring:'fa-arrows-rotate', Goal:'fa-bullseye', Financial:'fa-coins', Asset:'fa-chart-line', System:'fa-gear' };
-const ACTIVITY_ICONS = { asset:'fa-chart-line', wallet:'fa-wallet', transaction:'fa-receipt', allocation:'fa-layer-group', goal:'fa-bullseye', recurring:'fa-arrows-rotate' };
+const NOTIF_ICONS = { Critical:'fa-triangle-exclamation', Due:'fa-calendar-day', Insight:'fa-lightbulb', Milestone:'fa-trophy', Recurring:'fa-arrows-rotate', Goal:'fa-bullseye', Financial:'fa-coins', Asset:'fa-chart-line', Budget:'fa-scale-balanced', System:'fa-gear' };
+const ACTIVITY_ICONS = { asset:'fa-chart-line', wallet:'fa-wallet', transaction:'fa-receipt', allocation:'fa-layer-group', goal:'fa-bullseye', recurring:'fa-arrows-rotate', budget:'fa-scale-balanced' };
 function openNotificationsCenter(tab) {
   if (tab) _notifTab = tab;
   showPage('notifications');
@@ -2349,6 +2358,7 @@ function inferNotificationAction(item) {
   if (text.includes('allocation')) return Object.assign({}, item, { actionType: 'allocation', targetId: item.targetId || String(item.id || '').replace(/^allocation-/, ''), fallbackPage: 'transactions' });
   if (text.includes('cash') || text.includes('wallet') || text.includes('balance')) return Object.assign({}, item, { actionType: 'page', targetId: 'wallets' });
   if (text.includes('goal')) return Object.assign({}, item, { actionType: 'page', targetId: 'goals' });
+  if (text.includes('budget')) return Object.assign({}, item, { actionType: 'budget', targetId: item.targetId || '', fallbackPage: 'budget' });
   if (text.includes('fixed deposit') || text.includes('matur')) return Object.assign({}, item, { actionType: item.targetId ? 'asset' : 'page', targetId: item.targetId || 'assets' });
   if (text.includes('recurring') || text.includes('due soon')) return Object.assign({}, item, { actionType: 'page', targetId: 'transactions' });
   return Object.assign({}, item, { actionType: 'page', targetId: item.fallbackPage || 'notifications' });
@@ -2384,6 +2394,22 @@ async function handleRoutedAction(item) {
   if (actionType === 'run_recurring' && targetId) {
     showPage('recurring');
     setTimeout(() => runRuleOnce(targetId), 180);
+    return;
+  }
+  if (actionType === 'budget') {
+    if (item.periodType) _budgetPeriodType = item.periodType;
+    showPage('budget');
+    await loadBudgetPage();
+    if (targetId) {
+      focusBudgetCard(targetId);
+    }
+    return;
+  }
+  if (actionType === 'edit_budget' && targetId) {
+    if (item.periodType) _budgetPeriodType = item.periodType;
+    showPage('budget');
+    await loadBudgetPage();
+    openBudgetForm(targetId);
     return;
   }
   if (actionType === 'allocation') {
