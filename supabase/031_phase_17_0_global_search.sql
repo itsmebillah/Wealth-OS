@@ -95,19 +95,25 @@ begin
       case
         when lower(coalesce(a.name, '')) = v_query then 100
         when lower(coalesce(a.name, '')) like v_pattern then 90
-        when exists (select 1 from unnest(coalesce(a.tags, '{}'::text[])) tag where lower(tag) like v_pattern) then 80
+        when lower(array_to_string(coalesce(a.tags, '{}'::text[]), ' ')) like v_pattern then 80
         else 60
       end as search_rank
     from public.assets a
-    left join public.asset_types at
+    left join (
+      select id, name::text as name
+      from public.asset_types
+    ) at
       on at.id = a.asset_type_id
-    left join public.asset_categories ac
+    left join (
+      select id, name::text as name
+      from public.asset_categories
+    ) ac
       on ac.id = a.category_id
     where a.user_id = v_user_id
       and (
         lower(coalesce(a.name, '')) like v_pattern
         or lower(coalesce(a.notes, '')) like v_pattern
-        or exists (select 1 from unnest(coalesce(a.tags, '{}'::text[])) tag where lower(tag) like v_pattern)
+        or lower(array_to_string(coalesce(a.tags, '{}'::text[]), ' ')) like v_pattern
       )
 
     union all
@@ -178,8 +184,8 @@ begin
       g.name::text as title,
       concat_ws(' · ', initcap(g.status::text), 'Target ' || coalesce(g.target_amount, 0)::text || ' BDT')::text as subtitle,
       coalesce(g.notes, '')::text as description,
-      'page'::text as action_type,
-      null::uuid as target_id,
+      'goal'::text as action_type,
+      g.id as target_id,
       'goals'::text as route,
       g.created_at,
       case
@@ -253,7 +259,10 @@ begin
     join public.budget_periods bp
       on bp.id = bl.budget_period_id
      and bp.user_id = bl.user_id
-    left join public.asset_types at
+    left join (
+      select id, name::text as name
+      from public.asset_types
+    ) at
       on at.id = bl.asset_type_id
     left join public.wallets w
       on w.id = bl.wallet_id

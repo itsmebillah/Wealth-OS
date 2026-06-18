@@ -22,6 +22,67 @@ begin
   end if;
 end $$;
 
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_type t
+    join pg_namespace n on n.oid = t.typnamespace
+    where n.nspname = 'public'
+      and t.typname = 'transaction_type'
+  ) then
+    raise exception 'Phase 14.2 requires public.transaction_type';
+  end if;
+
+  alter type public.transaction_type add value if not exists 'deposit';
+  alter type public.transaction_type add value if not exists 'withdrawal';
+  alter type public.transaction_type add value if not exists 'transfer';
+  alter type public.transaction_type add value if not exists 'buy';
+  alter type public.transaction_type add value if not exists 'sell';
+  alter type public.transaction_type add value if not exists 'dividend';
+  alter type public.transaction_type add value if not exists 'interest';
+  alter type public.transaction_type add value if not exists 'expense';
+  alter type public.transaction_type add value if not exists 'income';
+  alter type public.transaction_type add value if not exists 'maintenance_fee';
+  alter type public.transaction_type add value if not exists 'profit';
+  alter type public.transaction_type add value if not exists 'adjustment';
+  alter type public.transaction_type add value if not exists 'valuation_update';
+  alter type public.transaction_type add value if not exists 'bonus_share';
+  alter type public.transaction_type add value if not exists 'rights_share';
+  alter type public.transaction_type add value if not exists 'asset_purchase';
+  alter type public.transaction_type add value if not exists 'asset_sale';
+end $$;
+
+create or replace function public.is_supported_recurring_transaction_type(p_transaction_type text)
+returns boolean
+language sql
+immutable
+set search_path = public
+as $$
+  select lower(trim(coalesce(p_transaction_type, ''))) in (
+    'deposit',
+    'withdrawal',
+    'transfer',
+    'buy',
+    'sell',
+    'dividend',
+    'interest',
+    'expense',
+    'income',
+    'maintenance_fee',
+    'profit',
+    'adjustment',
+    'valuation_update',
+    'bonus_share',
+    'rights_share',
+    'asset_purchase',
+    'asset_sale'
+  );
+$$;
+
+comment on function public.is_supported_recurring_transaction_type(text) is
+  'Canonical recurring rule transaction type allow-list aligned with Wealth OS transaction workflows.';
+
 create or replace function public.calculate_recurring_next_run_date(
   p_start_date date,
   p_frequency text,
@@ -104,15 +165,7 @@ begin
 
   v_rule_type := lower(trim(coalesce(payload->>'rule_type', payload->>'ruleType', 'generic_expense')));
   v_transaction_type := lower(trim(coalesce(payload->>'transaction_type', payload->>'transactionType', 'expense')));
-  if not exists (
-    select 1
-    from pg_enum e
-    join pg_type t on t.oid = e.enumtypid
-    join pg_namespace n on n.oid = t.typnamespace
-    where n.nspname = 'public'
-      and t.typname = 'transaction_type'
-      and e.enumlabel = v_transaction_type
-  ) then
+  if not public.is_supported_recurring_transaction_type(v_transaction_type) then
     raise exception 'Unsupported transaction_type %', v_transaction_type;
   end if;
 
@@ -614,6 +667,7 @@ comment on function public.archive_recurring_rule(uuid) is
   'Soft-archives a recurring rule for the current user.';
 
 revoke all on function public.calculate_recurring_next_run_date(date, text, integer, date) from public;
+revoke all on function public.is_supported_recurring_transaction_type(text) from public;
 revoke all on function public.preview_recurring_rule(jsonb) from public;
 revoke all on function public.create_recurring_rule(jsonb) from public;
 revoke all on function public.update_recurring_rule(uuid, jsonb) from public;
@@ -621,6 +675,7 @@ revoke all on function public.toggle_recurring_rule(uuid, text) from public;
 revoke all on function public.archive_recurring_rule(uuid) from public;
 
 grant execute on function public.calculate_recurring_next_run_date(date, text, integer, date) to authenticated;
+grant execute on function public.is_supported_recurring_transaction_type(text) to authenticated;
 grant execute on function public.preview_recurring_rule(jsonb) to authenticated;
 grant execute on function public.create_recurring_rule(jsonb) to authenticated;
 grant execute on function public.update_recurring_rule(uuid, jsonb) to authenticated;

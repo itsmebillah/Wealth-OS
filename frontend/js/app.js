@@ -3720,6 +3720,29 @@ function isAllocationSupportedRuleType(ruleType, transactionType) {
   return ALLOCATION_RULE_TYPES.includes(ruleType) && ['Expense', 'Maintenance Fee'].includes(transactionType);
 }
 
+function defaultTransactionTypeForRuleType(ruleType) {
+  const defaults = {
+    monthly_dps_contribution: 'Deposit',
+    monthly_rent_income: 'Income',
+    generic_income: 'Income',
+    monthly_maintenance_fee: 'Maintenance Fee',
+    monthly_feed_cost: 'Expense',
+    monthly_brokerage_charge: 'Expense',
+    generic_expense: 'Expense'
+  };
+  return defaults[ruleType] || 'Expense';
+}
+
+function syncRuleTypeDefaultTransaction() {
+  const ruleTypeEl = document.getElementById('rule-rule-type');
+  const typeEl = document.getElementById('rule-type');
+  const nextType = defaultTransactionTypeForRuleType(ruleTypeEl.value);
+  if ([...typeEl.options].some(option => option.value === nextType)) {
+    typeEl.value = nextType;
+  }
+  updateRuleTransferUI();
+}
+
 function ruleStatusBadge(status) {
   const normalized = String(status || 'active').toLowerCase();
   const label = normalized.charAt(0).toUpperCase() + normalized.slice(1);
@@ -3856,7 +3879,7 @@ async function openRuleForm(id) {
     document.getElementById('rule-id').value = rule ? rule.id : '';
     document.getElementById('rule-name').value = rule ? rule.name : '';
     document.getElementById('rule-rule-type').value = rule ? (rule.ruleType || 'generic_expense') : 'monthly_dps_contribution';
-    document.getElementById('rule-type').value = rule ? rule.transactionType : 'Expense';
+    document.getElementById('rule-type').value = rule ? rule.transactionType : defaultTransactionTypeForRuleType(document.getElementById('rule-rule-type').value);
     document.getElementById('rule-wallet').value = rule ? rule.walletId : (_wallets[0] ? _wallets[0].id : '');
     document.getElementById('rule-to-wallet').value = rule ? rule.toWalletId : (_wallets[0] ? _wallets[0].id : '');
     document.getElementById('rule-asset').value = rule ? rule.assetId : '';
@@ -3873,7 +3896,7 @@ async function openRuleForm(id) {
     document.getElementById('rule-allocation-asset-type').value = rule ? rule.allocationTargetAssetTypeId : '';
     document.getElementById('rule-preview').innerHTML = '';
     document.getElementById('rule-type').onchange = updateRuleTransferUI;
-    document.getElementById('rule-rule-type').onchange = updateRuleAllocationUI;
+    document.getElementById('rule-rule-type').onchange = syncRuleTypeDefaultTransaction;
     updateRuleTransferUI();
     updateRuleAllocationUI();
     openModal('modal-add-rule');
