@@ -135,7 +135,8 @@
       </button>
       <div class="search-wrap">
         <i class="fa-solid fa-magnifying-glass"></i>
-        <input class="search-input" type="text" placeholder="Search assets, transactions, wallets..." id="global-search" oninput="globalSearch(this.value)">
+        <input class="search-input" type="text" placeholder="Search Wealth OS..." id="global-search" oninput="globalSearch(this.value)" onfocus="globalSearch(this.value)" autocomplete="off">
+        <div class="global-search-panel" id="global-search-panel"></div>
       </div>
       <div class="topbar-right">
         <span class="topbar-date" id="topbar-date"></span>
