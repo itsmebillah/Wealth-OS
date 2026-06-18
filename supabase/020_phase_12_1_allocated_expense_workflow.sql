@@ -12,6 +12,7 @@ begin;
 -- ============================================================================
 
 drop function if exists public.create_allocated_expense(uuid, uuid, date, numeric, numeric, numeric, text, text, text, text);
+drop function if exists public.create_allocated_expense(uuid, uuid, date, numeric, numeric, numeric, text, text, text);
 create function public.create_allocated_expense(
   p_asset_type_id uuid,
   p_wallet_id uuid,
@@ -20,7 +21,6 @@ create function public.create_allocated_expense(
   p_fee numeric,
   p_tax numeric,
   p_description text,
-  p_reference_no text,
   p_allocation_method text,
   p_source_transaction_type text
 )
@@ -181,8 +181,7 @@ begin
     amount,
     fee,
     tax,
-    description,
-    reference_no
+    description
   )
   values (
     v_user_id,
@@ -193,8 +192,7 @@ begin
     v_amount,
     v_fee,
     v_tax,
-    coalesce(p_description, ''),
-    nullif(trim(coalesce(p_reference_no, '')), '')
+    coalesce(p_description, '')
   )
   returning id into v_source_transaction_id;
 
@@ -405,11 +403,11 @@ begin
 end;
 $$;
 
-comment on function public.create_allocated_expense(uuid, uuid, date, numeric, numeric, numeric, text, text, text, text) is
+comment on function public.create_allocated_expense(uuid, uuid, date, numeric, numeric, numeric, text, text, text) is
   'Atomically creates one source expense transaction, one asset_type expense allocation master, and immutable allocation lines using equal or value_based allocation.';
 
-revoke all on function public.create_allocated_expense(uuid, uuid, date, numeric, numeric, numeric, text, text, text, text) from public;
-grant execute on function public.create_allocated_expense(uuid, uuid, date, numeric, numeric, numeric, text, text, text, text) to authenticated;
+revoke all on function public.create_allocated_expense(uuid, uuid, date, numeric, numeric, numeric, text, text, text) from public;
+grant execute on function public.create_allocated_expense(uuid, uuid, date, numeric, numeric, numeric, text, text, text) to authenticated;
 
 commit;
 
@@ -431,7 +429,6 @@ commit;
 --     p_fee := 0,
 --     p_tax := 0,
 --     p_description := 'Allocated expense smoke test',
---     p_reference_no := 'ALLOC-TEST',
 --     p_allocation_method := 'equal',
 --     p_source_transaction_type := 'expense'
 --   );

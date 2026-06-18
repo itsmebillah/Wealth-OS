@@ -70,7 +70,7 @@ where table_schema = 'public'
   and (
     (table_name = 'assets' and column_name in ('id', 'user_id', 'name', 'notes', 'tags', 'status', 'current_value', 'created_at'))
     or (table_name = 'wallets' and column_name in ('id', 'user_id', 'name', 'wallet_type', 'currency_code', 'notes', 'status', 'created_at'))
-    or (table_name = 'transactions' and column_name in ('id', 'user_id', 'wallet_id', 'asset_id', 'transaction_date', 'transaction_type', 'amount', 'description', 'reference_no', 'created_at'))
+    or (table_name = 'transactions' and column_name in ('id', 'user_id', 'wallet_id', 'asset_id', 'transaction_date', 'transaction_type', 'amount', 'description', 'notes', 'created_at'))
     or (table_name = 'goals' and column_name in ('id', 'user_id', 'name', 'target_amount', 'notes', 'priority', 'status', 'created_at'))
     or (table_name = 'recurring_rules' and column_name in ('id', 'user_id', 'name', 'rule_type', 'transaction_type', 'amount', 'frequency', 'description_template', 'reference_prefix', 'created_at'))
     or (table_name = 'budget_periods' and column_name in ('id', 'user_id', 'period_type', 'period_start', 'name'))

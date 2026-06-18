@@ -45,7 +45,6 @@ declare
   v_transaction_id uuid;
   v_allocation_id uuid;
   v_next_run_date date;
-  v_reference_no text;
   v_description text;
   v_allocated record;
 begin
@@ -144,11 +143,6 @@ begin
     return;
   end if;
 
-  v_reference_no := nullif(trim(coalesce(v_rule.reference_prefix, '')), '');
-  if v_reference_no is not null then
-    v_reference_no := v_reference_no || '-' || to_char(v_scheduled_for, 'YYYYMMDD');
-  end if;
-
   v_description := coalesce(
     nullif(trim(v_rule.description_template), ''),
     'Recurring: ' || v_rule.name
@@ -186,7 +180,6 @@ begin
       p_fee := coalesce(v_rule.fee, 0),
       p_tax := coalesce(v_rule.tax, 0),
       p_description := v_description,
-      p_reference_no := coalesce(v_reference_no, ''),
       p_allocation_method := v_rule.allocation_method,
       p_source_transaction_type := v_rule.transaction_type::text
     );
@@ -204,8 +197,7 @@ begin
       amount,
       fee,
       tax,
-      description,
-      reference_no
+      description
     )
     values (
       v_user_id,
@@ -217,8 +209,7 @@ begin
       coalesce(v_rule.amount, 0),
       coalesce(v_rule.fee, 0),
       coalesce(v_rule.tax, 0),
-      v_description,
-      v_reference_no
+      v_description
     )
     returning id into v_transaction_id;
   end if;

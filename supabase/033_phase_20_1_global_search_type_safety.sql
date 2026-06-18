@@ -146,15 +146,14 @@ begin
       t.id as result_id,
       coalesce(nullif(t.description, ''), initcap(replace(t.transaction_type::text, '_', ' ')))::text as title,
       concat_ws(' - ', t.transaction_date::text, initcap(replace(t.transaction_type::text, '_', ' ')), coalesce(t.amount, 0)::text || ' BDT')::text as subtitle,
-      concat_ws(' - ', coalesce(t.reference_no, ''), coalesce(a.name, ''), coalesce(w.name, ''))::text as description,
+      concat_ws(' - ', coalesce(t.description, ''), coalesce(a.name, ''), coalesce(w.name, ''))::text as description,
       'transaction'::text as action_type,
       t.id as target_id,
       'transactions'::text as route,
       t.created_at,
       case
-        when lower(coalesce(t.reference_no, '')) = v_query then 100
+        when lower(coalesce(t.description, '')) = v_query then 100
         when lower(coalesce(t.description, '')) like v_pattern then 90
-        when lower(coalesce(t.reference_no, '')) like v_pattern then 85
         else 65
       end as search_rank
     from public.transactions t
@@ -167,7 +166,6 @@ begin
     where t.user_id = v_user_id
       and (
         lower(coalesce(t.description, '')) like v_pattern
-        or lower(coalesce(t.reference_no, '')) like v_pattern
         or lower(t.transaction_type::text) like v_pattern
         or lower(coalesce(a.name, '')) like v_pattern
         or lower(coalesce(w.name, '')) like v_pattern

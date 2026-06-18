@@ -7,7 +7,7 @@ begin;
 --     expense_allocations.source_transaction_id
 --   - blocks deletion of allocated source transactions
 --   - allows only note-like metadata edits on referenced source transactions
---     using the columns that actually exist today: description, reference_no
+--     using the production-verified column that exists today: description
 -- ============================================================================
 
 create or replace function public.prevent_expense_allocation_source_transaction_drift()
@@ -46,7 +46,7 @@ begin
        or new.fee is distinct from old.fee
        or new.tax is distinct from old.tax
        or new.created_at is distinct from old.created_at then
-      raise exception 'transaction % is locked by expense allocation; only description and reference_no may be edited', old.id;
+      raise exception 'transaction % is locked by expense allocation; only description may be edited', old.id;
     end if;
   end if;
 
@@ -55,7 +55,7 @@ end;
 $$;
 
 comment on function public.prevent_expense_allocation_source_transaction_drift() is
-  'Locks transactions referenced by expense_allocations against accounting-field updates and deletion. Only description and reference_no remain editable.';
+  'Locks transactions referenced by expense_allocations against accounting-field updates and deletion. Only description remains editable.';
 
 drop trigger if exists trg_transactions_lock_expense_allocation_source_update on public.transactions;
 create trigger trg_transactions_lock_expense_allocation_source_update

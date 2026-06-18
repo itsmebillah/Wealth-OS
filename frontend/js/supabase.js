@@ -1381,7 +1381,6 @@
       p_fee: fee,
       p_tax: tax,
       p_description: payload.description || "",
-      p_reference_no: payload.referenceNo || "",
       p_allocation_method: allocationMethod,
       p_source_transaction_type: transactionType
     });
@@ -2977,7 +2976,6 @@
         { label: "Amount", key: "amount" },
         { label: "Fee", key: "fee" },
         { label: "Tax", key: "tax" },
-        { label: "Reference No", key: "reference_no" },
         { label: "Description", key: "description" },
         { label: "Created At", key: "created_at" }
       ]), "text/csv;charset=utf-8");

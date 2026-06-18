@@ -204,7 +204,6 @@ create table if not exists public.transactions (
   fee numeric(18,2) not null default 0,
   tax numeric(18,2) not null default 0,
   description text,
-  reference_no text,
   created_at timestamptz not null default timezone('utc', now()),
   updated_at timestamptz not null default timezone('utc', now()),
   constraint transactions_amount_non_negative check (amount >= 0),
@@ -242,7 +241,6 @@ create index if not exists idx_transactions_to_wallet_id on public.transactions(
 create index if not exists idx_transactions_asset_id on public.transactions(asset_id);
 create index if not exists idx_transactions_date on public.transactions(transaction_date desc);
 create index if not exists idx_transactions_type on public.transactions(transaction_type);
-create index if not exists idx_transactions_reference_no on public.transactions(reference_no);
 
 drop trigger if exists trg_transactions_updated_at on public.transactions;
 create trigger trg_transactions_updated_at
@@ -267,7 +265,6 @@ create table if not exists public.goals (
   notes text,
   status public.goal_status not null default 'active',
   created_at timestamptz not null default timezone('utc', now()),
-  updated_at timestamptz not null default timezone('utc', now()),
   completed_at timestamptz,
   constraint goals_name_not_blank check (length(trim(name)) > 0),
   constraint goals_target_amount_non_negative check (target_amount >= 0),
@@ -277,11 +274,6 @@ create table if not exists public.goals (
 create index if not exists idx_goals_user_id on public.goals(user_id);
 create index if not exists idx_goals_status on public.goals(status);
 create index if not exists idx_goals_target_date on public.goals(target_date);
-
-drop trigger if exists trg_goals_updated_at on public.goals;
-create trigger trg_goals_updated_at
-before update on public.goals
-for each row execute function public.set_updated_at();
 
 -- ============================================================================
 -- Derived balance view
