@@ -2026,6 +2026,10 @@ function openGoalForm(goalId) {
   document.getElementById('goal-id').value = goalId || '';
   if (goalId) {
     const g = _goalsData.find(x=>x.id===goalId);
+    if (!g) {
+      toast('Goal record was not found', 'error');
+      return;
+    }
     document.getElementById('goal-name').value = g.name;
     document.getElementById('goal-priority').value = g.priority;
     document.getElementById('goal-target').value = g.target;
@@ -2533,6 +2537,8 @@ let _activityLogData = [];
 let _notifTab = 'alerts';
 let _activityFocusId = '';
 let _transactionFocusId = '';
+let _activityFilterType = 'all';
+let _activitySearchTerm = '';
 function loadNotificationsPage() {
   document.getElementById('notif-list').innerHTML = `<div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Loading...</div>`;
   google.script.run.withSuccessHandler(data => {
@@ -2544,6 +2550,16 @@ function loadNotificationsPage() {
 
 const NOTIF_ICONS = { Critical:'fa-triangle-exclamation', Due:'fa-calendar-day', Insight:'fa-lightbulb', Milestone:'fa-trophy', Recurring:'fa-arrows-rotate', Goal:'fa-bullseye', Financial:'fa-coins', Asset:'fa-chart-line', Budget:'fa-scale-balanced', System:'fa-gear' };
 const ACTIVITY_ICONS = { asset:'fa-chart-line', wallet:'fa-wallet', transaction:'fa-receipt', allocation:'fa-layer-group', goal:'fa-bullseye', recurring:'fa-arrows-rotate', budget:'fa-scale-balanced' };
+const ACTIVITY_FILTERS = [
+  { type: 'all', label: 'All' },
+  { type: 'asset', label: 'Assets' },
+  { type: 'transaction', label: 'Transactions' },
+  { type: 'allocation', label: 'Allocations' },
+  { type: 'recurring', label: 'Recurring' },
+  { type: 'budget', label: 'Budgets' },
+  { type: 'goal', label: 'Goals' },
+  { type: 'wallet', label: 'Wallets' }
+];
 function openNotificationsCenter(tab) {
   if (tab) _notifTab = tab;
   showPage('notifications');
@@ -2570,6 +2586,48 @@ async function openTransactionView(transactionId) {
   const searchEl = document.getElementById('txn-search');
   if (transactionId && searchEl) searchEl.value = transactionId;
   if (typeof loadTransactionsList === 'function') await loadTransactionsList();
+}
+function activityTypeLabel(type) {
+  const found = ACTIVITY_FILTERS.find(item => item.type === type);
+  return found ? found.label.replace(/s$/, '') : 'Activity';
+}
+function activityActionHint(item) {
+  const actionType = item.actionType || '';
+  if (actionType === 'allocation') return 'Open source transaction';
+  if (actionType === 'recurring_rule') return item.sourceTransactionId ? 'Open recurring rule' : 'Open rule';
+  if (actionType === 'transaction') return 'Open transaction';
+  if (actionType === 'asset') return 'Open asset';
+  if (actionType === 'wallet') return 'Open wallet';
+  if (actionType === 'goal') return 'Open goal';
+  if (actionType === 'budget') return 'View budget';
+  if (actionType === 'edit_budget') return 'Edit budget';
+  return 'Open';
+}
+function filteredActivityLog() {
+  const term = (_activitySearchTerm || '').trim().toLowerCase();
+  return (_activityLogData || []).filter(item => {
+    const matchesType = _activityFilterType === 'all' || item.type === _activityFilterType;
+    if (!matchesType) return false;
+    if (!term) return true;
+    const haystack = [
+      item.title,
+      item.message,
+      item.type,
+      item.createdAt,
+      item.targetId,
+      item.sourceTransactionId,
+      item.allocationId
+    ].filter(Boolean).join(' ').toLowerCase();
+    return haystack.includes(term);
+  });
+}
+function setActivityFilter(type) {
+  _activityFilterType = type || 'all';
+  renderNotifications();
+}
+function setActivitySearch(value) {
+  _activitySearchTerm = value || '';
+  renderNotifications();
 }
 function inferNotificationAction(item) {
   const text = `${item.title || ''} ${item.category || ''} ${item.type || ''}`.toLowerCase();
@@ -2599,6 +2657,18 @@ async function handleRoutedAction(item) {
   if (actionType === 'wallet' && targetId) {
     showPage('wallets');
     setTimeout(() => openWalletDetail(targetId), 80);
+    return;
+  }
+  if ((actionType === 'goal' || actionType === 'forecast_goal') && targetId) {
+    showPage('goals');
+    setTimeout(async () => {
+      try {
+        if (typeof loadGoalsPage === 'function') await loadGoalsPage();
+        openGoalForm(targetId);
+      } catch (error) {
+        toast(error && error.message ? error.message : 'Unable to open goal', 'error');
+      }
+    }, 120);
     return;
   }
   if (actionType === 'transaction' && targetId) {
@@ -2653,7 +2723,8 @@ function handleActivityAction(activityId) {
   const item = (_activityLogData || []).find(a => a.id === activityId);
   if (!item) return;
   if (item.actionType === 'allocation') {
-    openTransactionView(item.sourceTransactionId || '');
+    if (item.sourceTransactionId) openTransactionView(item.sourceTransactionId);
+    else toast('Source transaction is not available for this allocation', 'info');
     return;
   }
   handleRoutedAction(item);
@@ -2673,15 +2744,36 @@ function renderNotifications() {
       listEl.innerHTML = emptyStateHTML('fa-clock-rotate-left', 'No activity yet', 'Create assets, wallets, transactions, allocations, or goals to build the log.');
       return;
     }
-    listEl.innerHTML = _activityLogData.map(a => `
-      <button type="button" class="notif-item activity-item" data-activity-id="${a.id}" onclick="handleActivityAction('${a.id}')">
+    const activityItems = filteredActivityLog();
+    const toolbar = `
+      <div class="activity-toolbar">
+        <div class="activity-filter-chips">
+          ${ACTIVITY_FILTERS.map(filter => `
+            <button type="button" class="activity-filter-btn ${_activityFilterType === filter.type ? 'active' : ''}" onclick="setActivityFilter('${filter.type}')">${filter.label}</button>
+          `).join('')}
+        </div>
+        <div class="activity-search-wrap">
+          <i class="fa-solid fa-magnifying-glass"></i>
+          <input class="activity-search-input" value="${escapeHTML(_activitySearchTerm)}" placeholder="Search activity" oninput="setActivitySearch(this.value)">
+        </div>
+      </div>`;
+    if (!activityItems.length) {
+      listEl.innerHTML = toolbar + emptyStateHTML('fa-filter', 'No matching activity', 'Adjust the filter or search term to inspect another part of the timeline.');
+      return;
+    }
+    listEl.innerHTML = toolbar + `<div class="activity-timeline">` + activityItems.map(a => `
+      <button type="button" class="notif-item activity-item activity-timeline-item" data-activity-id="${a.id}" onclick="handleActivityAction('${a.id}')">
         <div class="notif-icon Activity"><i class="fa-solid ${ACTIVITY_ICONS[a.type]||'fa-clock-rotate-left'}"></i></div>
         <div class="notif-body">
-          <div class="notif-title">${a.title}</div>
-          <div class="notif-msg">${a.message}</div>
-          <div class="notif-meta">${a.createdAt}</div>
+          <div class="activity-item-head">
+            <div class="notif-title">${escapeHTML(a.title || 'Activity')}</div>
+            <span class="activity-type-pill">${activityTypeLabel(a.type)}</span>
+          </div>
+          <div class="notif-msg">${escapeHTML(a.message || '')}</div>
+          <div class="notif-meta">${escapeHTML(a.createdAt || '')}</div>
+          <div class="activity-route-hint"><i class="fa-solid fa-arrow-up-right-from-square"></i>${activityActionHint(a)}</div>
         </div>
-      </button>`).join('');
+      </button>`).join('') + `</div>`;
     focusActivityEntry();
     return;
   }

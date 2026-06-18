@@ -2260,7 +2260,7 @@
           "View Goal",
           targetDate || now,
           null,
-          { type: "page", targetId: "goals" }
+          { type: "goal", targetId: goal.id, fallbackPage: "goals" }
         ));
         return;
       }
@@ -2275,7 +2275,7 @@
           "View Goal",
           now,
           targetDate,
-          { type: "page", targetId: "goals" }
+          { type: "goal", targetId: goal.id, fallbackPage: "goals" }
         ));
       }
     });
@@ -2574,8 +2574,9 @@
         type: "goal",
         title: goal.status === "completed" ? "Goal completed" : "Goal updated",
         message: goal.name + " - " + Number(goal.current_amount || 0).toFixed(2) + " / " + Number(goal.target_amount || 0).toFixed(2) + " BDT",
-        actionType: "page",
-        targetId: "goals",
+        actionType: "goal",
+        targetId: goal.id,
+        fallbackPage: "goals",
         createdAt: formatDisplayDate(updateTime, true),
         createdAtRaw: updateTime
       });
@@ -2665,9 +2666,10 @@
         type: "recurring",
         title: "Recurring transaction generated",
         message: (rule.name || "Recurring rule") + " - " + formatDisplayDate(run.scheduled_for, false),
-        actionType: run.transaction_id ? "transaction" : "recurring_rule",
-        targetId: run.transaction_id || run.rule_id,
+        actionType: "recurring_rule",
+        targetId: run.rule_id,
         sourceTransactionId: run.transaction_id || "",
+        transactionId: run.transaction_id || "",
         allocationId: run.allocation_id || "",
         createdAt: formatDisplayDate(run.created_at, true),
         createdAtRaw: run.created_at || ""
