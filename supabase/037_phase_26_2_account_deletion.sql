@@ -71,7 +71,7 @@ begin
     deletion_source
   )
   values (
-    encode(digest(lower(coalesce(v_email, ''))::bytea, 'sha256'), 'hex'),
+    md5(lower(trim(coalesce(nullif(v_email, ''), v_auth_user_id::text)))),
     v_source
   );
 
