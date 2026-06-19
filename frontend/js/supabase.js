@@ -2056,14 +2056,19 @@
     return { success: true, id: id };
   }
 
+  async function getReportAssetExpenseChargeRows() {
+    if (window.wealthData && typeof window.wealthData.getAssetExpenseChargeRows === "function") {
+      return window.wealthData.getAssetExpenseChargeRows();
+    }
+    return [];
+  }
+
   async function generateMonthlyReport(year, month) {
     var walletRows = await getWalletRows();
     var txnRows = await getTransactionRows();
     var assets = await getAssets();
     var goals = await getGoals();
-    var assetExpenseChargeRows = typeof window.wealthData.getAssetExpenseChargeRows === "function"
-      ? await window.wealthData.getAssetExpenseChargeRows()
-      : [];
+    var assetExpenseChargeRows = await getReportAssetExpenseChargeRows();
     var walletStats = computeWalletStats(walletRows, txnRows);
     var walletExposure = computeWalletExposure(walletRows, walletStats, assets);
     var brokerExposure = walletExposure.filter(function (wallet) {
