@@ -162,7 +162,7 @@
           <i class="fa-solid fa-bell"></i>
           <span class="notif-dot" id="notif-dot" style="display:none;"></span>
         </button>
-        <div class="topbar-user">
+        <div class="topbar-user" onclick="openProfileCenter()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openProfileCenter();}" role="button" tabindex="0" title="My Profile">
           <div class="user-avatar" id="user-avatar">M</div>
           <span class="user-name" id="user-name-display">User</span>
         </div>
@@ -1014,6 +1014,90 @@
     </div>
     <div class="modal-body" id="wallet-detail-body">
       <div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Loading...</div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-profile-center">
+  <div class="modal profile-modal">
+    <div class="modal-header">
+      <h3>My Profile</h3>
+      <button class="modal-close" onclick="closeModal('modal-profile-center')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="profile-avatar-editor">
+        <div class="profile-avatar-preview" id="profile-avatar-preview">U</div>
+        <div class="profile-avatar-copy">
+          <div class="settings-section-title">Profile Picture</div>
+          <p class="settings-copy">Upload a square image for the dashboard header.</p>
+          <input class="form-input" type="file" id="profile-picture-input" accept="image/*" onchange="previewProfilePicture()">
+        </div>
+      </div>
+
+      <div class="settings-section-title">Profile Information</div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Full Name</label>
+          <input class="form-input" id="profile-full-name" autocomplete="name">
+        </div>
+        <div class="form-group">
+          <label>Email</label>
+          <input class="form-input" id="profile-email" disabled>
+        </div>
+        <div class="form-group">
+          <label>Phone Number</label>
+          <input class="form-input" id="profile-phone" autocomplete="tel">
+        </div>
+        <div class="form-group">
+          <label>Date of Birth</label>
+          <input class="form-input" type="date" id="profile-dob">
+        </div>
+        <div class="form-group">
+          <label>Occupation</label>
+          <input class="form-input" id="profile-occupation">
+        </div>
+        <div class="form-group">
+          <label>Address</label>
+          <input class="form-input" id="profile-address" autocomplete="street-address">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Bio / Notes</label>
+        <textarea class="form-input" id="profile-bio" rows="3"></textarea>
+      </div>
+      <button class="btn-primary" id="btn-save-profile" onclick="saveProfileCenter()">Save Profile</button>
+      <div class="success-msg" id="profile-success"></div>
+      <div class="err-msg" id="profile-error"></div>
+
+      <div class="profile-section-divider"></div>
+      <div class="settings-section-title">Change Password</div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Current Password</label>
+          <input class="form-input" type="password" id="profile-current-password" autocomplete="current-password">
+        </div>
+        <div class="form-group">
+          <label>New Password</label>
+          <input class="form-input" type="password" id="profile-new-password" autocomplete="new-password">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Confirm New Password</label>
+        <input class="form-input" type="password" id="profile-confirm-password" autocomplete="new-password">
+      </div>
+      <button class="btn-secondary" id="btn-change-password" onclick="changeProfilePassword()">Change Password</button>
+      <div class="success-msg" id="password-success"></div>
+      <div class="err-msg" id="password-error"></div>
+
+      <div class="profile-section-divider"></div>
+      <div class="settings-section-title">Account</div>
+      <div class="profile-account-actions">
+        <button class="btn-secondary" disabled>Export My Data - Coming Soon</button>
+        <button class="btn-secondary" disabled>Delete Account - Coming Soon</button>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" onclick="closeModal('modal-profile-center')">Close</button>
     </div>
   </div>
 </div>

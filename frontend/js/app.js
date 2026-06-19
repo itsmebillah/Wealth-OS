@@ -1,5 +1,5 @@
 /* ════ STATE ════ */
-let _userId = "", _userName = "", _theme = "dark", _sidebarCollapsed = false, _authMode = "login";
+let _userId = "", _userName = "", _theme = "dark", _sidebarCollapsed = false, _authMode = "login", _profileData = null, _profileAvatarFile = null;
 
 /* ════ AUTH ════ */
 document.getElementById('inp-email').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin();});
@@ -1934,6 +1934,146 @@ function clearAuthForm(){
   });
 }
 
+function renderAvatar(targetId, profile){
+  const target = document.getElementById(targetId);
+  if(!target) return;
+  const name = (profile && profile.full_name) || _userName || 'User';
+  const avatarUrl = profile && profile.avatar_url ? profile.avatar_url : '';
+  if(avatarUrl) {
+    target.innerHTML = `<img src="${avatarUrl}" alt="${name}">`;
+  } else {
+    target.textContent = (name || 'U')[0].toUpperCase();
+  }
+}
+
+function applyProfileHeader(profile){
+  _profileData = profile || _profileData;
+  _userName = (_profileData && _profileData.full_name) || _userName || 'User';
+  sessionStorage.setItem('wos_name', _userName);
+  const nameEl = document.getElementById('user-name-display');
+  if(nameEl) nameEl.textContent = _userName;
+  renderAvatar('user-avatar', _profileData);
+}
+
+function resetProfileMessages(){
+  hideErr('profile-error');
+  hideErr('password-error');
+  hideSuccess('profile-success');
+  hideSuccess('password-success');
+}
+
+function fillProfileForm(profile){
+  const p = profile || {};
+  document.getElementById('profile-full-name').value = p.full_name || '';
+  document.getElementById('profile-email').value = p.email || '';
+  document.getElementById('profile-phone').value = p.phone_number || '';
+  document.getElementById('profile-address').value = p.address || '';
+  document.getElementById('profile-dob').value = p.date_of_birth || '';
+  document.getElementById('profile-occupation').value = p.occupation || '';
+  document.getElementById('profile-bio').value = p.bio || '';
+  document.getElementById('profile-picture-input').value = '';
+  _profileAvatarFile = null;
+  renderAvatar('profile-avatar-preview', p);
+}
+
+async function openProfileCenter(){
+  try {
+    resetProfileMessages();
+    const profile = await window.wealthSupabase.getCurrentProfile(true);
+    _profileData = profile;
+    fillProfileForm(profile);
+    openModal('modal-profile-center');
+  } catch(error) {
+    toast(error && error.message ? error.message : 'Unable to open profile', 'error');
+  }
+}
+
+function previewProfilePicture(){
+  const input = document.getElementById('profile-picture-input');
+  const file = input && input.files ? input.files[0] : null;
+  hideErr('profile-error');
+  if(!file) return;
+  if(!String(file.type || '').match(/^image\//)) {
+    input.value = '';
+    _profileAvatarFile = null;
+    showErr('profile-error','Choose an image file');
+    return;
+  }
+  if(file.size > 5 * 1024 * 1024) {
+    input.value = '';
+    _profileAvatarFile = null;
+    showErr('profile-error','Profile picture must be under 5 MB');
+    return;
+  }
+  _profileAvatarFile = file;
+  const preview = document.getElementById('profile-avatar-preview');
+  if(preview) preview.innerHTML = `<img src="${URL.createObjectURL(file)}" alt="Profile preview">`;
+}
+
+async function saveProfileCenter(){
+  const btn = document.getElementById('btn-save-profile');
+  const fullName = document.getElementById('profile-full-name').value.trim();
+  resetProfileMessages();
+  if(!fullName) return showErr('profile-error','Full name is required');
+
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>Saving profile...';
+  try {
+    let avatarPath = _profileData && _profileData.avatar_path ? _profileData.avatar_path : '';
+    if(_profileAvatarFile) {
+      const upload = await window.wealthSupabase.uploadProfilePicture(_profileAvatarFile);
+      avatarPath = upload.path;
+    }
+    const profile = await window.wealthSupabase.updateProfile({
+      fullName: fullName,
+      phoneNumber: document.getElementById('profile-phone').value,
+      address: document.getElementById('profile-address').value,
+      dateOfBirth: document.getElementById('profile-dob').value,
+      occupation: document.getElementById('profile-occupation').value,
+      bio: document.getElementById('profile-bio').value,
+      avatarPath: avatarPath
+    });
+    _profileAvatarFile = null;
+    applyProfileHeader(profile);
+    fillProfileForm(profile);
+    showSuccess('profile-success','Profile saved.');
+    toast('Profile updated','success');
+  } catch(error) {
+    showErr('profile-error', error && error.message ? error.message : 'Unable to save profile');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Save Profile';
+  }
+}
+
+async function changeProfilePassword(){
+  const currentPassword = document.getElementById('profile-current-password').value;
+  const newPassword = document.getElementById('profile-new-password').value;
+  const confirmPassword = document.getElementById('profile-confirm-password').value;
+  const btn = document.getElementById('btn-change-password');
+  hideErr('password-error');
+  hideSuccess('password-success');
+  if(!currentPassword) return showErr('password-error','Enter your current password');
+  if(!newPassword || newPassword.length < 8) return showErr('password-error','New password must be at least 8 characters');
+  if(newPassword !== confirmPassword) return showErr('password-error','Passwords do not match');
+
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>Changing password...';
+  try {
+    await window.wealthSupabase.changePassword(currentPassword, newPassword);
+    ['profile-current-password','profile-new-password','profile-confirm-password'].forEach(id => {
+      const el = document.getElementById(id);
+      if(el) el.value = '';
+    });
+    showSuccess('password-success','Password changed.');
+  } catch(error) {
+    showErr('password-error', error && error.message ? error.message : 'Unable to change password');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Change Password';
+  }
+}
+
 function showLoggedOutState(){
   document.getElementById('app-wrapper').classList.remove('show');
   document.getElementById('auth-wrapper').style.display = 'flex';
@@ -2003,6 +2143,7 @@ async function doLogin(){
 
 function bootApp(profile){
   if(profile){
+    _profileData = profile;
     _userId = profile.id;
     _userName = profile.full_name || 'User';
     _theme = profile.theme || 'dark';
@@ -2016,8 +2157,7 @@ function bootApp(profile){
   }
   document.getElementById('auth-wrapper').style.display='none';
   document.getElementById('app-wrapper').classList.add('show');
-  document.getElementById('user-name-display').textContent=_userName;
-  document.getElementById('user-avatar').textContent=(_userName||'U')[0].toUpperCase();
+  applyProfileHeader(_profileData);
   applyTheme(_theme);
   updateTopbarDate();
   checkMobile();
@@ -2036,6 +2176,8 @@ function doLogout(){
   _userId = "";
   _userName = "";
   _theme = "dark";
+  _profileData = null;
+  _profileAvatarFile = null;
   clearAuthForm();
   hideErr('err-auth');
   showLoggedOutState();

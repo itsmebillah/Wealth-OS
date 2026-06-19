@@ -302,6 +302,34 @@
     return session ? session.user : null;
   }
 
+  async function createSignedStorageUrl(path) {
+    if (!path) return "";
+    var response = await ensureClient().storage
+      .from(DOCUMENT_BUCKET)
+      .createSignedUrl(path, 60 * 60);
+    if (response.error) return "";
+    return response.data && response.data.signedUrl ? response.data.signedUrl : "";
+  }
+
+  async function enrichProfile(row, user) {
+    var metadata = user && user.user_metadata ? user.user_metadata : {};
+    var avatarPath = metadata.avatar_path || "";
+    var avatarUrl = metadata.avatar_url || "";
+    if (avatarPath) {
+      avatarUrl = await createSignedStorageUrl(avatarPath);
+    }
+    return Object.assign({}, row || {}, {
+      email: (row && row.email) || (user && user.email) || "",
+      phone_number: metadata.phone_number || "",
+      address: metadata.address || "",
+      date_of_birth: metadata.date_of_birth || "",
+      occupation: metadata.occupation || "",
+      bio: metadata.bio || "",
+      avatar_path: avatarPath,
+      avatar_url: avatarUrl
+    });
+  }
+
   async function ensureProfile(user, options) {
     var sb = ensureClient();
     var fullName = deriveFullName(user, options && options.fullName);
@@ -314,7 +342,7 @@
     if (profileResponse.error) throw profileResponse.error;
 
     if (profileResponse.data) {
-      cachedProfile = profileResponse.data;
+      cachedProfile = await enrichProfile(profileResponse.data, user);
       return cachedProfile;
     }
 
@@ -331,7 +359,7 @@
       .single();
 
     if (insertResponse.error) throw insertResponse.error;
-    cachedProfile = insertResponse.data;
+    cachedProfile = await enrichProfile(insertResponse.data, user);
     return cachedProfile;
   }
 
@@ -393,6 +421,81 @@
     return response.data;
   }
 
+  async function updateProfile(payload) {
+    var sb = ensureClient();
+    var profile = await getCurrentProfile();
+    var user = await getUser();
+    if (!profile || !user) throw new Error("You must be signed in.");
+
+    payload = payload || {};
+    var fullName = String(payload.fullName || "").trim();
+    if (!fullName) throw new Error("Full name is required.");
+
+    var metadata = Object.assign({}, user.user_metadata || {}, {
+      full_name: fullName,
+      phone_number: String(payload.phoneNumber || "").trim(),
+      address: String(payload.address || "").trim(),
+      date_of_birth: String(payload.dateOfBirth || "").trim(),
+      occupation: String(payload.occupation || "").trim(),
+      bio: String(payload.bio || "").trim()
+    });
+    if (payload.avatarPath) {
+      metadata.avatar_path = payload.avatarPath;
+    }
+
+    var authResponse = await sb.auth.updateUser({ data: metadata });
+    if (authResponse.error) throw authResponse.error;
+
+    var profileResponse = await sb
+      .from("users")
+      .update({ full_name: fullName })
+      .eq("id", profile.id)
+      .select("id, auth_user_id, full_name, email, theme, status")
+      .single();
+    if (profileResponse.error) throw profileResponse.error;
+
+    cachedProfile = await enrichProfile(profileResponse.data, authResponse.data.user || user);
+    return cachedProfile;
+  }
+
+  async function uploadProfilePicture(file) {
+    var profile = await getCurrentProfile();
+    if (!profile) throw new Error("You must be signed in.");
+    if (!file) throw new Error("Choose an image to upload.");
+    if (!String(file.type || "").match(/^image\//)) throw new Error("Profile picture must be an image.");
+    if (file.size > 5 * 1024 * 1024) throw new Error("Profile picture must be under 5 MB.");
+
+    var extension = String(file.name || "").split(".").pop() || "jpg";
+    var fileName = sanitizeStorageFileName("avatar." + extension.toLowerCase());
+    var filePath = profile.id + "/profile-avatars/" + fileName;
+    var uploadResponse = await ensureClient().storage
+      .from(DOCUMENT_BUCKET)
+      .upload(filePath, file, {
+        cacheControl: "3600",
+        upsert: true,
+        contentType: file.type || undefined
+      });
+    if (uploadResponse.error) throw uploadResponse.error;
+    return {
+      path: filePath,
+      url: await createSignedStorageUrl(filePath)
+    };
+  }
+
+  async function changePassword(currentPassword, newPassword) {
+    var sb = ensureClient();
+    var user = await getUser();
+    if (!user || !user.email) throw new Error("You must be signed in.");
+
+    var verifyResponse = await sb.auth.signInWithPassword({
+      email: user.email,
+      password: currentPassword
+    });
+    if (verifyResponse.error) throw new Error("Current password is incorrect.");
+
+    return updatePassword(newPassword);
+  }
+
   async function signOut() {
     var sb = ensureClient();
     cachedProfile = null;
@@ -417,6 +520,7 @@
       .single();
     if (response.error) throw response.error;
     cachedProfile = response.data;
+    cachedProfile = await enrichProfile(response.data, await getUser());
     return { success: true };
   }
 
@@ -2387,6 +2491,9 @@
     signUp: signUp,
     sendPasswordResetEmail: sendPasswordResetEmail,
     updatePassword: updatePassword,
+    updateProfile: updateProfile,
+    uploadProfilePicture: uploadProfilePicture,
+    changePassword: changePassword,
     signOut: signOut,
     getSession: getSession,
     getCurrentProfile: getCurrentProfile,
