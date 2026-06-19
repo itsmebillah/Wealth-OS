@@ -1914,6 +1914,103 @@ function showSignIn(event){
   showAuthScreen('s-pass');
 }
 
+let _deleteAccountOtpVerified = false;
+
+function resetDeleteAccountFlow(){
+  _deleteAccountOtpVerified = false;
+  ['delete-current-password','delete-confirm-text','delete-otp'].forEach(id => {
+    const el = document.getElementById(id);
+    if(el) el.value = '';
+  });
+  const otpStep = document.getElementById('delete-otp-step');
+  const finalStep = document.getElementById('delete-final-step');
+  const finalBtn = document.getElementById('btn-final-delete-account');
+  if(otpStep) otpStep.style.display = 'none';
+  if(finalStep) finalStep.style.display = 'none';
+  if(finalBtn) finalBtn.disabled = true;
+  hideErr('delete-account-error');
+  hideSuccess('delete-account-success');
+}
+
+function openDeleteAccountFlow(){
+  resetDeleteAccountFlow();
+  openModal('modal-delete-account');
+}
+
+async function startAccountDeletionOtp(){
+  const password = document.getElementById('delete-current-password').value;
+  const confirmText = document.getElementById('delete-confirm-text').value;
+  const btn = document.getElementById('btn-send-delete-otp');
+  hideErr('delete-account-error');
+  hideSuccess('delete-account-success');
+  if(!password) return showErr('delete-account-error','Enter your current password');
+  if(confirmText !== 'DELETE') return showErr('delete-account-error','Type DELETE exactly to continue');
+
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>Sending OTP...';
+  try {
+    await window.wealthSupabase.verifyCurrentPassword(password);
+    await window.wealthSupabase.sendAccountDeletionOtp();
+    document.getElementById('delete-otp-step').style.display = 'block';
+    showSuccess('delete-account-success','OTP sent to your account email.');
+  } catch(error) {
+    showErr('delete-account-error', error && error.message ? error.message : 'Unable to send OTP');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Verify Password & Send OTP';
+  }
+}
+
+async function verifyAccountDeletionOtpCode(){
+  const token = document.getElementById('delete-otp').value.trim();
+  const btn = document.getElementById('btn-verify-delete-otp');
+  hideErr('delete-account-error');
+  hideSuccess('delete-account-success');
+  if(!token) return showErr('delete-account-error','Enter the OTP code');
+
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>Verifying OTP...';
+  try {
+    await window.wealthSupabase.verifyAccountDeletionOtp(token);
+    _deleteAccountOtpVerified = true;
+    document.getElementById('delete-final-step').style.display = 'block';
+    document.getElementById('btn-final-delete-account').disabled = false;
+    showSuccess('delete-account-success','OTP verified. Final delete is now enabled.');
+  } catch(error) {
+    showErr('delete-account-error', error && error.message ? error.message : 'Invalid or expired OTP');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Verify OTP';
+  }
+}
+
+async function finalDeleteAccount(){
+  if(!_deleteAccountOtpVerified) return showErr('delete-account-error','Verify OTP before deleting your account');
+  const btn = document.getElementById('btn-final-delete-account');
+  hideErr('delete-account-error');
+  hideSuccess('delete-account-success');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>Deleting account...';
+  try {
+    showSuccess('delete-account-success','Deleting stored files...');
+    await window.wealthSupabase.deleteCurrentUserStorageFiles();
+    showSuccess('delete-account-success','Deleting account data...');
+    await window.wealthSupabase.deleteCurrentUserAccount();
+    localStorage.clear();
+    sessionStorage.clear();
+    _userId = '';
+    _userName = '';
+    _theme = 'dark';
+    _profileData = null;
+    _profileAvatarFile = null;
+    window.location.href = 'index.html';
+  } catch(error) {
+    btn.disabled = false;
+    btn.textContent = 'Permanently Delete Account';
+    showErr('delete-account-error', error && error.message ? error.message : 'Account deletion failed. No database deletion was completed.');
+  }
+}
+
 function toggleAuthMode(event){
   if(event) event.preventDefault();
   _authMode = _authMode === 'login' ? 'signup' : 'login';

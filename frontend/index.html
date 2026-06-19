@@ -494,6 +494,16 @@
         <i class="fa-solid fa-right-from-bracket"></i> Logout
       </button>
     </div>
+
+    <div class="settings-card settings-danger-card">
+      <div>
+        <div class="settings-section-title">Security & Privacy</div>
+        <p class="settings-copy">Permanently delete your account and all Wealth OS data after backup, password, and email OTP verification.</p>
+      </div>
+      <button class="btn-danger settings-logout-btn" onclick="openDeleteAccountFlow()">
+        <i class="fa-solid fa-triangle-exclamation"></i> Delete Account
+      </button>
+    </div>
   </div>
 </div>
     </div>
@@ -1018,6 +1028,70 @@
   </div>
 </div>
 
+<div class="modal-overlay" id="modal-delete-account">
+  <div class="modal delete-account-modal">
+    <div class="modal-header">
+      <h3>Delete Account</h3>
+      <button class="modal-close" onclick="closeModal('modal-delete-account')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="delete-warning">
+        <i class="fa-solid fa-triangle-exclamation"></i>
+        <div>
+          <strong>This action is permanent and cannot be undone.</strong>
+          <p>All assets, wallets, transactions, goals, budgets, recurring rules, documents, profile data, and account access will be permanently deleted.</p>
+        </div>
+      </div>
+
+      <div class="delete-backup-panel">
+        <div>
+          <div class="settings-section-title">Create Backup Before Deleting</div>
+          <p class="settings-copy">Download your full JSON backup or visit Export Center before continuing.</p>
+        </div>
+        <div class="delete-backup-actions">
+          <button class="btn-secondary" onclick="downloadExport('full_json_backup')"><i class="fa-solid fa-database"></i> Full Backup JSON</button>
+          <button class="btn-secondary" onclick="closeModal('modal-delete-account');showPage('exports')"><i class="fa-solid fa-file-export"></i> Export Center</button>
+        </div>
+      </div>
+
+      <div class="delete-step">
+        <div class="settings-section-title">1. Confirm Identity</div>
+        <div class="form-group">
+          <label>Current Password</label>
+          <input class="form-input" type="password" id="delete-current-password" autocomplete="current-password">
+        </div>
+        <div class="form-group">
+          <label>Type DELETE</label>
+          <input class="form-input" id="delete-confirm-text" autocomplete="off">
+        </div>
+        <button class="btn-danger" id="btn-send-delete-otp" onclick="startAccountDeletionOtp()">Verify Password & Send OTP</button>
+      </div>
+
+      <div class="delete-step" id="delete-otp-step" style="display:none;">
+        <div class="settings-section-title">2. Verify Email OTP</div>
+        <p class="settings-copy">Enter the one-time code sent to your account email. The code expires shortly.</p>
+        <div class="form-group">
+          <label>OTP Code</label>
+          <input class="form-input" id="delete-otp" inputmode="numeric" autocomplete="one-time-code">
+        </div>
+        <button class="btn-secondary" id="btn-verify-delete-otp" onclick="verifyAccountDeletionOtpCode()">Verify OTP</button>
+      </div>
+
+      <div class="delete-step" id="delete-final-step" style="display:none;">
+        <div class="settings-section-title">3. Permanently Delete</div>
+        <p class="settings-copy">OTP verified. This final action will hard-delete your account and force logout.</p>
+        <button class="btn-danger" id="btn-final-delete-account" onclick="finalDeleteAccount()" disabled>Permanently Delete Account</button>
+      </div>
+
+      <div class="success-msg" id="delete-account-success"></div>
+      <div class="err-msg" id="delete-account-error"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" onclick="closeModal('modal-delete-account')">Cancel</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="modal-profile-center">
   <div class="modal profile-modal">
     <div class="modal-header">
@@ -1093,7 +1167,6 @@
       <div class="settings-section-title">Account</div>
       <div class="profile-account-actions">
         <button class="btn-secondary" disabled>Export My Data - Coming Soon</button>
-        <button class="btn-secondary" disabled>Delete Account - Coming Soon</button>
       </div>
     </div>
     <div class="modal-footer">

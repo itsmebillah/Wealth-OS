@@ -496,6 +496,93 @@
     return updatePassword(newPassword);
   }
 
+  async function verifyCurrentPassword(password) {
+    var sb = ensureClient();
+    var user = await getUser();
+    if (!user || !user.email) throw new Error("You must be signed in.");
+    var response = await sb.auth.signInWithPassword({
+      email: user.email,
+      password: password
+    });
+    if (response.error) throw new Error("Current password is incorrect.");
+    return { success: true, email: user.email };
+  }
+
+  async function sendAccountDeletionOtp() {
+    var sb = ensureClient();
+    var user = await getUser();
+    if (!user || !user.email) throw new Error("You must be signed in.");
+    var response = await sb.auth.signInWithOtp({
+      email: user.email,
+      options: {
+        shouldCreateUser: false
+      }
+    });
+    if (response.error) throw response.error;
+    return { success: true, email: user.email };
+  }
+
+  async function verifyAccountDeletionOtp(token) {
+    var sb = ensureClient();
+    var user = await getUser();
+    if (!user || !user.email) throw new Error("You must be signed in.");
+    var response = await sb.auth.verifyOtp({
+      email: user.email,
+      token: token,
+      type: "email"
+    });
+    if (response.error) throw response.error;
+    return { success: true };
+  }
+
+  async function listStorageFilesRecursive(bucket, prefix) {
+    var storage = ensureClient().storage.from(bucket);
+    var collected = [];
+
+    async function walk(path) {
+      var response = await storage.list(path, { limit: 1000 });
+      if (response.error) throw response.error;
+      var items = response.data || [];
+      for (var i = 0; i < items.length; i += 1) {
+        var item = items[i];
+        var itemPath = path ? path + "/" + item.name : item.name;
+        if (item.id) {
+          collected.push(itemPath);
+        } else {
+          await walk(itemPath);
+        }
+      }
+    }
+
+    await walk(prefix);
+    return collected;
+  }
+
+  async function deleteCurrentUserStorageFiles() {
+    var profile = await getCurrentProfile();
+    if (!profile) throw new Error("You must be signed in.");
+    var storage = ensureClient().storage.from(DOCUMENT_BUCKET);
+    var paths = await listStorageFilesRecursive(DOCUMENT_BUCKET, profile.id);
+    for (var i = 0; i < paths.length; i += 100) {
+      var batch = paths.slice(i, i + 100);
+      if (batch.length) {
+        var response = await storage.remove(batch);
+        if (response.error) throw response.error;
+      }
+    }
+    return { success: true, deletedFiles: paths.length };
+  }
+
+  async function deleteCurrentUserAccount() {
+    var sb = ensureClient();
+    var response = await sb.rpc("delete_current_user_account", {
+      deletion_source: "settings_security_privacy"
+    });
+    if (response.error) throw response.error;
+    cachedProfile = null;
+    return response.data && response.data[0] ? response.data[0] : { success: true };
+  }
+
   async function signOut() {
     var sb = ensureClient();
     cachedProfile = null;
@@ -2494,6 +2581,11 @@
     updateProfile: updateProfile,
     uploadProfilePicture: uploadProfilePicture,
     changePassword: changePassword,
+    verifyCurrentPassword: verifyCurrentPassword,
+    sendAccountDeletionOtp: sendAccountDeletionOtp,
+    verifyAccountDeletionOtp: verifyAccountDeletionOtp,
+    deleteCurrentUserStorageFiles: deleteCurrentUserStorageFiles,
+    deleteCurrentUserAccount: deleteCurrentUserAccount,
     signOut: signOut,
     getSession: getSession,
     getCurrentProfile: getCurrentProfile,

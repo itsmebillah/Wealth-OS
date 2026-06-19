@@ -108,6 +108,16 @@ html,body{height:100%;font-family:'Inter',sans-serif;background:var(--bg);color:
 .btn-primary:hover{background:var(--primary-hover);box-shadow:0 4px 20px var(--primary-glow);}
 .btn-primary:active{transform:scale(.98);}
 .btn-primary:disabled{opacity:.6;cursor:not-allowed;}
+.btn-danger{
+  width:100%;padding:13px;background:#DC2626;
+  color:#fff;border:none;border-radius:12px;
+  font-size:15px;font-weight:700;cursor:pointer;
+  transition:background .2s,transform .1s,box-shadow .2s;
+  font-family:'Inter',sans-serif;
+}
+.btn-danger:hover{background:#B91C1C;box-shadow:0 4px 20px rgba(220,38,38,.28);}
+.btn-danger:active{transform:scale(.98);}
+.btn-danger:disabled{opacity:.55;cursor:not-allowed;box-shadow:none;}
 .err-msg{
   background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);
   color:#FCA5A5;padding:11px 14px;border-radius:10px;
@@ -466,6 +476,27 @@ html,body{height:100%;font-family:'Inter',sans-serif;background:var(--bg);color:
 }
 .profile-account-actions{display:grid;gap:10px;}
 .profile-account-actions .btn-secondary:disabled{opacity:.55;cursor:not-allowed;}
+.delete-account-modal{max-width:720px;}
+.settings-danger-card{border-color:rgba(239,68,68,.35);}
+.delete-warning{
+  display:flex;gap:14px;align-items:flex-start;
+  padding:16px;border:1px solid rgba(239,68,68,.35);
+  border-radius:16px;background:rgba(239,68,68,.1);
+  color:#FCA5A5;margin-bottom:18px;
+}
+.delete-warning i{font-size:22px;margin-top:2px;}
+.delete-warning strong{display:block;color:#FEE2E2;margin-bottom:6px;}
+.delete-warning p{font-size:13px;color:#FCA5A5;line-height:1.5;}
+.delete-backup-panel{
+  display:flex;align-items:center;justify-content:space-between;gap:14px;
+  padding:16px;border:1px solid var(--border);border-radius:16px;
+  background:var(--card2);margin-bottom:20px;
+}
+.delete-backup-actions{display:grid;gap:10px;min-width:220px;}
+.delete-step{
+  padding:16px;border:1px solid var(--border);border-radius:16px;
+  margin-top:14px;background:rgba(255,255,255,.02);
+}
 
 /* SKELETON */
 .skeleton{
@@ -1628,6 +1659,8 @@ html,body{height:100%;font-family:'Inter',sans-serif;background:var(--bg);color:
   .settings-logout-btn{width:100%;max-width:none;}
   .profile-avatar-editor{align-items:flex-start;flex-direction:column;}
   .profile-avatar-preview{width:78px;height:78px;border-radius:20px;}
+  .delete-backup-panel{flex-direction:column;align-items:stretch;}
+  .delete-backup-actions{min-width:0;}
   .export-hero{flex-direction:column;align-items:stretch;}
   .export-primary{width:100%;}
   .export-grid{grid-template-columns:1fr;}
