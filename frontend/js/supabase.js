@@ -375,6 +375,24 @@
     return response.data;
   }
 
+  async function sendPasswordResetEmail(email, redirectTo) {
+    var sb = ensureClient();
+    var options = {};
+    if (redirectTo) {
+      options.redirectTo = redirectTo;
+    }
+    var response = await sb.auth.resetPasswordForEmail(email, options);
+    if (response.error) throw response.error;
+    return response.data;
+  }
+
+  async function updatePassword(newPassword) {
+    var sb = ensureClient();
+    var response = await sb.auth.updateUser({ password: newPassword });
+    if (response.error) throw response.error;
+    return response.data;
+  }
+
   async function signOut() {
     var sb = ensureClient();
     cachedProfile = null;
@@ -2367,6 +2385,8 @@
     client: client,
     signIn: signIn,
     signUp: signUp,
+    sendPasswordResetEmail: sendPasswordResetEmail,
+    updatePassword: updatePassword,
     signOut: signOut,
     getSession: getSession,
     getCurrentProfile: getCurrentProfile,

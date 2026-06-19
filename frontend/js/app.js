@@ -1875,6 +1875,44 @@ function destroyChart(key) {
 /* Supabase override layer */
 function showErr(id,msg){const e=document.getElementById(id);if(e){e.textContent=msg;e.style.display='block';}}
 function hideErr(id){const e=document.getElementById(id);if(e)e.style.display='none';}
+function showSuccess(id,msg){const e=document.getElementById(id);if(e){e.textContent=msg;e.style.display='block';}}
+function hideSuccess(id){const e=document.getElementById(id);if(e)e.style.display='none';}
+
+function isValidEmail(email){
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email || '').trim());
+}
+
+function getPasswordResetRedirectUrl(){
+  const resetPath = 'reset-password.html';
+  const current = window.location.href.split('#')[0].split('?')[0];
+  return new URL(resetPath, current).toString();
+}
+
+function showAuthScreen(id){
+  document.querySelectorAll('.auth-screen').forEach(screen => screen.classList.remove('show'));
+  const target = document.getElementById(id);
+  if(target) target.classList.add('show');
+}
+
+function showForgotPassword(event){
+  if(event) event.preventDefault();
+  if(_authMode === 'signup') toggleAuthMode();
+  hideErr('err-auth');
+  hideErr('err-reset');
+  hideSuccess('reset-success');
+  const loginEmail = document.getElementById('inp-email');
+  const resetEmail = document.getElementById('reset-email');
+  if(loginEmail && resetEmail) resetEmail.value = loginEmail.value.trim();
+  showAuthScreen('s-forgot');
+  if(resetEmail) resetEmail.focus();
+}
+
+function showSignIn(event){
+  if(event) event.preventDefault();
+  hideErr('err-reset');
+  hideSuccess('reset-success');
+  showAuthScreen('s-pass');
+}
 
 function toggleAuthMode(event){
   if(event) event.preventDefault();
@@ -1884,6 +1922,8 @@ function toggleAuthMode(event){
   document.getElementById('auth-subtitle').textContent = signup ? 'Create your Wealth OS account' : 'Sign in to your wealth dashboard';
   document.getElementById('btn-login').textContent = signup ? 'Create Account' : 'Sign In';
   document.getElementById('btn-auth-toggle').textContent = signup ? 'Back To Sign In' : 'Create Account';
+  const forgot = document.getElementById('btn-forgot-password');
+  if(forgot) forgot.style.display = signup ? 'none' : 'block';
   hideErr('err-auth');
 }
 
@@ -1897,6 +1937,29 @@ function clearAuthForm(){
 function showLoggedOutState(){
   document.getElementById('app-wrapper').classList.remove('show');
   document.getElementById('auth-wrapper').style.display = 'flex';
+  showAuthScreen('s-pass');
+}
+
+async function sendPasswordReset(event){
+  if(event) event.preventDefault();
+  const emailEl = document.getElementById('reset-email');
+  const btn = document.getElementById('btn-send-reset');
+  const email = emailEl ? emailEl.value.trim() : '';
+  hideErr('err-reset');
+  hideSuccess('reset-success');
+  if(!isValidEmail(email)) return showErr('err-reset','Enter a valid email address');
+
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>Sending link...';
+  try {
+    await window.wealthSupabase.sendPasswordResetEmail(email, getPasswordResetRedirectUrl());
+    showSuccess('reset-success','Password reset link sent.');
+  } catch(error) {
+    showErr('err-reset','Unable to send reset link. Try again in a moment.');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Send Reset Link';
+  }
 }
 
 async function doLogin(){
