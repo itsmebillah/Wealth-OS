@@ -659,6 +659,11 @@ html,body{height:100%;font-family:'Inter',sans-serif;background:var(--bg);color:
 }
 .kpi-card:hover { transform: translateY(-3px); box-shadow: 0 8px 28px rgba(0,0,0,.3);
 }
+.kpi-card-clickable:focus{
+  outline:none;
+  border-color:var(--primary);
+  box-shadow:0 0 0 3px var(--primary-glow);
+}
 .kpi-icon {
   width: 40px; height: 40px; border-radius: 10px;
   display: flex; align-items: center; justify-content: center;
@@ -672,6 +677,116 @@ html,body{height:100%;font-family:'Inter',sans-serif;background:var(--bg);color:
 .kpi-change.down { color: var(--danger);
 }
 .kpi-change.neutral { color: var(--text-muted); }
+
+.kpi-breakdown-modal{max-width:920px;}
+.kpi-explain-summary{
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:12px;
+  margin-bottom:16px;
+}
+.kpi-explain-metric{
+  background:var(--card2);
+  border:1px solid var(--border);
+  border-radius:14px;
+  padding:14px;
+}
+.kpi-explain-metric span{
+  display:block;
+  color:var(--text-secondary);
+  font-size:10px;
+  font-weight:800;
+  text-transform:uppercase;
+  letter-spacing:.6px;
+  margin-bottom:7px;
+}
+.kpi-explain-metric strong{font-size:18px;font-weight:800;}
+.kpi-explain-metric.positive strong,
+.positive{color:var(--success);}
+.kpi-explain-metric.negative strong,
+.negative{color:var(--danger);}
+.kpi-formula-card,
+.kpi-explain-note,
+.kpi-breakdown-panel{
+  background:var(--card2);
+  border:1px solid var(--border);
+  border-radius:16px;
+  padding:16px;
+  margin-bottom:14px;
+}
+.kpi-formula-card code{
+  display:block;
+  margin:10px 0;
+  padding:10px 12px;
+  border-radius:10px;
+  background:var(--bg);
+  color:var(--text);
+  font-size:13px;
+  white-space:normal;
+}
+.kpi-formula-card p,
+.kpi-explain-note p{
+  color:var(--text-secondary);
+  font-size:13px;
+  line-height:1.55;
+}
+.kpi-explain-note.positive{border-color:rgba(34,197,94,.28);}
+.kpi-explain-note.negative{border-color:rgba(239,68,68,.28);}
+.kpi-breakdown-grid{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:14px;
+}
+.kpi-contributor-row,
+.kpi-source-row{
+  width:100%;
+  border:1px solid var(--border2);
+  background:var(--bg);
+  color:var(--text);
+  border-radius:12px;
+  padding:12px;
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto auto;
+  align-items:center;
+  gap:10px;
+  text-align:left;
+  font-family:'Inter',sans-serif;
+  cursor:pointer;
+  margin-bottom:9px;
+}
+.kpi-source-row{grid-template-columns:minmax(0,1fr) auto;}
+.kpi-contributor-row:hover,
+.kpi-source-row:hover{
+  border-color:var(--primary);
+  box-shadow:0 0 0 3px var(--primary-glow);
+}
+.kpi-contributor-row strong,
+.kpi-source-row strong{font-size:13px;}
+.kpi-contributor-row span,
+.kpi-source-row span{
+  display:block;
+  color:var(--text-secondary);
+  font-size:11px;
+  margin-top:4px;
+}
+.kpi-contributor-values{text-align:right;}
+.kpi-contributor-values em{
+  display:block;
+  color:var(--text-muted);
+  font-size:11px;
+  font-style:normal;
+  margin-bottom:3px;
+}
+.kpi-cost-row{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  padding:10px 0;
+  border-bottom:1px solid var(--border);
+  font-size:13px;
+}
+.kpi-cost-row:last-child{border-bottom:0;}
 
 /* ── PANELS ── */
 .card-panel {
@@ -1879,7 +1994,20 @@ html,body{height:100%;font-family:'Inter',sans-serif;background:var(--bg);color:
 @media(max-width:700px){
   .assets-grid,.wallets-grid{grid-template-columns:1fr;}
   .form-grid{grid-template-columns:1fr;}
+  .modal-overlay:has(.kpi-breakdown-modal){align-items:flex-end;}
   .modal{max-width:95vw;}
+  .modal.kpi-breakdown-modal{
+    max-width:100vw;
+    width:100%;
+    max-height:92vh;
+    margin-top:auto;
+    border-radius:22px 22px 0 0;
+  }
+  .kpi-explain-summary,
+  .kpi-breakdown-grid{grid-template-columns:1fr;}
+  .kpi-contributor-row,
+  .kpi-source-row{grid-template-columns:minmax(0,1fr);align-items:flex-start;}
+  .kpi-contributor-values{text-align:left;}
   .budget-summary-grid{grid-template-columns:1fr;}
   .budget-amount-row{grid-template-columns:1fr;}
   .budget-card-top,.budget-card-footer{flex-direction:column;align-items:flex-start;}

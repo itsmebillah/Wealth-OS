@@ -764,18 +764,18 @@ function renderDashboard(d) {
     { label: 'Portfolio Value',val: kpi.totalPortfolio, icon: '📊', color: '#8B5CF6', change: '', up: true },
     { label: 'Cash Available', val: kpi.totalCash,      icon: '💵', color: '#22C55E', change: '', up: true },
     { label: 'Total Invested', val: kpi.totalInvested,  icon: '💰', color: '#F59E0B', change: '', up: true },
-    { label: 'Total Profit', val: kpi.totalProfit, icon: '📈', color: '#22C55E', change: '', up: kpi.totalProfit >= 0 },
-    { label: 'ROI',            val: kpi.roi + '%',      icon: '🎯', color: '#EF4444', change: '', up: kpi.roi >= 0, raw: true },
+    { label: 'Total Profit', val: kpi.totalProfit, icon: '📈', color: '#22C55E', change: 'View breakdown', up: kpi.totalProfit >= 0, breakdown: 'profit' },
+    { label: 'ROI',            val: kpi.roi + '%',      icon: '🎯', color: '#EF4444', change: 'View breakdown', up: kpi.roi >= 0, raw: true, breakdown: 'roi' },
     { label: 'Passive Income', val: kpi.passiveIncome,  icon: '🔄', color: '#06B6D4', change: '', up: true },
     { label: 'Withdrawn',      val: kpi.totalWithdrawn, icon: '📤', color: '#94A3B8', change: '', up: true }
   ];
   const grid = document.getElementById('kpi-grid');
   grid.innerHTML = kpis.map(k => `
-    <div class="kpi-card" onclick="">
+    <div class="kpi-card ${k.breakdown ? 'kpi-card-clickable' : ''}" ${k.breakdown ? `onclick="openKpiBreakdown('${k.breakdown}')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openKpiBreakdown('${k.breakdown}');}" title="Open ${k.label} breakdown"` : ''}>
       <div class="kpi-icon" style="background:${k.color}22; color:${k.color};">${k.icon}</div>
       <div class="kpi-label">${k.label}</div>
       <div class="kpi-value">${k.raw ? k.val : '৳ ' + fmt(k.val)}</div>
-      ${k.change ? `<div class="kpi-change ${k.up?'up':'down'}">${k.up?'▲':'▼'} ${k.change}</div>` : '<div class="kpi-change neutral">—</div>'}
+      ${k.change ? `<div class="kpi-change ${k.breakdown ? 'neutral' : (k.up?'up':'down')}">${k.breakdown ? '<i class="fa-solid fa-circle-info"></i>' : (k.up?'▲':'▼')} ${k.change}</div>` : '<div class="kpi-change neutral">—</div>'}
     </div>`).join('');
 
   // ── ALLOCATION CHART ──
@@ -964,6 +964,229 @@ function filterTrend(btn, range) {
   document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
   btn.classList.add('active');
   toast('Filter: ' + range, 'info');
+}
+
+function openKpiBreakdown(type) {
+  if (!_dashData || !_dashData.kpi) {
+    toast('Dashboard data is still loading', 'info');
+    return;
+  }
+  const title = document.getElementById('kpi-breakdown-title');
+  const body = document.getElementById('kpi-breakdown-body');
+  if (!title || !body) return;
+  if (type === 'roi') {
+    title.textContent = 'ROI Breakdown';
+    body.innerHTML = renderRoiBreakdown();
+  } else if (type === 'profit') {
+    title.textContent = 'Profit Breakdown';
+    body.innerHTML = renderProfitBreakdown();
+  }
+  openModal('modal-kpi-breakdown');
+}
+
+function dashboardContributors() {
+  return Array.isArray(_dashData && _dashData.assetContributors) ? _dashData.assetContributors : [];
+}
+
+function contributorShare(profit) {
+  const total = Math.abs(Number(_dashData?.kpi?.totalProfit || 0));
+  if (!total) return '0.0%';
+  return ((Math.abs(Number(profit || 0)) / total) * 100).toFixed(1) + '%';
+}
+
+function renderMetricTile(label, value, tone) {
+  return `
+    <div class="kpi-explain-metric ${tone || ''}">
+      <span>${label}</span>
+      <strong>${value}</strong>
+    </div>
+  `;
+}
+
+function renderContributorRows(list, emptyTitle) {
+  if (!list.length) {
+    return emptyStateHTML('fa-chart-simple', emptyTitle, 'No matching asset contributors yet.');
+  }
+  return list.map(asset => `
+    <button class="kpi-contributor-row" onclick="openKpiAssetContributor('${asset.id}')">
+      <div>
+        <strong>${escapeHTML(asset.name || 'Unnamed Asset')}</strong>
+        <span>${escapeHTML(asset.categoryName || 'Asset')} · ${Number(asset.roi || 0).toFixed(1)}% ROI</span>
+      </div>
+      <div class="kpi-contributor-values">
+        <em>${contributorShare(asset.profit)}</em>
+        <strong class="${Number(asset.profit || 0) >= 0 ? 'positive' : 'negative'}">${fmtCurrency(asset.profit, { space: false })}</strong>
+      </div>
+      <i class="fa-solid fa-chevron-right"></i>
+    </button>
+  `).join('');
+}
+
+function renderRoiBreakdown() {
+  const kpi = _dashData.kpi;
+  const contributors = dashboardContributors();
+  const positive = contributors.filter(item => Number(item.profit || 0) > 0).sort((a,b) => Number(b.profit || 0) - Number(a.profit || 0));
+  const negative = contributors.filter(item => Number(item.profit || 0) < 0).sort((a,b) => Number(a.profit || 0) - Number(b.profit || 0));
+  const roiTone = Number(kpi.roi || 0) >= 0 ? 'positive' : 'negative';
+  return `
+    <div class="kpi-explain-summary">
+      ${renderMetricTile('Total Invested', fmtCurrency(kpi.totalInvested, { space: false }))}
+      ${renderMetricTile('Current Portfolio Value', fmtCurrency(kpi.totalPortfolio, { space: false }))}
+      ${renderMetricTile('Total Profit', fmtCurrency(kpi.totalProfit, { space: false }), Number(kpi.totalProfit || 0) >= 0 ? 'positive' : 'negative')}
+      ${renderMetricTile('Portfolio ROI', `${Number(kpi.roi || 0).toFixed(1)}%`, roiTone)}
+    </div>
+    <div class="kpi-formula-card">
+      <strong>Formula</strong>
+      <code>ROI = Total Profit / Total Invested × 100</code>
+      <p>Wealth OS uses weighted portfolio ROI, so larger invested positions affect ROI more than smaller positions.</p>
+    </div>
+    <div class="kpi-explain-note ${roiTone}">
+      <strong>${Number(kpi.roi || 0) >= 0 ? 'Why is ROI positive?' : 'Why is ROI negative?'}</strong>
+      <p>${Number(kpi.roi || 0) >= 0 ? 'Your profitable assets outweigh assets with losses or costs.' : 'Losses and costs are currently larger than positive asset returns.'}</p>
+    </div>
+    <div class="kpi-breakdown-grid">
+      <section class="kpi-breakdown-panel">
+        <div class="settings-section-title">Top Positive Contributors</div>
+        ${renderContributorRows(positive.slice(0, 8), 'No positive contributors')}
+      </section>
+      <section class="kpi-breakdown-panel">
+        <div class="settings-section-title">Top Negative Contributors</div>
+        ${renderContributorRows(negative.slice(0, 8), 'No negative contributors')}
+      </section>
+    </div>
+  `;
+}
+
+function sourceLabelForAsset(asset, positive) {
+  const category = String(asset.categoryName || '').toLowerCase();
+  if (!positive && Number(asset.totalExpense || 0) > 0) {
+    if (category.includes('maintenance')) return 'Maintenance Costs';
+    return Number(asset.allocatedExpense || 0) > Number(asset.directExpense || 0) ? 'Allocated Expenses' : 'Direct Expenses';
+  }
+  if (category.includes('livestock') || category.includes('dairy') || category.includes('farm')) return 'Livestock Income';
+  if (category.includes('dps') || category.includes('fdr') || category.includes('deposit')) return 'DPS Interest';
+  if (category.includes('stock') || category.includes('share')) return 'Dividends';
+  if (category.includes('land') || category.includes('rent') || category.includes('property')) return 'Rental Income';
+  return positive ? 'Capital Gain' : 'Performance Drag';
+}
+
+function groupProfitSources(contributors, positive) {
+  const rows = {};
+  contributors.forEach(asset => {
+    const profit = Number(asset.profit || 0);
+    if (positive && profit <= 0) return;
+    if (!positive && profit >= 0) return;
+    const label = sourceLabelForAsset(asset, positive);
+    if (!rows[label]) rows[label] = { label, amount: 0, count: 0 };
+    rows[label].amount += profit;
+    rows[label].count += 1;
+  });
+  return Object.keys(rows).map(key => rows[key]).sort((a,b) => Math.abs(b.amount) - Math.abs(a.amount));
+}
+
+function renderSourceRows(rows, emptyTitle) {
+  if (!rows.length) return emptyStateHTML('fa-list-check', emptyTitle, 'No matching profit source rows yet.');
+  return rows.map(row => `
+    <button class="kpi-source-row" onclick="openProfitSourceTransactions('${encodeURIComponent(transactionSearchTermForSource(row.label))}')">
+      <div>
+        <strong>${escapeHTML(row.label)}</strong>
+        <span>${row.count} asset${row.count === 1 ? '' : 's'} included in canonical asset profitability</span>
+      </div>
+      <strong class="${Number(row.amount || 0) >= 0 ? 'positive' : 'negative'}">${fmtCurrency(row.amount, { space: false })}</strong>
+    </button>
+  `).join('');
+}
+
+function transactionSearchTermForSource(label) {
+  const value = String(label || '').toLowerCase();
+  if (value.includes('dps') || value.includes('interest')) return 'interest';
+  if (value.includes('dividend') || value.includes('share')) return 'dividend';
+  if (value.includes('rental') || value.includes('rent')) return 'rent';
+  if (value.includes('livestock')) return 'livestock';
+  if (value.includes('maintenance')) return 'maintenance';
+  if (value.includes('allocated') || value.includes('direct') || value.includes('expense')) return 'expense';
+  if (value.includes('capital')) return 'profit';
+  return label || '';
+}
+
+function renderCostRows(contributors) {
+  const direct = contributors.reduce((sum, asset) => sum + Number(asset.directExpense || 0), 0);
+  const allocated = contributors.reduce((sum, asset) => sum + Number(asset.allocatedExpense || 0), 0);
+  const otherCosts = contributors.reduce((sum, asset) => sum + Math.max(0, Number(asset.totalExpense || 0) - Number(asset.directExpense || 0) - Number(asset.allocatedExpense || 0)), 0);
+  const rows = [
+    { label: 'Direct Expenses', amount: direct },
+    { label: 'Allocated Expenses', amount: allocated },
+    { label: 'Maintenance Costs / Fees / Taxes', amount: otherCosts }
+  ].filter(row => row.amount > 0);
+  if (!rows.length) return emptyStateHTML('fa-receipt', 'No recorded costs', 'Direct and allocated costs will appear here when available.');
+  return rows.map(row => `
+    <div class="kpi-cost-row">
+      <span>${row.label}</span>
+      <strong class="negative">-${fmtCurrency(row.amount, { space: false })}</strong>
+    </div>
+  `).join('');
+}
+
+function renderProfitBreakdown() {
+  const kpi = _dashData.kpi;
+  const contributors = dashboardContributors();
+  const positiveRows = groupProfitSources(contributors, true);
+  const negativeRows = groupProfitSources(contributors, false);
+  const positiveTotal = contributors.filter(asset => Number(asset.profit || 0) > 0).reduce((sum, asset) => sum + Number(asset.profit || 0), 0);
+  const negativeTotal = contributors.filter(asset => Number(asset.profit || 0) < 0).reduce((sum, asset) => sum + Number(asset.profit || 0), 0);
+  return `
+    <div class="kpi-explain-summary">
+      ${renderMetricTile('Positive Asset Profit', fmtCurrency(positiveTotal, { space: false }), 'positive')}
+      ${renderMetricTile('Negative Asset Profit', fmtCurrency(negativeTotal, { space: false }), 'negative')}
+      ${renderMetricTile('Net Total Profit', fmtCurrency(kpi.totalProfit, { space: false }), Number(kpi.totalProfit || 0) >= 0 ? 'positive' : 'negative')}
+      ${renderMetricTile('Assets Reviewed', contributors.length)}
+    </div>
+    <div class="kpi-formula-card">
+      <strong>Net Profit Calculation</strong>
+      <code>Total Profit = Sum of canonical asset profits</code>
+      <p>${fmtCurrency(positiveTotal, { space: false })} + ${fmtCurrency(negativeTotal, { space: false })} = ${fmtCurrency(kpi.totalProfit, { space: false })}</p>
+    </div>
+    <div class="kpi-explain-note ${Number(kpi.totalProfit || 0) >= 0 ? 'positive' : 'negative'}">
+      <strong>${Number(kpi.totalProfit || 0) >= 0 ? 'Why is Total Profit positive?' : 'Why is Total Profit negative?'}</strong>
+      <p>${Number(kpi.totalProfit || 0) >= 0 ? 'Positive asset profitability is currently larger than recorded losses and costs.' : 'Recorded losses and costs are currently larger than positive asset profitability.'}</p>
+    </div>
+    <div class="kpi-breakdown-grid">
+      <section class="kpi-breakdown-panel">
+        <div class="settings-section-title">Positive Sources</div>
+        ${renderSourceRows(positiveRows, 'No positive sources')}
+      </section>
+      <section class="kpi-breakdown-panel">
+        <div class="settings-section-title">Negative Sources</div>
+        ${renderSourceRows(negativeRows, 'No negative sources')}
+      </section>
+    </div>
+    <section class="kpi-breakdown-panel">
+      <div class="settings-section-title">Costs Included In Asset Profit</div>
+      ${renderCostRows(contributors)}
+    </section>
+    <section class="kpi-breakdown-panel">
+      <div class="settings-section-title">What Contributes Most / Hurts Most</div>
+      ${renderContributorRows(contributors.slice().sort((a,b) => Math.abs(Number(b.profit || 0)) - Math.abs(Number(a.profit || 0))).slice(0, 10), 'No asset contributors')}
+    </section>
+  `;
+}
+
+function openKpiAssetContributor(assetId) {
+  closeModal('modal-kpi-breakdown');
+  openAssetDetail(assetId);
+}
+
+function openProfitSourceTransactions(label) {
+  closeModal('modal-kpi-breakdown');
+  const decodedLabel = decodeURIComponent(label || '');
+  showPage('transactions');
+  setTimeout(() => {
+    const search = document.getElementById('txn-search');
+    const type = document.getElementById('txn-type-filter');
+    if (search) search.value = decodedLabel;
+    if (type) type.value = '';
+    loadTransactionsList();
+  }, 150);
 }
 
 const COMING_SOON_MODULES = {

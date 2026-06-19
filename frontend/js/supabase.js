@@ -1275,6 +1275,23 @@
       acc[asset.categoryName] = (acc[asset.categoryName] || 0) + toNumber(asset.currentValue);
       return acc;
     }, {});
+    var assetContributors = assets.map(function (asset) {
+      var invested = toNumber(asset.purchaseValue);
+      var profit = toNumber(asset.profit);
+      return {
+        id: asset.id,
+        name: asset.name,
+        categoryName: asset.categoryName,
+        investedAmount: invested,
+        currentValue: toNumber(asset.currentValue),
+        profit: profit,
+        roi: invested > 0 ? calculateWeightedPortfolioRoi(profit, invested) : 0,
+        contributionPct: totalProfit !== 0 ? profit / totalProfit * 100 : 0,
+        directExpense: toNumber(asset.directExpense),
+        allocatedExpense: toNumber(asset.allocatedExpense),
+        totalExpense: toNumber(asset.totalExpense)
+      };
+    });
 
     var topAssets = assets.slice().sort(compareAssetPerformanceDesc).slice(0, 3);
     var worstAssets = assets.slice().sort(compareAssetPerformanceAsc).slice(0, 3);
@@ -1343,6 +1360,7 @@
       incData: monthlySeries.map(function (date) { return Number(incomeByMonth[monthKey(date)] || 0); }),
       expData: monthlySeries.map(function (date) { return Number(expenseByMonth[monthKey(date)] || 0); }),
       recentTxn: recentTxn,
+      assetContributors: assetContributors,
       topAssets: topAssets,
       worstAssets: worstAssets,
       goalsProgress: goals.slice(0, 4).map(function (goal) {
