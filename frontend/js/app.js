@@ -18,6 +18,58 @@ const FEATURE_NAV_SELECTORS = {
   notifications: "[onclick=\"showPage('notifications')\"]"
 };
 let _featurePrefs = {};
+let _manualLanguage = 'en';
+let _manualSearch = '';
+
+const HELP_MANUAL = {
+  en: [
+    { key: 'getting-started', title: 'Getting Started', tags: ['start', 'setup', 'dashboard'], body: 'Start with wallets, then add assets and transactions. The dashboard summarizes net worth, cash, portfolio value, goals, alerts, and recent activity.' },
+    { key: 'wallets', title: 'Wallets', tags: ['wallet', 'cash', 'bank', 'mfs', 'broker'], body: 'Wallets represent cash locations such as bank, MFS, cash, or broker accounts. Deposits increase cash, expenses reduce cash, and transfers move money between wallets without changing wealth except for fees.' },
+    { key: 'assets', title: 'Assets', tags: ['asset', 'portfolio', 'investment', 'valuation'], body: 'Assets are holdings such as DPS, FDR, stocks, land, gold, livestock, or business investments. Current value drives portfolio value, while purchase value and activity drive profitability.' },
+    { key: 'transactions', title: 'Transactions', tags: ['transaction', 'income', 'expense', 'transfer'], body: 'Transactions connect wallets and assets. Use deposits for new cash, expenses for spending, asset purchases and sales for investments, and transfers for moving cash between wallets.' },
+    { key: 'budgets', title: 'Budgets', tags: ['budget', 'actual', 'remaining', 'warning'], body: 'Budgets track planned vs actual spending by overall, category, asset type, or wallet. Healthy, warning, and exceeded states are based on utilization.' },
+    { key: 'recurring', title: 'Recurring Rules', tags: ['recurring', 'automation', 'dps', 'rent'], body: 'Recurring rules define repeating income, expense, transfer, DPS, feed cost, rent, maintenance, brokerage, and generic workflows. Use Run Once for manual execution before scheduled automation is enabled.' },
+    { key: 'forecasts', title: 'Forecasts', tags: ['forecast', 'cash flow', 'goal', 'net worth'], body: 'Forecasts estimate future cash, savings, goals, and net worth from transactions, budgets, recurring rules, wallets, assets, and goals. Forecasts are planning tools, not guarantees.' },
+    { key: 'reports', title: 'Reports', tags: ['report', 'monthly', 'profitability'], body: 'Reports summarize monthly income, expenses, profit, goal progress, custody exposure, and asset activity using existing Wealth OS data.' },
+    { key: 'backup-restore', title: 'Backup & Restore', tags: ['backup', 'export', 'csv', 'restore'], body: 'Use Full Backup JSON before risky account actions. CSV exports are available for transactions, assets, wallets, budgets, and recurring rules. Restore is prepared as a future feature.' },
+    { key: 'security', title: 'Security', tags: ['security', 'password', 'otp', 'recovery'], body: 'Security tools include password recovery, change password, logout, and protected account deletion. Account deletion requires password confirmation, DELETE confirmation, and email OTP.' },
+    { key: 'account-management', title: 'Account Management', tags: ['account', 'profile', 'settings', 'delete'], body: 'Manage profile details from the header avatar. Manage app preferences, feature toggles, backup, privacy, and account lifecycle from Settings.' }
+  ],
+  bn: [
+    { key: 'getting-started', title: 'শুরু করুন', tags: ['শুরু', 'সেটআপ', 'ড্যাশবোর্ড'], body: 'প্রথমে Wallet তৈরি করুন, তারপর Asset ও Transaction যোগ করুন। Dashboard net worth, cash, portfolio value, goals, alerts এবং recent activity দেখায়।' },
+    { key: 'wallets', title: 'Wallets', tags: ['ওয়ালেট', 'cash', 'bank', 'mfs', 'broker'], body: 'Wallet হলো আপনার টাকা রাখার জায়গা, যেমন bank, MFS, cash বা broker account। Deposit cash বাড়ায়, expense cash কমায়, আর transfer wallet-এর মধ্যে টাকা সরায়।' },
+    { key: 'assets', title: 'Assets', tags: ['asset', 'portfolio', 'investment'], body: 'Assets হলো আপনার holding, যেমন DPS, FDR, stock, land, gold, livestock বা business investment। Current value portfolio value নির্ধারণ করে।' },
+    { key: 'transactions', title: 'Transactions', tags: ['transaction', 'income', 'expense', 'transfer'], body: 'Transactions wallet ও asset-এর activity ধরে। Deposit, expense, asset purchase, asset sale এবং transfer সঠিকভাবে ব্যবহার করুন।' },
+    { key: 'budgets', title: 'Budgets', tags: ['budget', 'actual', 'remaining'], body: 'Budget planned spending এবং actual spending তুলনা করে। Overall, category, asset type বা wallet ভিত্তিক budget ব্যবহার করা যায়।' },
+    { key: 'recurring', title: 'Recurring Rules', tags: ['recurring', 'automation', 'dps', 'rent'], body: 'Recurring Rules repeating income, expense, transfer, DPS, feed cost, rent, maintenance এবং brokerage workflow তৈরি করে। এখন Run Once দিয়ে manual execution করা যায়।' },
+    { key: 'forecasts', title: 'Forecasts', tags: ['forecast', 'cash flow', 'goal', 'net worth'], body: 'Forecast future cash, savings, goal completion এবং net worth অনুমান করে। এটি planning tool, নিশ্চয়তা নয়।' },
+    { key: 'reports', title: 'Reports', tags: ['report', 'monthly', 'profitability'], body: 'Reports monthly income, expense, profit, goal progress, custody exposure এবং asset activity দেখায়।' },
+    { key: 'backup-restore', title: 'Backup & Restore', tags: ['backup', 'export', 'csv', 'restore'], body: 'গুরুত্বপূর্ণ কাজের আগে Full Backup JSON ডাউনলোড করুন। Transactions, Assets, Wallets, Budgets এবং Recurring Rules CSV export করা যায়। Restore ভবিষ্যৎ ফিচার।' },
+    { key: 'security', title: 'Security', tags: ['security', 'password', 'otp', 'recovery'], body: 'Security tools-এর মধ্যে password recovery, change password, logout এবং protected account deletion আছে। Delete করতে password, DELETE confirmation এবং email OTP লাগে।' },
+    { key: 'account-management', title: 'Account Management', tags: ['account', 'profile', 'settings', 'delete'], body: 'Header avatar থেকে profile manage করুন। Settings থেকে feature toggles, backup, privacy এবং account lifecycle manage করুন।' }
+  ]
+};
+
+const ABOUT_CENTER = {
+  en: {
+    appName: 'Wealth OS',
+    version: 'Phase 27.0',
+    releaseDate: 'June 19, 2026',
+    changelog: ['Added Help & About Center.', 'Added bilingual user manual.', 'Added manual search and documentation registry.'],
+    privacy: 'Wealth OS stores your financial records in your Supabase project. Export your data before deleting your account. Account deletion removes user-owned data and keeps only an anonymous deletion audit hash when enabled.',
+    terms: 'Use Wealth OS as a personal finance and wealth tracking tool. Forecasts and reports are informational and should not be treated as financial advice.',
+    updates: 'Manual content is stored in a structured in-app registry so future manual or automated documentation updates can be added without redesigning the Help Center.'
+  },
+  bn: {
+    appName: 'Wealth OS',
+    version: 'Phase 27.0',
+    releaseDate: '১৯ জুন ২০২৬',
+    changelog: ['Help & About Center যোগ করা হয়েছে।', 'দুই ভাষার user manual যোগ করা হয়েছে।', 'Manual search এবং documentation registry যোগ করা হয়েছে।'],
+    privacy: 'Wealth OS আপনার Supabase project-এ financial records সংরক্ষণ করে। Account delete করার আগে data export করুন। Account deletion user-owned data মুছে দেয় এবং enabled থাকলে শুধু anonymous deletion audit hash রাখে।',
+    terms: 'Wealth OS personal finance ও wealth tracking tool হিসেবে ব্যবহার করুন। Forecasts ও reports informational, financial advice নয়।',
+    updates: 'Manual content structured in-app registry-তে রাখা হয়েছে, যাতে ভবিষ্যতে manual বা automated documentation update যোগ করা যায়।'
+  }
+};
 
 function featurePrefsKey(){
   return 'wealthos_feature_prefs_' + (_userId || 'anonymous');
@@ -166,6 +218,59 @@ function renderSettingsPage(){
 
 function showPasswordRecoveryHelp(){
   toast('If you cannot sign in, use Forgot Password on the login screen to receive a secure reset link.', 'info');
+}
+
+function manualMatches(section, term){
+  if(!term) return true;
+  const haystack = [section.title, section.body].concat(section.tags || []).join(' ').toLowerCase();
+  return haystack.includes(term.toLowerCase());
+}
+
+function renderHelpAboutCenter(){
+  const manualEl = document.getElementById('manual-content');
+  const aboutEl = document.getElementById('about-content');
+  if(!manualEl || !aboutEl) return;
+
+  document.getElementById('manual-lang-en').classList.toggle('active', _manualLanguage === 'en');
+  document.getElementById('manual-lang-bn').classList.toggle('active', _manualLanguage === 'bn');
+
+  const sections = (HELP_MANUAL[_manualLanguage] || HELP_MANUAL.en).filter(section => manualMatches(section, _manualSearch.trim()));
+  manualEl.innerHTML = sections.length ? sections.map(section => `
+    <details class="manual-section" open>
+      <summary>${section.title}</summary>
+      <p>${section.body}</p>
+      <div class="manual-tags">${(section.tags || []).map(tag => `<span>${tag}</span>`).join('')}</div>
+    </details>
+  `).join('') : emptyStateHTML('fa-magnifying-glass', _manualLanguage === 'bn' ? 'কোন ফলাফল পাওয়া যায়নি' : 'No manual results', _manualLanguage === 'bn' ? 'অন্য শব্দ দিয়ে খুঁজে দেখুন।' : 'Try another keyword.');
+
+  const about = ABOUT_CENTER[_manualLanguage] || ABOUT_CENTER.en;
+  aboutEl.innerHTML = `
+    <div class="about-kv"><span>App Name</span><strong>${about.appName}</strong></div>
+    <div class="about-kv"><span>Version</span><strong>${about.version}</strong></div>
+    <div class="about-kv"><span>Release Date</span><strong>${about.releaseDate}</strong></div>
+    <div class="about-block"><strong>Changelog</strong><ul>${about.changelog.map(item => `<li>${item}</li>`).join('')}</ul></div>
+    <div class="about-block"><strong>Privacy Policy</strong><p>${about.privacy}</p></div>
+    <div class="about-block"><strong>Terms of Use</strong><p>${about.terms}</p></div>
+    <div class="about-block"><strong>Future Updates</strong><p>${about.updates}</p></div>
+  `;
+}
+
+function setManualLanguage(lang){
+  _manualLanguage = lang === 'bn' ? 'bn' : 'en';
+  renderHelpAboutCenter();
+}
+
+function setManualSearch(value){
+  _manualSearch = value || '';
+  renderHelpAboutCenter();
+}
+
+function openHelpAboutCenter(){
+  _manualSearch = '';
+  const search = document.getElementById('manual-search');
+  if(search) search.value = '';
+  renderHelpAboutCenter();
+  openModal('modal-help-about');
 }
 
 /* ════ FAB ════ */

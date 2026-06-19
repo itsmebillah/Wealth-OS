@@ -526,6 +526,16 @@
         <div class="settings-pref-placeholder"><span>Date Format</span><strong>DD MMM YYYY - Coming Soon</strong></div>
       </div>
     </div>
+
+    <div class="settings-card">
+      <div>
+        <div class="settings-section-title">Help & About</div>
+        <p class="settings-copy">Read the Wealth OS manual, search feature guidance, and review app version, privacy, and terms.</p>
+      </div>
+      <div class="settings-action-grid">
+        <button class="btn-primary" onclick="openHelpAboutCenter()"><i class="fa-solid fa-circle-info"></i> Open Help Center</button>
+      </div>
+    </div>
   </div>
 </div>
     </div>
@@ -1110,6 +1120,41 @@
     </div>
     <div class="modal-footer">
       <button class="btn-secondary" onclick="closeModal('modal-delete-account')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-help-about">
+  <div class="modal help-about-modal">
+    <div class="modal-header">
+      <h3>Help & About</h3>
+      <button class="modal-close" onclick="closeModal('modal-help-about')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="help-toolbar">
+        <div class="help-lang-toggle">
+          <button class="filter-btn active" id="manual-lang-en" onclick="setManualLanguage('en')">English</button>
+          <button class="filter-btn" id="manual-lang-bn" onclick="setManualLanguage('bn')">বাংলা</button>
+        </div>
+        <div class="help-search-wrap">
+          <i class="fa-solid fa-magnifying-glass"></i>
+          <input class="form-input" id="manual-search" placeholder="Search manual..." oninput="setManualSearch(this.value)">
+        </div>
+      </div>
+
+      <div class="help-layout">
+        <div class="help-manual-panel">
+          <div class="settings-section-title">User Manual</div>
+          <div id="manual-content"></div>
+        </div>
+        <div class="help-about-panel">
+          <div class="settings-section-title">About</div>
+          <div id="about-content"></div>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" onclick="closeModal('modal-help-about')">Close</button>
     </div>
   </div>
 </div>

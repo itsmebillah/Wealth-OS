@@ -497,6 +497,43 @@ html,body{height:100%;font-family:'Inter',sans-serif;background:var(--bg);color:
   padding:16px;border:1px solid var(--border);border-radius:16px;
   margin-top:14px;background:rgba(255,255,255,.02);
 }
+.help-about-modal{max-width:980px;}
+.help-toolbar{
+  display:flex;align-items:center;justify-content:space-between;gap:14px;
+  margin-bottom:18px;
+}
+.help-lang-toggle{display:flex;gap:8px;flex-wrap:wrap;}
+.help-search-wrap{position:relative;min-width:280px;flex:0 1 360px;}
+.help-search-wrap i{
+  position:absolute;left:13px;top:50%;transform:translateY(-50%);
+  color:var(--text-muted);font-size:13px;
+}
+.help-search-wrap .form-input{padding-left:38px;}
+.help-layout{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(280px,.8fr);gap:18px;}
+.help-manual-panel,.help-about-panel{
+  border:1px solid var(--border);border-radius:16px;background:var(--card2);padding:16px;
+}
+.manual-section{
+  border:1px solid var(--border2);border-radius:14px;background:var(--bg);
+  padding:12px 14px;margin-top:10px;
+}
+.manual-section summary{cursor:pointer;font-weight:800;font-size:14px;}
+.manual-section p{color:var(--text-secondary);font-size:13px;line-height:1.65;margin-top:10px;}
+.manual-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;}
+.manual-tags span{
+  font-size:11px;color:var(--primary);background:var(--primary-glow);
+  padding:4px 8px;border-radius:999px;font-weight:700;
+}
+.about-kv{
+  display:flex;justify-content:space-between;gap:12px;
+  padding:10px 0;border-bottom:1px solid var(--border);
+}
+.about-kv span{color:var(--text-secondary);font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;}
+.about-kv strong{font-size:13px;text-align:right;}
+.about-block{margin-top:14px;}
+.about-block strong{display:block;font-size:13px;margin-bottom:7px;}
+.about-block p,.about-block li{color:var(--text-secondary);font-size:13px;line-height:1.6;}
+.about-block ul{padding-left:18px;}
 
 /* SKELETON */
 .skeleton{
@@ -1691,6 +1728,9 @@ html,body{height:100%;font-family:'Inter',sans-serif;background:var(--bg);color:
   .profile-avatar-preview{width:78px;height:78px;border-radius:20px;}
   .delete-backup-panel{flex-direction:column;align-items:stretch;}
   .delete-backup-actions{min-width:0;}
+  .help-toolbar{flex-direction:column;align-items:stretch;}
+  .help-search-wrap{min-width:0;flex:auto;}
+  .help-layout{grid-template-columns:1fr;}
   .export-hero{flex-direction:column;align-items:stretch;}
   .export-primary{width:100%;}
   .export-grid{grid-template-columns:1fr;}
