@@ -114,11 +114,6 @@
         <span class="nav-icon"><i class="fa-solid fa-file-chart-column"></i></span>
         <span class="nav-label">Reports</span>
       </a>
-      <a class="nav-item" onclick="showPage('exports')">
-        <span class="nav-icon"><i class="fa-solid fa-file-export"></i></span>
-        <span class="nav-label">Export Center</span>
-      </a>
-
       <div class="nav-section-label">Management</div>
       <a class="nav-item" onclick="showPage('recurring')">
         <span class="nav-icon"><i class="fa-solid fa-arrows-rotate"></i></span>
@@ -1015,11 +1010,11 @@
       <div class="delete-backup-panel">
         <div>
           <div class="settings-section-title">Create Backup Before Deleting</div>
-          <p class="settings-copy">Download your full JSON backup or visit Export Center before continuing.</p>
+          <p class="settings-copy">Download your full JSON backup or open Backup & Restore before continuing.</p>
         </div>
         <div class="delete-backup-actions">
           <button class="btn-secondary" onclick="downloadExport('full_json_backup')"><i class="fa-solid fa-database"></i> Full Backup JSON</button>
-          <button class="btn-secondary" onclick="closeModal('modal-delete-account');showPage('exports')"><i class="fa-solid fa-file-export"></i> Export Center</button>
+          <button class="btn-secondary" onclick="closeModal('modal-delete-account');openSettingsSection('backup')"><i class="fa-solid fa-file-export"></i> Backup & Restore</button>
         </div>
       </div>
 

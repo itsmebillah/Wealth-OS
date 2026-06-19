@@ -209,14 +209,24 @@ document.getElementById('inp-pass').addEventListener('keydown',e=>{if(e.key==='E
 function updateThemeControl(t){
   const icon = document.getElementById('settings-theme-icon');
   const label = document.getElementById('settings-theme-label');
-  if (icon) icon.className = t === 'light' ? 'fa-solid fa-sun' : 'fa-solid fa-moon';
-  if (label) label.textContent = t === 'light' ? 'Light Mode' : 'Dark Mode';
+  const effective = effectiveTheme(t);
+  if (icon) icon.className = effective === 'light' ? 'fa-solid fa-sun' : 'fa-solid fa-moon';
+  if (label) label.textContent = t === 'system' ? 'System' : (effective === 'light' ? 'Light Mode' : 'Dark Mode');
+  document.querySelectorAll('.settings-theme-option').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.theme === t);
+  });
+}
+function effectiveTheme(t){
+  if(t === 'system') {
+    return window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+  }
+  return t === 'light' ? 'light' : 'dark';
 }
 function applyTheme(t){
-  _theme=t;
-  document.body.classList.toggle('light-mode',t==='light');
-  updateThemeControl(t);
-  sessionStorage.setItem('wos_theme',t);
+  _theme = ['light','dark','system'].includes(t) ? t : 'dark';
+  document.body.classList.toggle('light-mode', effectiveTheme(_theme) === 'light');
+  updateThemeControl(_theme);
+  sessionStorage.setItem('wos_theme',_theme);
 }
 /* ════ SIDEBAR ════ */
 function toggleSidebar(){
@@ -238,6 +248,10 @@ window.addEventListener('resize',checkMobile);
 
 /* ════ NAVIGATION ════ */
 function showPage(name) {
+  if (name === 'exports') {
+    _settingsSection = 'backup';
+    name = 'settings';
+  }
   const requiredFeature = FEATURE_PAGE_MAP[name];
   if (requiredFeature && !isFeatureEnabled(requiredFeature)) {
     toast('This feature is turned off in Settings', 'info');
@@ -267,7 +281,6 @@ function showPage(name) {
   if (name === 'notifications') loadNotificationsPage();
   if (name === 'documents') loadDocumentsPage();
   if (name === 'reports') loadReportsPage();
-  if (name === 'exports') loadExportCenterPage();
   if (name === 'settings') renderSettingsPage();
 }
 
@@ -387,7 +400,37 @@ function renderSettingsHome(target){
         </button>
       `).join('')}
     </div>
+    <section class="settings-home-panel">
+      <div>
+        <div class="settings-section-title">Appearance</div>
+        <p class="settings-copy">Choose how Wealth OS looks on this device.</p>
+      </div>
+      <div class="settings-theme-options" role="group" aria-label="Appearance">
+        <button class="settings-theme-option" data-theme="light" onclick="setThemeMode('light')">
+          <i class="fa-solid fa-sun"></i>
+          <span>Light</span>
+        </button>
+        <button class="settings-theme-option" data-theme="dark" onclick="setThemeMode('dark')">
+          <i class="fa-solid fa-moon"></i>
+          <span>Dark</span>
+        </button>
+        <button class="settings-theme-option" data-theme="system" onclick="setThemeMode('system')">
+          <i class="fa-solid fa-laptop"></i>
+          <span>System</span>
+        </button>
+      </div>
+    </section>
+    <section class="settings-home-panel settings-logout-panel">
+      <div>
+        <div class="settings-section-title">Account Session</div>
+        <p class="settings-copy">Sign out from this browser. Your Wealth OS data remains saved.</p>
+      </div>
+      <button class="btn-secondary settings-logout-btn" onclick="doLogout()">
+        <i class="fa-solid fa-right-from-bracket"></i> Logout
+      </button>
+    </section>
   `;
+  updateThemeControl(_theme);
 }
 
 function renderSettingsProfile(target){
@@ -497,6 +540,31 @@ function renderSettingsBackup(target){
             <option value="20">Keep 20 backups</option>
           </select>
         </div>
+      </div>
+      <div class="backup-panel settings-export-panel">
+        <div class="settings-section-title">CSV Exports & Report Snapshots</div>
+        <p class="settings-copy">Download the same export files from the old Export Center, now consolidated here.</p>
+        ${['Exports', 'Reports'].map(group => `
+          <section class="export-section compact">
+            <div class="export-section-title">${group}</div>
+            <div class="export-grid">
+              ${EXPORT_CENTER_ITEMS.filter(item => item.group === group).map(item => `
+                <div class="export-card">
+                  <div class="export-card-top">
+                    <div class="export-icon"><i class="fa-solid ${item.icon}"></i></div>
+                    <div>
+                      <div class="export-card-title">${item.title}</div>
+                      <div class="export-card-copy">${item.description}</div>
+                    </div>
+                  </div>
+                  <button class="btn-secondary export-download" onclick="downloadExport('${item.type}')">
+                    <i class="fa-solid fa-download"></i> Download
+                  </button>
+                </div>
+              `).join('')}
+            </div>
+          </section>
+        `).join('')}
       </div>
       <div class="backup-panel">
         <div class="settings-section-title">Backup History</div>
@@ -3132,8 +3200,12 @@ function bootApp(profile){
 
 function toggleTheme(){
   const next=_theme==='dark'?'light':'dark';
-  applyTheme(next);
-  if(_userId) window.wealthData.saveTheme(next).catch(()=>toast('Theme sync failed','error'));
+  setThemeMode(next);
+}
+
+function setThemeMode(mode){
+  applyTheme(mode);
+  if(_userId) window.wealthData.saveTheme(mode).catch(()=>toast('Theme sync failed','error'));
 }
 
 function doLogout(){
