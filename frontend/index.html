@@ -1035,22 +1035,18 @@
           <label>Type DELETE</label>
           <input class="form-input" id="delete-confirm-text" autocomplete="off">
         </div>
-        <button class="btn-danger" id="btn-send-delete-otp" onclick="startAccountDeletionOtp()">Verify Password & Send OTP</button>
+        <button class="btn-danger" id="btn-send-delete-reauth" onclick="startAccountDeletionReauthentication()">Verify Password & Send Email</button>
       </div>
 
-      <div class="delete-step" id="delete-otp-step" style="display:none;">
-        <div class="settings-section-title">2. Verify Email OTP</div>
-        <p class="settings-copy">Enter the one-time code sent to your account email. The code expires shortly.</p>
-        <div class="form-group">
-          <label>OTP Code</label>
-          <input class="form-input" id="delete-otp" inputmode="numeric" autocomplete="one-time-code">
-        </div>
-        <button class="btn-secondary" id="btn-verify-delete-otp" onclick="verifyAccountDeletionOtpCode()">Verify OTP</button>
+      <div class="delete-step" id="delete-email-step" style="display:none;">
+        <div class="settings-section-title">2. Reauthenticate Email</div>
+        <p class="settings-copy">Open the verification link sent to your account email. The link only verifies this session and will never delete your account automatically.</p>
+        <button class="btn-secondary" id="btn-check-delete-reauth" onclick="checkAccountDeletionReauthentication()">I clicked the email link</button>
       </div>
 
       <div class="delete-step" id="delete-final-step" style="display:none;">
         <div class="settings-section-title">3. Permanently Delete</div>
-        <p class="settings-copy">OTP verified. This final action will hard-delete your account and force logout.</p>
+        <p class="settings-copy">Email reauthentication verified. This final action will hard-delete your account and force logout.</p>
         <button class="btn-danger" id="btn-final-delete-account" onclick="finalDeleteAccount()" disabled>Permanently Delete Account</button>
       </div>
 
