@@ -1,0 +1,14 @@
+{
+  "name": "wealth-os",
+  "version": "1.0.0",
+  "description": "Personal Wealth Intelligence Platform",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": ["wealth", "finance", "tracking"],
+  "author": "Md. Masum Billah",
+  "license": "ISC",
+  "dependencies": {
+    "@vercel/speed-insights": "^2.0.0"
+  }
+}
