@@ -76,23 +76,9 @@ document.addEventListener('click',e=>{
   }
 });
 
-/* ════ MODAL ════ */
-function openModal(id){
-  document.getElementById(id).classList.add('open');
-  if(fabOpen) toggleFab();
-}
-function closeModal(id){document.getElementById(id).classList.remove('open');}
 document.querySelectorAll('.modal-overlay').forEach(m=>{
   m.addEventListener('click',e=>{if(e.target===m)m.classList.remove('open');});
 });
-
-/* ════ TOAST ════ */
-function toast(msg,type='info',dur=3000){
-  const t=document.createElement('div');
-  t.className='toast '+type; t.textContent=msg;
-  document.getElementById('toast-container').appendChild(t);
-  setTimeout(()=>t.remove(),dur);
-}
 
 /* ════ DATE ════ */
 function updateTopbarDate(){
@@ -337,22 +323,6 @@ function filterTrend(btn, range) {
   toast('Filter: ' + range, 'info');
 }
 
-function fmt(n) {
-  if (!n && n !== 0) return '0';
-  const num = parseFloat(n);
-  if (isNaN(num)) return n;
-  if (num >= 10000000) return (num/10000000).toFixed(2) + 'Cr';
-  if (num >= 100000)   return (num/100000).toFixed(2)   + 'L';
-  if (num >= 1000)     return (num/1000).toFixed(1)     + 'K';
-  return num.toFixed(0);
-}
-
-const CURRENCY_SYMBOL = String.fromCharCode(2547);
-function fmtCurrency(n, options = {}) {
-  const space = options.space === false ? '' : ' ';
-  return `${CURRENCY_SYMBOL}${space}${fmt(n)}`;
-}
-
 const COMING_SOON_MODULES = {
   recurring: {
     name: 'Recurring Rules',
@@ -451,39 +421,6 @@ function renderComingSoon(targetId, key) {
 function showComingSoon(key) {
   const item = COMING_SOON_MODULES[key] || { name: 'This module' };
   toast(`${item.name} is coming soon`, 'info');
-}
-
-function ensureChartCanvas(canvasId) {
-  const canvas = document.getElementById(canvasId);
-  if (!canvas) return null;
-  canvas.style.display = '';
-  const parent = canvas.parentElement;
-  if (!parent) return canvas;
-  const emptyState = parent.querySelector(`[data-chart-empty="${canvasId}"]`);
-  if (emptyState) emptyState.remove();
-  return canvas;
-}
-
-function showChartEmptyState(canvasId, html) {
-  const canvas = document.getElementById(canvasId);
-  if (!canvas || !canvas.parentElement) return;
-  canvas.style.display = 'none';
-  let emptyState = canvas.parentElement.querySelector(`[data-chart-empty="${canvasId}"]`);
-  if (!emptyState) {
-    emptyState = document.createElement('div');
-    emptyState.className = 'empty-state';
-    emptyState.setAttribute('data-chart-empty', canvasId);
-    canvas.parentElement.appendChild(emptyState);
-  }
-  emptyState.innerHTML = html;
-}
-
-function emptyStateInner(title, copy, actions) {
-  return `<div class="empty-state-title">${title}</div><div class="empty-state-copy">${copy}</div>${actions ? `<div class="empty-state-actions">${actions}</div>` : ''}`;
-}
-
-function emptyStateHTML(icon, title, copy, actions, extraStyle) {
-  return `<div class="empty-state" ${extraStyle ? `style="${extraStyle}"` : ''}><i class="fa-solid ${icon}"></i>${emptyStateInner(title, copy, actions)}</div>`;
 }
 
 function syncWalletCacheFromDashboard(wallets) {
@@ -2780,5 +2717,4 @@ window.addEventListener('load', async () => {
     showErr('err-auth', error && error.message ? error.message : 'Supabase configuration is incomplete');
   }
 });
-
 

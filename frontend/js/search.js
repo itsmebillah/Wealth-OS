@@ -24,15 +24,6 @@ const GLOBAL_SEARCH_ICONS = {
   activity: 'fa-clock-rotate-left'
 };
 
-function escapeHTML(value) {
-  return String(value == null ? '' : value)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
 function searchPanel() {
   return document.getElementById('global-search-panel');
 }
