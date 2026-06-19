@@ -74,7 +74,9 @@
   function registerServiceWorker(){
     if(!('serviceWorker' in navigator)) return;
     if(!/^https?:$/.test(window.location.protocol)) return;
-    navigator.serviceWorker.register('sw.js').catch(() => {});
+    navigator.serviceWorker.register('sw.js')
+      .then(registration => registration.update())
+      .catch(() => {});
   }
 
   function bindInstallControls(){

@@ -1,4 +1,4 @@
-const WEALTH_OS_CACHE = 'wealth-os-shell-v1';
+const WEALTH_OS_CACHE = 'wealth-os-shell-v2';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -44,6 +44,19 @@ self.addEventListener('fetch', event => {
   if(request.mode === 'navigate') {
     event.respondWith(
       fetch(request).catch(() => caches.match('./index.html'))
+    );
+    return;
+  }
+
+  if(['script', 'style', 'worker'].includes(request.destination) || request.destination === '') {
+    event.respondWith(
+      fetch(request)
+        .then(response => {
+          const copy = response.clone();
+          caches.open(WEALTH_OS_CACHE).then(cache => cache.put(request, copy));
+          return response;
+        })
+        .catch(() => caches.match(request))
     );
     return;
   }
