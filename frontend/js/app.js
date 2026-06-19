@@ -21,6 +21,7 @@ let _featurePrefs = {};
 let _manualLanguage = 'en';
 let _manualSearch = '';
 let _backupPrefs = null;
+let _settingsSection = 'home';
 
 const BACKUP_SCOPE = ['Assets', 'Wallets', 'Transactions', 'Goals', 'Budgets', 'Recurring Rules', 'Notifications', 'User Settings', 'Profile Data'];
 const BACKUP_DESTINATIONS = [
@@ -28,6 +29,15 @@ const BACKUP_DESTINATIONS = [
   { key: 'google_drive', label: 'Google Drive', status: 'Future', icon: 'fa-cloud-arrow-up' },
   { key: 'dropbox', label: 'Dropbox', status: 'Future', icon: 'fa-box-archive' },
   { key: 'onedrive', label: 'OneDrive', status: 'Future', icon: 'fa-cloud' }
+];
+
+const SETTINGS_SECTIONS = [
+  { key: 'profile', title: 'Profile', icon: 'fa-user', copy: 'Name, profile photo, phone number, and personal information.' },
+  { key: 'security', title: 'Security & Privacy', icon: 'fa-shield-halved', copy: 'Passwords, recovery help, sessions, and account deletion.' },
+  { key: 'features', title: 'Feature Management', icon: 'fa-sliders', copy: 'Enable or hide Wealth OS modules without deleting data.' },
+  { key: 'backup', title: 'Backup & Restore', icon: 'fa-box-archive', copy: 'Create backups, review history, configure auto backup, and prepare restore.' },
+  { key: 'manual', title: 'User Manual', icon: 'fa-book-open', copy: 'Bangla and English guidance with manual search.' },
+  { key: 'about', title: 'About', icon: 'fa-circle-info', copy: 'Version, release details, developer contact, privacy, and terms.' }
 ];
 
 const HELP_MANUAL = {
@@ -64,6 +74,11 @@ const ABOUT_CENTER = {
     appName: 'Wealth OS',
     version: 'Phase 27.0',
     releaseDate: 'June 19, 2026',
+    developer: 'Md. Masum Billah',
+    email: 'itsmbillah@gmail.com',
+    phone: '01915966721',
+    website: 'Coming Soon',
+    github: 'Coming Soon',
     changelog: ['Added Help & About Center.', 'Added bilingual user manual.', 'Added manual search and documentation registry.'],
     privacy: 'Wealth OS stores your financial records in your Supabase project. Export your data before deleting your account. Account deletion removes user-owned data and keeps only an anonymous deletion audit hash when enabled.',
     terms: 'Use Wealth OS as a personal finance and wealth tracking tool. Forecasts and reports are informational and should not be treated as financial advice.',
@@ -72,6 +87,11 @@ const ABOUT_CENTER = {
   bn: {
     appName: 'Wealth OS',
     version: 'Phase 27.0',
+    developer: 'Md. Masum Billah',
+    email: 'itsmbillah@gmail.com',
+    phone: '01915966721',
+    website: 'Coming Soon',
+    github: 'Coming Soon',
     releaseDate: '১৯ জুন ২০২৬',
     changelog: ['Help & About Center যোগ করা হয়েছে।', 'দুই ভাষার user manual যোগ করা হয়েছে।', 'Manual search এবং documentation registry যোগ করা হয়েছে।'],
     privacy: 'Wealth OS আপনার Supabase project-এ financial records সংরক্ষণ করে। Account delete করার আগে data export করুন। Account deletion user-owned data মুছে দেয় এবং enabled থাকলে শুধু anonymous deletion audit hash রাখে।',
@@ -221,6 +241,7 @@ function showPage(name) {
   const requiredFeature = FEATURE_PAGE_MAP[name];
   if (requiredFeature && !isFeatureEnabled(requiredFeature)) {
     toast('This feature is turned off in Settings', 'info');
+    _settingsSection = 'features';
     name = 'settings';
   }
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
@@ -228,7 +249,8 @@ function showPage(name) {
   const pg = document.getElementById('page-' + name);
   if (pg) pg.classList.add('active');
   document.querySelectorAll('.nav-item').forEach(n => {
-    if (n.getAttribute('onclick') && n.getAttribute('onclick').includes("'" + name + "'"))
+    const action = n.getAttribute('onclick') || '';
+    if (action.includes("'" + name + "'") || (name === 'settings' && action.includes('showSettingsHome')))
       n.classList.add('active');
   });
   document.getElementById('sidebar').classList.remove('mobile-open');
@@ -283,7 +305,10 @@ function applyFeatureVisibility(){
   if(activePage) {
     const activeName = activePage.id.replace('page-', '');
     const requiredFeature = FEATURE_PAGE_MAP[activeName];
-    if(requiredFeature && !isFeatureEnabled(requiredFeature)) showPage('settings');
+    if(requiredFeature && !isFeatureEnabled(requiredFeature)) {
+      _settingsSection = 'features';
+      showPage('settings');
+    }
   }
 }
 
@@ -297,8 +322,281 @@ function setFeatureEnabled(key, enabled){
 }
 
 function renderSettingsPage(){
-  renderFeatureToggles();
+  const target = document.getElementById('settings-content');
+  if(!target) return;
+  const section = SETTINGS_SECTIONS.find(item => item.key === _settingsSection);
+  if(!section || _settingsSection === 'home') {
+    renderSettingsHome(target);
+  } else if(_settingsSection === 'profile') {
+    renderSettingsProfile(target);
+  } else if(_settingsSection === 'security') {
+    renderSettingsSecurity(target);
+  } else if(_settingsSection === 'features') {
+    renderSettingsFeatures(target);
+  } else if(_settingsSection === 'backup') {
+    renderSettingsBackup(target);
+  } else if(_settingsSection === 'manual') {
+    renderSettingsManual(target);
+  } else if(_settingsSection === 'about') {
+    renderSettingsAbout(target);
+  }
   updateThemeControl(_theme);
+}
+
+function showSettingsHome(){
+  _settingsSection = 'home';
+  showPage('settings');
+}
+
+function openSettingsSection(section){
+  _settingsSection = section || 'home';
+  showPage('settings');
+}
+
+function settingsSectionHeader(title, copy){
+  return `
+    <div class="settings-subhead">
+      <button class="settings-back-btn" onclick="openSettingsSection('home')" title="Back to Settings">
+        <i class="fa-solid fa-arrow-left"></i>
+      </button>
+      <div>
+        <h2 class="settings-title">${title}</h2>
+        <p class="settings-subtitle">${copy || ''}</p>
+      </div>
+    </div>
+  `;
+}
+
+function renderSettingsHome(target){
+  target.innerHTML = `
+    <div class="settings-home-head">
+      <div>
+        <h2 class="settings-title">Settings</h2>
+        <p class="settings-subtitle">Manage your account, privacy, features, backups, manual, and app details.</p>
+      </div>
+    </div>
+    <div class="settings-hub-grid">
+      ${SETTINGS_SECTIONS.map(section => `
+        <button class="settings-hub-card" onclick="openSettingsSection('${section.key}')">
+          <span class="settings-hub-icon"><i class="fa-solid ${section.icon}"></i></span>
+          <span class="settings-hub-body">
+            <strong>${section.title}</strong>
+            <small>${section.copy}</small>
+          </span>
+          <i class="fa-solid fa-chevron-right settings-hub-arrow"></i>
+        </button>
+      `).join('')}
+    </div>
+  `;
+}
+
+function renderSettingsProfile(target){
+  const p = _profileData || {};
+  target.innerHTML = `
+    ${settingsSectionHeader('Profile', 'Name, profile photo, phone number, and personal information.')}
+    <div class="settings-card settings-profile-card">
+      <div class="settings-profile-summary">
+        <div class="profile-avatar-preview" id="settings-profile-avatar"></div>
+        <div>
+          <div class="settings-profile-name">${escapeHTML(p.full_name || _userName || 'User')}</div>
+          <div class="settings-copy">${escapeHTML(p.email || '')}</div>
+        </div>
+      </div>
+      <button class="btn-primary settings-open-btn" onclick="openProfileCenter()"><i class="fa-solid fa-pen"></i> Edit Profile</button>
+    </div>
+    <div class="settings-detail-grid">
+      ${settingsInfoTile('Phone Number', p.phone_number || 'Not set')}
+      ${settingsInfoTile('Date of Birth', p.date_of_birth || 'Not set')}
+      ${settingsInfoTile('Occupation', p.occupation || 'Not set')}
+      ${settingsInfoTile('Address', p.address || 'Not set')}
+      ${settingsInfoTile('Bio / Notes', p.bio || 'Not set', true)}
+    </div>
+  `;
+  renderAvatar('settings-profile-avatar', p);
+}
+
+function settingsInfoTile(label, value, wide){
+  return `
+    <div class="settings-info-tile ${wide ? 'wide' : ''}">
+      <span>${label}</span>
+      <strong>${escapeHTML(value)}</strong>
+    </div>
+  `;
+}
+
+function renderSettingsSecurity(target){
+  target.innerHTML = `
+    ${settingsSectionHeader('Security & Privacy', 'Passwords, recovery help, sessions, and secure account deletion.')}
+    <div class="settings-action-page-grid">
+      <div class="settings-action-card">
+        <i class="fa-solid fa-key"></i>
+        <div><strong>Change Password</strong><p>Update your password from the profile security section.</p></div>
+        <button class="btn-secondary btn-sm" onclick="openProfileCenter()">Open</button>
+      </div>
+      <div class="settings-action-card">
+        <i class="fa-solid fa-envelope-circle-check"></i>
+        <div><strong>Forgot Password Help</strong><p>Use the login screen recovery flow to receive a secure reset link.</p></div>
+        <button class="btn-secondary btn-sm" onclick="showPasswordRecoveryHelp()">View Help</button>
+      </div>
+      <div class="settings-action-card">
+        <i class="fa-solid fa-laptop"></i>
+        <div><strong>Active Sessions</strong><p>Future-ready session review and device management.</p></div>
+        <button class="btn-secondary btn-sm" disabled>Coming Soon</button>
+      </div>
+      <div class="settings-action-card settings-danger-card">
+        <i class="fa-solid fa-triangle-exclamation"></i>
+        <div><strong>Delete Account</strong><p>Permanent deletion remains protected by password confirmation and OTP.</p></div>
+        <button class="btn-danger btn-sm" onclick="openDeleteAccountFlow()">Delete Account</button>
+      </div>
+    </div>
+  `;
+}
+
+function renderSettingsFeatures(target){
+  target.innerHTML = `
+    ${settingsSectionHeader('Feature Management', 'Turn modules on or off. Disabled features are hidden but their data is kept.')}
+    <div class="settings-card">
+      <div>
+        <div class="settings-section-title">Available Modules</div>
+        <div class="settings-copy">Goals, Budgets, Forecasts, Recurring Rules, Documents, and Notifications can be hidden from the interface without deleting existing records.</div>
+      </div>
+      <div class="settings-toggle-list" id="feature-toggle-list"></div>
+    </div>
+  `;
+  renderFeatureToggles();
+}
+
+function renderSettingsBackup(target){
+  const prefs = loadBackupPreferences();
+  target.innerHTML = `
+    ${settingsSectionHeader('Backup & Restore', 'Create backups, review history, configure auto backup, and prepare restore.')}
+    <div class="settings-backup-grid">
+      <div class="backup-panel">
+        <div class="settings-section-title">Create Backup</div>
+        <p class="settings-copy">Generate a complete JSON backup covering your Wealth OS records.</p>
+        <div class="backup-scope-grid">${BACKUP_SCOPE.map(item => `<span><i class="fa-solid fa-check"></i>${item}</span>`).join('')}</div>
+        <button class="btn-primary" onclick="createFullBackup()"><i class="fa-solid fa-download"></i> Full Backup JSON</button>
+      </div>
+      <div class="backup-panel">
+        <div class="settings-section-title">Auto Backup Settings</div>
+        <div class="form-group">
+          <label>Frequency</label>
+          <select class="form-input" id="settings-backup-frequency" onchange="saveSettingsBackupPreferences()">
+            <option value="off">Off</option>
+            <option value="daily">Daily</option>
+            <option value="weekly">Weekly</option>
+            <option value="monthly">Monthly</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Retention</label>
+          <select class="form-input" id="settings-backup-retention" onchange="saveSettingsBackupPreferences()">
+            <option value="3">Keep 3 backups</option>
+            <option value="5">Keep 5 backups</option>
+            <option value="10">Keep 10 backups</option>
+            <option value="20">Keep 20 backups</option>
+          </select>
+        </div>
+      </div>
+      <div class="backup-panel">
+        <div class="settings-section-title">Backup History</div>
+        <div id="settings-backup-history-list"></div>
+      </div>
+      <div class="backup-panel">
+        <div class="settings-section-title">Restore Backup</div>
+        <div class="restore-soon">
+          <i class="fa-solid fa-clock"></i>
+          <div><strong>Coming Soon</strong><span>Restore architecture is prepared for future backup imports.</span></div>
+        </div>
+      </div>
+    </div>
+  `;
+  document.getElementById('settings-backup-frequency').value = prefs.frequency;
+  document.getElementById('settings-backup-retention').value = String(prefs.retention);
+  renderSettingsBackupHistory();
+}
+
+function saveSettingsBackupPreferences(){
+  const frequencyEl = document.getElementById('settings-backup-frequency');
+  const retentionEl = document.getElementById('settings-backup-retention');
+  _backupPrefs = {
+    frequency: frequencyEl ? frequencyEl.value : loadBackupPreferences().frequency,
+    retention: retentionEl ? Number(retentionEl.value || 5) : loadBackupPreferences().retention
+  };
+  localStorage.setItem(backupPrefsKey(), JSON.stringify(_backupPrefs));
+  pruneBackupHistory();
+  renderSettingsBackupHistory();
+  renderBackupCenter();
+  toast('Backup preferences saved', 'success');
+}
+
+function renderSettingsBackupHistory(){
+  const historyEl = document.getElementById('settings-backup-history-list');
+  if(!historyEl) return;
+  const history = loadBackupHistory();
+  historyEl.innerHTML = history.length ? history.map(item => `
+    <div class="backup-history-row">
+      <div><strong>${new Date(item.date).toLocaleString()}</strong><span>${item.type}</span></div>
+      <span>${formatBytes(item.size)}</span>
+      <em>${item.status}</em>
+    </div>
+  `).join('') : emptyStateHTML('fa-clock-rotate-left', 'No backups yet', 'Create your first full backup to start history tracking.');
+}
+
+function renderSettingsManual(target){
+  target.innerHTML = `
+    ${settingsSectionHeader('User Manual', 'Bangla and English documentation with quick search.')}
+    <div class="help-toolbar settings-manual-toolbar">
+      <div class="panel-filters">
+        <button class="filter-btn" id="settings-manual-lang-en" onclick="setManualLanguage('en')">English</button>
+        <button class="filter-btn" id="settings-manual-lang-bn" onclick="setManualLanguage('bn')">Bangla</button>
+      </div>
+      <div class="help-search-wrap">
+        <i class="fa-solid fa-magnifying-glass"></i>
+        <input class="form-input" id="settings-manual-search" placeholder="Search manual..." oninput="setManualSearch(this.value)">
+      </div>
+    </div>
+    <div id="settings-manual-content" class="manual-content"></div>
+  `;
+  const search = document.getElementById('settings-manual-search');
+  if(search) search.value = _manualSearch;
+  renderSettingsManualContent();
+}
+
+function renderSettingsManualContent(){
+  const manualEl = document.getElementById('settings-manual-content');
+  if(!manualEl) return;
+  document.getElementById('settings-manual-lang-en')?.classList.toggle('active', _manualLanguage === 'en');
+  document.getElementById('settings-manual-lang-bn')?.classList.toggle('active', _manualLanguage === 'bn');
+  const sections = (HELP_MANUAL[_manualLanguage] || HELP_MANUAL.en).filter(section => manualMatches(section, _manualSearch.trim()));
+  manualEl.innerHTML = sections.length ? sections.map(section => `
+    <details class="manual-section" open>
+      <summary>${section.title}</summary>
+      <p>${section.body}</p>
+      <div class="manual-tags">${(section.tags || []).map(tag => `<span>${tag}</span>`).join('')}</div>
+    </details>
+  `).join('') : emptyStateHTML('fa-magnifying-glass', 'No manual results', 'Try another keyword.');
+}
+
+function renderSettingsAbout(target){
+  const about = ABOUT_CENTER.en;
+  target.innerHTML = `
+    ${settingsSectionHeader('About', 'Version, release details, developer contact, privacy, and terms.')}
+    <div class="settings-about-grid">
+      <div class="about-kv"><span>App Name</span><strong>${about.appName}</strong></div>
+      <div class="about-kv"><span>Version</span><strong>${about.version}</strong></div>
+      <div class="about-kv"><span>Release Date</span><strong>${about.releaseDate}</strong></div>
+      <div class="about-kv"><span>Developer</span><strong>${about.developer}</strong></div>
+      <div class="about-kv"><span>Email</span><strong><a href="mailto:${about.email}">${about.email}</a></strong></div>
+      <div class="about-kv"><span>Phone</span><strong>${about.phone}</strong></div>
+      <div class="about-kv"><span>Website</span><strong>${about.website}</strong></div>
+      <div class="about-kv"><span>GitHub</span><strong>${about.github}</strong></div>
+      <div class="about-block"><strong>Changelog</strong><ul>${about.changelog.map(item => `<li>${item}</li>`).join('')}</ul></div>
+      <div class="about-block"><strong>Privacy Policy</strong><p>${about.privacy}</p></div>
+      <div class="about-block"><strong>Terms of Use</strong><p>${about.terms}</p></div>
+      <div class="about-block"><strong>Future Updates</strong><p>${about.updates}</p></div>
+    </div>
+  `;
 }
 
 function renderBackupCenter(){
@@ -387,11 +685,13 @@ function renderHelpAboutCenter(){
 function setManualLanguage(lang){
   _manualLanguage = lang === 'bn' ? 'bn' : 'en';
   renderHelpAboutCenter();
+  renderSettingsManualContent();
 }
 
 function setManualSearch(value){
   _manualSearch = value || '';
   renderHelpAboutCenter();
+  renderSettingsManualContent();
 }
 
 function openHelpAboutCenter(){
@@ -3330,6 +3630,7 @@ async function downloadExport(type) {
     triggerDownload(file.filename, file.content, file.mimeType);
     recordBackupHistory(file, 'Completed');
     renderBackupCenter();
+    renderSettingsBackupHistory();
     toast('Export downloaded', 'success');
   } catch (error) {
     toast(error && error.message ? error.message : 'Export failed', 'error');

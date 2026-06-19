@@ -133,7 +133,7 @@
         <span class="nav-label">Notifications</span>
         <span class="nav-badge" id="notif-count">0</span>
       </a>
-      <a class="nav-item" onclick="showPage('settings')">
+      <a class="nav-item" onclick="showSettingsHome()">
         <span class="nav-icon"><i class="fa-solid fa-gear"></i></span>
         <span class="nav-label">Settings</span>
       </a>
@@ -472,62 +472,7 @@
 
 <div class="page" id="page-settings">
   <div class="settings-wrap">
-    <h2 class="settings-title">Settings</h2>
-
-    <div class="settings-card">
-      <div>
-        <div class="settings-section-title">Feature Management</div>
-        <p class="settings-copy">Enable or disable major Wealth OS modules. Turning a feature off hides its UI and alerts without deleting data.</p>
-      </div>
-      <div class="settings-toggle-list" id="feature-toggle-list"></div>
-    </div>
-
-    <div class="settings-card">
-      <div>
-        <div class="settings-section-title">Backup & Restore</div>
-        <p class="settings-copy">Create backups, review recent backup history, configure automatic backup preference, and prepare future restore workflows.</p>
-      </div>
-      <button class="btn-primary settings-open-btn" onclick="openBackupCenter()"><i class="fa-solid fa-database"></i> Open Backup Center</button>
-    </div>
-
-    <div class="settings-card">
-      <div>
-        <div class="settings-section-title">Security & Privacy</div>
-        <p class="settings-copy">Manage password access, recovery guidance, session security, and account lifecycle controls.</p>
-      </div>
-      <div class="settings-action-grid">
-        <button class="btn-secondary" onclick="openProfileCenter()"><i class="fa-solid fa-key"></i> Change Password</button>
-        <button class="btn-secondary" onclick="showPasswordRecoveryHelp()"><i class="fa-solid fa-circle-question"></i> Password Recovery Help</button>
-        <button class="btn-primary" onclick="doLogout()"><i class="fa-solid fa-right-from-bracket"></i> Logout</button>
-        <button class="btn-danger" onclick="openDeleteAccountFlow()"><i class="fa-solid fa-triangle-exclamation"></i> Delete Account</button>
-      </div>
-    </div>
-
-    <div class="settings-card">
-      <div>
-        <div class="settings-section-title">App Preferences</div>
-        <p class="settings-copy">Control how Wealth OS looks and prepares regional formatting. Some preferences are future-ready placeholders.</p>
-      </div>
-      <div class="settings-preference-grid">
-        <button class="settings-theme-btn" onclick="toggleTheme()" title="Switch theme">
-          <i class="fa-solid fa-moon" id="settings-theme-icon"></i>
-          <span id="settings-theme-label">Dark Mode</span>
-        </button>
-        <div class="settings-pref-placeholder"><span>Language</span><strong>English - Coming Soon</strong></div>
-        <div class="settings-pref-placeholder"><span>Currency</span><strong>BDT - Coming Soon</strong></div>
-        <div class="settings-pref-placeholder"><span>Date Format</span><strong>DD MMM YYYY - Coming Soon</strong></div>
-      </div>
-    </div>
-
-    <div class="settings-card">
-      <div>
-        <div class="settings-section-title">Help & About</div>
-        <p class="settings-copy">Read the Wealth OS manual, search feature guidance, and review app version, privacy, and terms.</p>
-      </div>
-      <div class="settings-action-grid">
-        <button class="btn-primary" onclick="openHelpAboutCenter()"><i class="fa-solid fa-circle-info"></i> Open Help Center</button>
-      </div>
-    </div>
+    <div id="settings-content"></div>
   </div>
 </div>
     </div>
