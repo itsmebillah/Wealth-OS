@@ -24,20 +24,16 @@ let _backupPrefs = null;
 let _settingsSection = 'home';
 
 const BACKUP_SCOPE = ['Assets', 'Wallets', 'Transactions', 'Goals', 'Budgets', 'Recurring Rules', 'Notifications', 'User Settings', 'Profile Data'];
-const BACKUP_DESTINATIONS = [
-  { key: 'local', label: 'Local Device', status: 'Active', icon: 'fa-computer' },
-  { key: 'google_drive', label: 'Google Drive', status: 'Future', icon: 'fa-cloud-arrow-up' },
-  { key: 'dropbox', label: 'Dropbox', status: 'Future', icon: 'fa-box-archive' },
-  { key: 'onedrive', label: 'OneDrive', status: 'Future', icon: 'fa-cloud' }
-];
 
 const SETTINGS_SECTIONS = [
   { key: 'profile', title: 'Profile', icon: 'fa-user', copy: 'Name, profile photo, phone number, and personal information.' },
   { key: 'security', title: 'Security & Privacy', icon: 'fa-shield-halved', copy: 'Passwords, recovery help, sessions, and account deletion.' },
   { key: 'features', title: 'Feature Management', icon: 'fa-sliders', copy: 'Enable or hide Wealth OS modules without deleting data.' },
   { key: 'backup', title: 'Backup & Restore', icon: 'fa-box-archive', copy: 'Create backups, review history, configure auto backup, and prepare restore.' },
+  { key: 'notifications', title: 'Notifications', icon: 'fa-bell', copy: 'Future notification preferences and alert controls.' },
   { key: 'manual', title: 'User Manual', icon: 'fa-book-open', copy: 'Bangla and English guidance with manual search.' },
-  { key: 'about', title: 'About', icon: 'fa-circle-info', copy: 'Version, release details, developer contact, privacy, and terms.' }
+  { key: 'about', title: 'About', icon: 'fa-circle-info', copy: 'Version, release details, developer contact, privacy, and terms.' },
+  { key: 'appearance', title: 'Appearance', icon: 'fa-palette', copy: 'Light, dark, or system theme preference.' }
 ];
 
 const HELP_MANUAL = {
@@ -150,19 +146,6 @@ function loadBackupPreferences(){
   _backupPrefs.retention = Number(_backupPrefs.retention || 5);
   if (![3,5,10,20].includes(_backupPrefs.retention)) _backupPrefs.retention = 5;
   return _backupPrefs;
-}
-
-function saveBackupPreferences(){
-  const frequencyEl = document.getElementById('backup-frequency');
-  const retentionEl = document.getElementById('backup-retention');
-  _backupPrefs = {
-    frequency: frequencyEl ? frequencyEl.value : loadBackupPreferences().frequency,
-    retention: retentionEl ? Number(retentionEl.value || 5) : loadBackupPreferences().retention
-  };
-  localStorage.setItem(backupPrefsKey(), JSON.stringify(_backupPrefs));
-  pruneBackupHistory();
-  renderBackupCenter();
-  toast('Backup preferences saved', 'success');
 }
 
 function loadBackupHistory(){
@@ -360,10 +343,14 @@ function renderSettingsPage(){
     renderSettingsFeatures(target);
   } else if(_settingsSection === 'backup') {
     renderSettingsBackup(target);
+  } else if(_settingsSection === 'notifications') {
+    renderSettingsNotifications(target);
   } else if(_settingsSection === 'manual') {
     renderSettingsManual(target);
   } else if(_settingsSection === 'about') {
     renderSettingsAbout(target);
+  } else if(_settingsSection === 'appearance') {
+    renderSettingsAppearance(target);
   }
   updateThemeControl(_theme);
 }
@@ -412,32 +399,12 @@ function renderSettingsHome(target){
         </button>
       `).join('')}
     </div>
-    <section class="settings-home-panel">
-      <div>
-        <div class="settings-section-title">Appearance</div>
-        <p class="settings-copy">Choose how Wealth OS looks on this device.</p>
-      </div>
-      <div class="settings-theme-options" role="group" aria-label="Appearance">
-        <button class="settings-theme-option" data-theme="light" onclick="setThemeMode('light')">
-          <i class="fa-solid fa-sun"></i>
-          <span>Light</span>
-        </button>
-        <button class="settings-theme-option" data-theme="dark" onclick="setThemeMode('dark')">
-          <i class="fa-solid fa-moon"></i>
-          <span>Dark</span>
-        </button>
-        <button class="settings-theme-option" data-theme="system" onclick="setThemeMode('system')">
-          <i class="fa-solid fa-laptop"></i>
-          <span>System</span>
-        </button>
-      </div>
-    </section>
     <section class="settings-home-panel settings-logout-panel">
       <div>
         <div class="settings-section-title">Account Session</div>
         <p class="settings-copy">Sign out from this browser. Your Wealth OS data remains saved.</p>
       </div>
-      <button class="btn-secondary settings-logout-btn" onclick="doLogout()">
+      <button class="btn-secondary settings-logout-btn" onclick="confirmLogout()">
         <i class="fa-solid fa-right-from-bracket"></i> Logout
       </button>
     </section>
@@ -521,6 +488,49 @@ function renderSettingsFeatures(target){
   renderFeatureToggles();
 }
 
+function renderSettingsNotifications(target){
+  target.innerHTML = `
+    ${settingsSectionHeader('Notifications', 'Future notification preferences and alert delivery controls.')}
+    <div class="settings-card">
+      <div>
+        <div class="settings-section-title">Notification Preferences</div>
+        <div class="settings-copy">Detailed alert preferences are coming soon. Existing notification behavior is unchanged.</div>
+      </div>
+      <div class="settings-pref-placeholder">
+        <span>Status</span>
+        <strong>Coming Soon</strong>
+      </div>
+    </div>
+  `;
+}
+
+function renderSettingsAppearance(target){
+  target.innerHTML = `
+    ${settingsSectionHeader('Appearance', 'Choose how Wealth OS looks on this device.')}
+    <div class="settings-card">
+      <div>
+        <div class="settings-section-title">Theme</div>
+        <div class="settings-copy">Use light mode, dark mode, or follow your system preference.</div>
+      </div>
+      <div class="settings-theme-options" role="group" aria-label="Appearance">
+        <button class="settings-theme-option" data-theme="light" onclick="setThemeMode('light')">
+          <i class="fa-solid fa-sun"></i>
+          <span>Light</span>
+        </button>
+        <button class="settings-theme-option" data-theme="dark" onclick="setThemeMode('dark')">
+          <i class="fa-solid fa-moon"></i>
+          <span>Dark</span>
+        </button>
+        <button class="settings-theme-option" data-theme="system" onclick="setThemeMode('system')">
+          <i class="fa-solid fa-laptop"></i>
+          <span>System</span>
+        </button>
+      </div>
+    </div>
+  `;
+  updateThemeControl(_theme);
+}
+
 function renderSettingsBackup(target){
   const prefs = loadBackupPreferences();
   target.innerHTML = `
@@ -555,7 +565,7 @@ function renderSettingsBackup(target){
       </div>
       <div class="backup-panel settings-export-panel">
         <div class="settings-section-title">CSV Exports & Report Snapshots</div>
-        <p class="settings-copy">Download the same export files from the old Export Center, now consolidated here.</p>
+        <p class="settings-copy">Download CSV exports and report snapshots from your existing Wealth OS data.</p>
         ${['Exports', 'Reports'].map(group => `
           <section class="export-section compact">
             <div class="export-section-title">${group}</div>
@@ -606,7 +616,6 @@ function saveSettingsBackupPreferences(){
   localStorage.setItem(backupPrefsKey(), JSON.stringify(_backupPrefs));
   pruneBackupHistory();
   renderSettingsBackupHistory();
-  renderBackupCenter();
   toast('Backup preferences saved', 'success');
 }
 
@@ -677,46 +686,6 @@ function renderSettingsAbout(target){
       <div class="about-block"><strong>Future Updates</strong><p>${about.updates}</p></div>
     </div>
   `;
-}
-
-function renderBackupCenter(){
-  const prefs = loadBackupPreferences();
-  const frequencyEl = document.getElementById('backup-frequency');
-  const retentionEl = document.getElementById('backup-retention');
-  if(frequencyEl) frequencyEl.value = prefs.frequency;
-  if(retentionEl) retentionEl.value = String(prefs.retention);
-
-  const scopeEl = document.getElementById('backup-scope-list');
-  if(scopeEl) {
-    scopeEl.innerHTML = BACKUP_SCOPE.map(item => `<span><i class="fa-solid fa-check"></i>${item}</span>`).join('');
-  }
-
-  const destinationsEl = document.getElementById('backup-destinations');
-  if(destinationsEl) {
-    destinationsEl.innerHTML = BACKUP_DESTINATIONS.map(dest => `
-      <div class="backup-destination ${dest.status === 'Active' ? 'active' : ''}">
-        <i class="fa-solid ${dest.icon}"></i>
-        <div><strong>${dest.label}</strong><span>${dest.status}</span></div>
-      </div>
-    `).join('');
-  }
-
-  const historyEl = document.getElementById('backup-history-list');
-  if(historyEl) {
-    const history = loadBackupHistory();
-    historyEl.innerHTML = history.length ? history.map(item => `
-      <div class="backup-history-row">
-        <div><strong>${new Date(item.date).toLocaleString()}</strong><span>${item.type}</span></div>
-        <span>${formatBytes(item.size)}</span>
-        <em>${item.status}</em>
-      </div>
-    `).join('') : emptyStateHTML('fa-clock-rotate-left', 'No backups yet', 'Create your first full backup to start history tracking.');
-  }
-}
-
-function openBackupCenter(){
-  renderBackupCenter();
-  openModal('modal-backup-center');
 }
 
 function createFullBackup(){
@@ -1290,17 +1259,6 @@ const COMING_SOON_MODULES = {
       'Asset-linked document storage',
       'Searchable file metadata',
       'Document review reminders'
-    ]
-  },
-  exports: {
-    name: 'Export Center',
-    phase: 'Phase 13.3',
-    description: 'Production-safe exports will return after the backup contract is aligned with the Supabase schema.',
-    features: [
-      'Full JSON backup',
-      'Transactions CSV export',
-      'Portfolio snapshot export',
-      'Audit-ready report bundle'
     ]
   },
   assetNotes: {
@@ -3221,6 +3179,10 @@ function setThemeMode(mode){
   if(_userId && mode !== 'system') window.wealthData.saveTheme(mode).catch(()=>toast('Theme sync failed','error'));
 }
 
+function confirmLogout(){
+  if(confirm('Log out of Wealth OS on this device?')) doLogout();
+}
+
 function doLogout(){
   window.wealthSupabase.signOut().catch(()=>null);
   sessionStorage.clear();
@@ -3235,6 +3197,7 @@ function doLogout(){
   hideErr('err-auth');
   showLoggedOutState();
   toast('Logged out','info');
+  setTimeout(() => { window.location.href = 'index.html'; }, 100);
 }
 
 async function loadDashboard() {
@@ -3880,44 +3843,6 @@ const EXPORT_CENTER_ITEMS = [
   { type: 'profitability_summary', title: 'Profitability Summary', description: 'Asset profitability, ROI, income, and expense summary.', icon: 'fa-arrow-trend-up', group: 'Reports' }
 ];
 
-function loadExportCenterPage() {
-  renderExportCenter();
-}
-
-function renderExportCenter() {
-  const target = document.getElementById('export-center');
-  if (!target) return;
-  const groups = ['Exports', 'Backup', 'Reports'];
-  target.innerHTML = `
-    <div class="export-hero">
-      <div>
-        <div class="export-kicker">Phase 18.0</div>
-        <div class="export-title">Backup and export your Wealth OS data</div>
-        <div class="export-copy">Download clean CSV files, a full JSON backup, and report snapshots from the data already in your workspace.</div>
-      </div>
-      <button class="btn-primary export-primary" onclick="downloadExport('full_json_backup')"><i class="fa-solid fa-database"></i> Full Backup</button>
-    </div>
-    ${groups.map(group => `
-      <section class="export-section">
-        <div class="export-section-title">${group}</div>
-        <div class="export-grid">
-          ${EXPORT_CENTER_ITEMS.filter(item => item.group === group).map(item => `
-            <div class="export-card">
-              <div class="export-card-top">
-                <div class="export-icon"><i class="fa-solid ${item.icon}"></i></div>
-                <div>
-                  <div class="export-card-title">${item.title}</div>
-                  <div class="export-card-copy">${item.description}</div>
-                </div>
-              </div>
-              <button class="btn-secondary export-download" onclick="downloadExport('${item.type}')">
-                <i class="fa-solid fa-download"></i> Download
-              </button>
-            </div>`).join('')}
-        </div>
-      </section>`).join('')}`;
-}
-
 function triggerDownload(filename, content, mimeType) {
   const blob = new Blob([content], { type: mimeType || 'text/plain;charset=utf-8' });
   const url = URL.createObjectURL(blob);
@@ -3937,7 +3862,6 @@ async function downloadExport(type) {
     file.type = type;
     triggerDownload(file.filename, file.content, file.mimeType);
     recordBackupHistory(file, 'Completed');
-    renderBackupCenter();
     renderSettingsBackupHistory();
     toast('Export downloaded', 'success');
   } catch (error) {

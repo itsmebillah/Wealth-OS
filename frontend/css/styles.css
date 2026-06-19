@@ -498,14 +498,11 @@ html,body{height:100%;font-family:'Inter',sans-serif;background:var(--bg);color:
   margin-top:14px;background:rgba(255,255,255,.02);
 }
 .help-about-modal{max-width:980px;}
-.backup-center-modal{max-width:980px;}
 .settings-open-btn{max-width:260px;flex-shrink:0;}
-.backup-center-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;}
 .backup-panel{
   border:1px solid var(--border);border-radius:16px;background:var(--card2);
   padding:16px;margin-bottom:16px;
 }
-.backup-panel.full-width{margin-top:16px;}
 .backup-scope-grid{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0;}
 .backup-scope-grid span{
   display:inline-flex;align-items:center;gap:6px;
@@ -513,15 +510,6 @@ html,body{height:100%;font-family:'Inter',sans-serif;background:var(--bg);color:
   color:var(--text);font-size:12px;font-weight:700;
 }
 .backup-scope-grid i{color:var(--success);}
-.backup-destinations{display:grid;gap:10px;}
-.backup-destination{
-  display:flex;align-items:center;gap:12px;
-  padding:10px;border:1px solid var(--border2);border-radius:12px;background:var(--bg);
-}
-.backup-destination>i{width:22px;color:var(--text-muted);}
-.backup-destination.active>i{color:var(--primary);}
-.backup-destination strong{display:block;font-size:13px;}
-.backup-destination span{font-size:12px;color:var(--text-secondary);}
 .backup-history-row{
   display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:14px;align-items:center;
   padding:12px;border:1px solid var(--border2);border-radius:12px;background:var(--bg);margin-top:10px;
@@ -601,6 +589,70 @@ html,body{height:100%;font-family:'Inter',sans-serif;background:var(--bg);color:
 .toast.error{background:#7F1D1D;color:#FCA5A5;border:1px solid #DC2626;}
 .toast.info{background:var(--card);color:var(--text);border:1px solid var(--border2);}
 @keyframes toastIn{from{opacity:0;transform:translateY(16px);}to{opacity:1;transform:none;}}
+
+/* PWA INSTALL */
+.pwa-install-banner{
+  position:fixed;
+  left:50%;
+  bottom:calc(18px + env(safe-area-inset-bottom, 0px));
+  width:min(560px, calc(100vw - 28px));
+  transform:translate(-50%, 24px);
+  display:flex;
+  align-items:center;
+  gap:14px;
+  padding:14px;
+  border:1px solid var(--border2);
+  border-radius:18px;
+  background:var(--card);
+  box-shadow:var(--shadow-lg);
+  z-index:9998;
+  opacity:0;
+  pointer-events:none;
+  transition:opacity .22s ease, transform .22s ease;
+}
+.pwa-install-banner[hidden]{display:none;}
+.pwa-install-banner.show{
+  opacity:1;
+  transform:translate(-50%, 0);
+  pointer-events:auto;
+}
+.pwa-install-icon{
+  width:42px;
+  height:42px;
+  min-width:42px;
+  border-radius:12px;
+  background:linear-gradient(135deg,#6366F1,#8B5CF6);
+  color:#fff;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-weight:800;
+  box-shadow:0 0 20px rgba(99,102,241,.35);
+}
+.pwa-install-copy{flex:1;min-width:0;}
+.pwa-install-copy strong{
+  display:block;
+  font-size:14px;
+  margin-bottom:3px;
+}
+.pwa-install-copy span{
+  display:block;
+  color:var(--text-secondary);
+  font-size:12px;
+  line-height:1.45;
+}
+.pwa-install-actions{
+  display:flex;
+  gap:8px;
+  flex-shrink:0;
+}
+.pwa-install-actions .btn-primary,
+.pwa-install-actions .btn-secondary{
+  width:auto;
+  padding:9px 12px;
+  font-size:13px;
+  white-space:nowrap;
+}
 
 /* ── HERO ── */
 .hero-card {
@@ -2094,7 +2146,6 @@ html,body{height:100%;font-family:'Inter',sans-serif;background:var(--bg);color:
   .settings-action-grid,
   .settings-preference-grid{width:100%;min-width:0;grid-template-columns:1fr;}
   .settings-open-btn{width:100%;max-width:none;}
-  .backup-center-grid{grid-template-columns:1fr;}
   .backup-history-row{grid-template-columns:1fr;}
   .restore-soon{align-items:flex-start;flex-direction:column;}
   .profile-avatar-editor{align-items:flex-start;flex-direction:column;}
@@ -2112,4 +2163,17 @@ html,body{height:100%;font-family:'Inter',sans-serif;background:var(--bg);color:
   .goals-page-grid{grid-template-columns:1fr;}
   .docs-grid{grid-template-columns:1fr;}
   .ad-stat-row{flex-wrap:wrap;}
+  .pwa-install-banner{
+    align-items:flex-start;
+    flex-wrap:wrap;
+  }
+  .pwa-install-copy{flex:1 1 calc(100% - 56px);}
+  .pwa-install-actions{
+    width:100%;
+    padding-left:56px;
+  }
+  .pwa-install-actions .btn-primary,
+  .pwa-install-actions .btn-secondary{
+    flex:1;
+  }
 }

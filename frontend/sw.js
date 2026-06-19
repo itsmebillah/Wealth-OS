@@ -1,0 +1,54 @@
+const WEALTH_OS_CACHE = 'wealth-os-shell-v1';
+const SHELL_ASSETS = [
+  './',
+  './index.html',
+  './css/styles.css',
+  './js/config.js',
+  './js/supabase.js',
+  './js/assets.service.js',
+  './js/transactions.service.js',
+  './js/recurring.service.js',
+  './js/budget.service.js',
+  './js/search.service.js',
+  './js/utils.js',
+  './js/app.js',
+  './js/search.js',
+  './js/notifications.js',
+  './js/documents.js',
+  './js/pwa-install.js',
+  './manifest.webmanifest'
+];
+
+self.addEventListener('install', event => {
+  event.waitUntil(
+    caches.open(WEALTH_OS_CACHE)
+      .then(cache => cache.addAll(SHELL_ASSETS))
+      .then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener('activate', event => {
+  event.waitUntil(
+    caches.keys()
+      .then(keys => Promise.all(keys.filter(key => key !== WEALTH_OS_CACHE).map(key => caches.delete(key))))
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', event => {
+  const request = event.request;
+  const requestUrl = new URL(request.url);
+
+  if(request.method !== 'GET' || requestUrl.origin !== self.location.origin) return;
+
+  if(request.mode === 'navigate') {
+    event.respondWith(
+      fetch(request).catch(() => caches.match('./index.html'))
+    );
+    return;
+  }
+
+  event.respondWith(
+    caches.match(request).then(cached => cached || fetch(request))
+  );
+});

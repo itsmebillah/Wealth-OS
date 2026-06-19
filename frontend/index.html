@@ -15,6 +15,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Wealth OS">
 
+<link rel="manifest" href="manifest.webmanifest">
+
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
@@ -419,13 +421,6 @@
   </div>
 </div>
 
-<div class="page" id="page-exports">
-  <div class="page-header-row">
-    <h2 class="page-title">Export Center</h2>
-  </div>
-  <div id="export-center"></div>
-</div>
-      
 <div class="page" id="page-recurring">
   <div class="page-header-row">
     <h2 class="page-title">Recurring Rules</h2>
@@ -499,6 +494,18 @@
 </div>
 
 <div id="toast-container"></div>
+
+<div class="pwa-install-banner" id="pwa-install-banner" aria-live="polite" hidden>
+  <div class="pwa-install-icon">W</div>
+  <div class="pwa-install-copy">
+    <strong>Install Wealth OS</strong>
+    <span>Faster access, app-like experience, home screen shortcut, and full-screen experience.</span>
+  </div>
+  <div class="pwa-install-actions">
+    <button class="btn-primary" id="pwa-install-btn" type="button">Install</button>
+    <button class="btn-secondary" id="pwa-dismiss-btn" type="button">Not Now</button>
+  </div>
+</div>
 
 <div class="modal-overlay" id="modal-add-asset">
   <div class="modal">
@@ -1056,82 +1063,6 @@
   </div>
 </div>
 
-<div class="modal-overlay" id="modal-backup-center">
-  <div class="modal backup-center-modal">
-    <div class="modal-header">
-      <h3>Backup & Restore</h3>
-      <button class="modal-close" onclick="closeModal('modal-backup-center')">&times;</button>
-    </div>
-    <div class="modal-body">
-      <div class="backup-center-grid">
-        <section class="backup-panel">
-          <div class="settings-section-title">Create Backup</div>
-          <p class="settings-copy">Create a complete local JSON backup including assets, wallets, transactions, goals, budgets, recurring rules, notifications, user settings, and profile data.</p>
-          <div class="backup-scope-grid" id="backup-scope-list"></div>
-          <button class="btn-primary" onclick="createFullBackup()"><i class="fa-solid fa-database"></i> Create Full Backup</button>
-        </section>
-
-        <section class="backup-panel">
-          <div class="settings-section-title">Auto Backup</div>
-          <div class="form-grid">
-            <div class="form-group">
-              <label>Frequency</label>
-              <select class="form-input" id="backup-frequency" onchange="saveBackupPreferences()">
-                <option value="off">Off</option>
-                <option value="daily">Daily</option>
-                <option value="weekly">Weekly</option>
-                <option value="monthly">Monthly</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label>Retention</label>
-              <select class="form-input" id="backup-retention" onchange="saveBackupPreferences()">
-                <option value="3">Keep 3 backups</option>
-                <option value="5">Keep 5 backups</option>
-                <option value="10">Keep 10 backups</option>
-                <option value="20">Keep 20 backups</option>
-              </select>
-            </div>
-          </div>
-          <p class="settings-copy">Auto backup preference is stored now. Scheduled execution will be connected in a future automation phase.</p>
-        </section>
-
-        <section class="backup-panel">
-          <div class="settings-section-title">CSV Exports</div>
-          <div class="settings-action-grid compact">
-            <button class="btn-secondary" onclick="downloadExport('transactions_csv')"><i class="fa-solid fa-receipt"></i> Transactions</button>
-            <button class="btn-secondary" onclick="downloadExport('assets_csv')"><i class="fa-solid fa-coins"></i> Assets</button>
-            <button class="btn-secondary" onclick="downloadExport('wallets_csv')"><i class="fa-solid fa-wallet"></i> Wallets</button>
-            <button class="btn-secondary" onclick="downloadExport('budgets_csv')"><i class="fa-solid fa-scale-balanced"></i> Budgets</button>
-            <button class="btn-secondary" onclick="downloadExport('recurring_rules_csv')"><i class="fa-solid fa-arrows-rotate"></i> Recurring</button>
-          </div>
-        </section>
-
-        <section class="backup-panel">
-          <div class="settings-section-title">Backup Destinations</div>
-          <div class="backup-destinations" id="backup-destinations"></div>
-        </section>
-      </div>
-
-      <section class="backup-panel full-width">
-        <div class="settings-section-title">Backup History</div>
-        <div id="backup-history-list"></div>
-      </section>
-
-      <section class="backup-panel full-width restore-soon">
-        <div>
-          <div class="settings-section-title">Restore Backup</div>
-          <p class="settings-copy">Restore from backup is coming soon. The UI and backup metadata foundation are ready for a future restore engine.</p>
-        </div>
-        <span>Coming Soon</span>
-      </section>
-    </div>
-    <div class="modal-footer">
-      <button class="btn-secondary" onclick="closeModal('modal-backup-center')">Close</button>
-    </div>
-  </div>
-</div>
-
 <div class="modal-overlay" id="modal-help-about">
   <div class="modal help-about-modal">
     <div class="modal-header">
@@ -1343,6 +1274,7 @@
 <script src="js/search.js"></script>
 <script src="js/notifications.js"></script>
 <script src="js/documents.js"></script>
+<script src="js/pwa-install.js"></script>
 </body>
 </html>
 
