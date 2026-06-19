@@ -40,6 +40,27 @@ function setGlobalSearchState(message) {
   panel.classList.add('open');
 }
 
+function escapeRegExp(value) {
+  return String(value || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function highlightSearchMatch(value, query) {
+  const text = String(value == null ? '' : value);
+  const normalized = String(query || '').trim();
+  if (!normalized) return escapeHTML(text);
+  const pattern = new RegExp(escapeRegExp(normalized), 'ig');
+  let output = '';
+  let cursor = 0;
+  text.replace(pattern, (match, offset) => {
+    output += escapeHTML(text.slice(cursor, offset));
+    output += `<mark>${escapeHTML(match)}</mark>`;
+    cursor = offset + match.length;
+    return match;
+  });
+  output += escapeHTML(text.slice(cursor));
+  return output;
+}
+
 function matchesSearchText(item, query) {
   const q = String(query || '').toLowerCase();
   return [
@@ -135,9 +156,9 @@ function renderGlobalSearchResults(results, query) {
           <button type="button" class="global-search-result" data-search-id="${escapeHTML(item.id)}" onclick="handleGlobalSearchSelect(this.dataset.searchId)">
             <span class="global-search-icon"><i class="fa-solid ${GLOBAL_SEARCH_ICONS[item.resultType] || 'fa-magnifying-glass'}"></i></span>
             <span class="global-search-main">
-              <span class="global-search-title">${escapeHTML(item.title)}</span>
-              ${item.subtitle ? `<span class="global-search-subtitle">${escapeHTML(item.subtitle)}</span>` : ''}
-              ${item.description ? `<span class="global-search-description">${escapeHTML(item.description)}</span>` : ''}
+              <span class="global-search-title">${highlightSearchMatch(item.title, query)}</span>
+              ${item.subtitle ? `<span class="global-search-subtitle">${highlightSearchMatch(item.subtitle, query)}</span>` : ''}
+              ${item.description ? `<span class="global-search-description">${highlightSearchMatch(item.description, query)}</span>` : ''}
             </span>
           </button>`).join('')}
       </div>`;
@@ -209,5 +230,9 @@ document.addEventListener('click', e => {
   if (!e.target.closest('.search-wrap')) closeGlobalSearch();
 });
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') closeGlobalSearch();
+  if (e.key === 'Escape') {
+    closeGlobalSearch();
+    const input = document.getElementById('global-search');
+    if (input) input.blur();
+  }
 });
