@@ -112,6 +112,10 @@ function backupHistoryKey(){
   return 'wealthos_backup_history_' + (_userId || 'anonymous');
 }
 
+function themePrefsKey(){
+  return 'wealthos_theme_mode_' + (_userId || 'anonymous');
+}
+
 function loadFeaturePrefs(){
   try {
     _featurePrefs = JSON.parse(localStorage.getItem(featurePrefsKey()) || '{}') || {};
@@ -245,6 +249,14 @@ function checkMobile(){
   document.getElementById('mob-menu-btn').style.display=mob?'flex':'none';
 }
 window.addEventListener('resize',checkMobile);
+if(window.matchMedia) {
+  const systemThemeQuery = window.matchMedia('(prefers-color-scheme: light)');
+  const handleSystemThemeChange = () => {
+    if(_theme === 'system') applyTheme('system');
+  };
+  if(systemThemeQuery.addEventListener) systemThemeQuery.addEventListener('change', handleSystemThemeChange);
+  else if(systemThemeQuery.addListener) systemThemeQuery.addListener(handleSystemThemeChange);
+}
 
 /* ════ NAVIGATION ════ */
 function showPage(name) {
@@ -3177,14 +3189,14 @@ function bootApp(profile){
     _profileData = profile;
     _userId = profile.id;
     _userName = profile.full_name || 'User';
-    _theme = profile.theme || 'dark';
+    _theme = localStorage.getItem('wealthos_theme_mode_' + profile.id) || profile.theme || 'dark';
     sessionStorage.setItem('wos_uid',_userId);
     sessionStorage.setItem('wos_name',_userName);
     sessionStorage.setItem('wos_theme',_theme);
   } else {
     _userId=sessionStorage.getItem('wos_uid')||_userId;
     _userName=sessionStorage.getItem('wos_name')||_userName;
-    _theme=sessionStorage.getItem('wos_theme')||'dark';
+    _theme=sessionStorage.getItem('wos_theme')||localStorage.getItem(themePrefsKey())||'dark';
   }
   document.getElementById('auth-wrapper').style.display='none';
   document.getElementById('app-wrapper').classList.add('show');
@@ -3205,7 +3217,8 @@ function toggleTheme(){
 
 function setThemeMode(mode){
   applyTheme(mode);
-  if(_userId) window.wealthData.saveTheme(mode).catch(()=>toast('Theme sync failed','error'));
+  localStorage.setItem(themePrefsKey(), mode);
+  if(_userId && mode !== 'system') window.wealthData.saveTheme(mode).catch(()=>toast('Theme sync failed','error'));
 }
 
 function doLogout(){
