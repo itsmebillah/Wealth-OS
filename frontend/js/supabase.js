@@ -2322,12 +2322,17 @@
     return window.wealthData[name].apply(window.wealthData, args);
   }
 
+  function getAssets() { return callWealthDataService("getAssets", arguments); }
+  function getBudgetTracking() { return callWealthDataService("getBudgetTracking", arguments); }
+  function getBudgetTrackingSummary() { return callWealthDataService("getBudgetTrackingSummary", arguments); }
   function getBudgetActivityRows() {
     if (window.wealthServiceContext && typeof window.wealthServiceContext.getBudgetActivityRows === "function") {
       return window.wealthServiceContext.getBudgetActivityRows.apply(window.wealthServiceContext, arguments);
     }
     return callWealthDataService("getBudgetActivityRows", arguments);
   }
+  function getAllocatedExpenseHistory() { return callWealthDataService("getAllocatedExpenseHistory", arguments); }
+  function getRecurringRules() { return callWealthDataService("getRecurringRules", arguments); }
 
   window.wealthServiceContext = {
     ensureClient: ensureClient,
