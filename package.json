@@ -1,0 +1,11 @@
+{
+  "name": "wealth-os",
+  "version": "1.0.0",
+  "description": "Your Personal Wealth Intelligence Platform",
+  "scripts": {
+    "install-deps": "npm install"
+  },
+  "dependencies": {
+    "@vercel/speed-insights": "^1.0.12"
+  }
+}
