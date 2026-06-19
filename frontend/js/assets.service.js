@@ -1,7 +1,6 @@
 (function () {
   var ctx = window.wealthServiceContext || {};
   var ensureClient = ctx.ensureClient;
-  var pendingResult = ctx.pendingResult;
   var toIsoDate = ctx.toIsoDate;
   var formatDisplayDate = ctx.formatDisplayDate;
   var parseTags = ctx.parseTags;
@@ -363,17 +362,11 @@
     };
   }
 
-  async function addAssetNote() {
-    return pendingResult("Asset notes migration is still pending.");
-  }
-
-
   Object.assign(window.wealthData, {
     getAssets: getAssets,
     toggleFavorite: toggleFavorite,
     addAsset: addAsset,
     updateAsset: updateAsset,
-    getAssetDetail: getAssetDetail,
-    addAssetNote: addAssetNote
+    getAssetDetail: getAssetDetail
   });
 })();

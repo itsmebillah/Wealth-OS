@@ -848,63 +848,6 @@
     };
   }
 
-  function computeAssetMetricsLegacyUnused(assetRow, txnRows, categoryMap) {
-    var invested = 0;
-    var returned = 0;
-    var income = 0;
-    var expense = 0;
-
-    txnRows
-      .filter(function (txn) { return txn.asset_id === assetRow.id; })
-      .forEach(function (txn) {
-        var amount = Number(txn.amount || 0);
-        var fee = Number(txn.fee || 0);
-
-        if (txn.transaction_type === "buy" || txn.transaction_type === "asset_purchase") {
-          invested += amount + fee;
-        }
-        if (txn.transaction_type === "sell" || txn.transaction_type === "asset_sale") {
-          returned += amount - fee;
-        }
-        if (txn.transaction_type === "dividend" || txn.transaction_type === "interest" || txn.transaction_type === "profit") {
-          income += amount;
-        }
-        if (txn.transaction_type === "expense" || txn.transaction_type === "maintenance_fee") {
-          expense += amount;
-        }
-      });
-
-    var currentValue = Number(assetRow.current_value || 0);
-    var purchaseValue = invested || Number(assetRow.total_cost_basis || assetRow.purchase_value || 0);
-    var profit = (currentValue + returned + income) - (purchaseValue + expense);
-    var roi = purchaseValue > 0 ? (profit / purchaseValue) * 100 : 0;
-    var category = categoryMap[assetRow.category_id] || { name: "Other", icon: "📦" };
-
-    return {
-      id: assetRow.id,
-      name: assetRow.name,
-      categoryId: assetRow.category_id || "",
-      categoryName: category.name,
-      categoryIcon: category.icon,
-      purchaseDate: toIsoDate(assetRow.purchase_date),
-      purchasePrice: Number(assetRow.purchase_price || assetRow.purchase_value || 0),
-      acquisitionCosts: Number(assetRow.acquisition_costs || 0),
-      totalCostBasis: Number(assetRow.total_cost_basis || assetRow.purchase_value || 0),
-      purchaseValue: purchaseValue,
-      currentValue: currentValue,
-      quantity: assetRow.quantity == null ? "" : Number(assetRow.quantity),
-      unitCost: assetRow.unit_cost == null ? "" : Number(assetRow.unit_cost),
-      marketPrice: assetRow.market_price == null ? "" : Number(assetRow.market_price),
-      status: displayStatus(assetRow.status),
-      riskLevel: displayRisk(assetRow.risk_level),
-      notes: assetRow.notes || "",
-      tags: parseTags(assetRow.tags).join(", "),
-      favorite: !!assetRow.is_favorite,
-      profit: profit,
-      roi: roi.toFixed(1)
-    };
-  }
-
   async function addWallet(payload) {
     var sb = ensureClient();
     var profile = await getCurrentProfile();

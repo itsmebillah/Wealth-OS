@@ -1,4 +1,4 @@
-﻿/* ════ STATE ════ */
+/* ════ STATE ════ */
 let _userId = "", _userName = "", _theme = "dark", _sidebarCollapsed = false, _authMode = "login";
 
 /* ════ AUTH ════ */
@@ -90,7 +90,8 @@ function updateTopbarDate(){
 /* ════ LOGOUT ════ */
 /* ════ DASHBOARD ════ */
 let _dashData = null;
-let _chartAlloc = null, _chartTrend = null, _chartIncExp = null;function renderDashboard(d) {
+let _chartAlloc = null, _chartTrend = null, _chartIncExp = null;
+function renderDashboard(d) {
   
   const kpi = d.kpi;
 
@@ -434,7 +435,8 @@ function syncWalletCacheFromDashboard(wallets) {
     currency: 'BDT'
   }));
   populateWalletSelects();
-}async function openWalletDetail(walletId) {
+}
+async function openWalletDetail(walletId) {
   document.getElementById('wallet-detail-title').textContent = 'Loading...';
   document.getElementById('wallet-detail-body').innerHTML = `<div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Loading...</div>`;
   openModal('modal-wallet-detail');
@@ -448,7 +450,8 @@ function syncWalletCacheFromDashboard(wallets) {
   } catch (error) {
     toast(error && error.message ? error.message : 'Failed to load wallet detail', 'error');
   }
-}function renderWalletSummaryListItem(wallet) {
+}
+function renderWalletSummaryListItem(wallet) {
   const countText = wallet.custodyAssetCount ? `${wallet.custodyAssetCount} held asset${wallet.custodyAssetCount > 1 ? 's' : ''}` : 'No held assets';
   return `
     <button class="wallet-item wallet-item-button" onclick="openWalletDetail('${wallet.id}')">
@@ -635,7 +638,8 @@ async function initAuthSession(){
 }
 
 /* ════ ASSETS PAGE ════ */
-let _assetsData = [], _categories = [], _wallets = [], _activeAssetCat = '';function renderAssetFilters() {
+let _assetsData = [], _categories = [], _wallets = [], _activeAssetCat = '';
+function renderAssetFilters() {
   const html = ['<div class="chip active" onclick="filterAssetCat(\'\',this)">All</div>']
     .concat(_categories.map(c => `<div class="chip" onclick="filterAssetCat('${c.id}',this)">${c.icon} ${c.name}</div>`));
   document.getElementById('asset-cat-filters').innerHTML = html.join('');
@@ -645,7 +649,8 @@ function filterAssetCat(catId, el) {
   document.querySelectorAll('#asset-cat-filters .chip').forEach(c => c.classList.remove('active'));
   el.classList.add('active');
   renderAssets();
-}function renderAssets() {
+}
+function renderAssets() {
   let list = _assetsData.filter(a => a.status !== 'Archived');
   if (_activeAssetCat) list = list.filter(a => a.categoryId === _activeAssetCat);
   if (!list.length) {
@@ -670,7 +675,8 @@ function filterAssetCat(catId, el) {
       </div>
       <span class="asset-status-badge status-${a.status}">${a.status}</span>
     </div>`).join('');
-}function populateAssetCategorySelect() {
+}
+function populateAssetCategorySelect() {
   document.getElementById('asset-category').innerHTML =
     _categories.map(c => `<option value="${c.id}">${c.icon} ${c.name}</option>`).join('');
 }
@@ -1223,7 +1229,8 @@ async function saveAsset() {
   }
 }
 /* ════ TRANSACTIONS PAGE ════ */
-let _txnTypes = [];const INCOME_TYPES = ['Deposit','Income','Dividend','Interest','Profit','Asset Sale','Sell','Bonus Share'];
+let _txnTypes = [];
+const INCOME_TYPES = ['Deposit','Income','Dividend','Interest','Profit','Asset Sale','Sell','Bonus Share'];
 function renderTransactions(list) {
   if (!list.length) {
     document.getElementById('txn-table-body').innerHTML = `<tr><td colspan="7">${emptyStateHTML('fa-receipt', 'No transactions yet', 'Transactions connect wallets, assets, income, and transfers.', '<button class="btn-primary btn-sm" onclick="openTxnForm()"><i class="fa-solid fa-plus"></i> Add Transaction</button><button class="btn-secondary btn-sm" onclick="openModal(\'modal-add-wallet\')"><i class="fa-solid fa-wallet"></i> Add Wallet</button>')}</td></tr>`;
@@ -1258,7 +1265,8 @@ document.getElementById('txn-type') && document.getElementById('txn-type').addEv
   document.getElementById('txn-to-wallet-group').style.display = this.value === 'Transfer' ? 'block' : 'none';
 });
 /* WALLETS PAGE */
-let _goalsData = [];function renderGoalsPage() {
+let _goalsData = [];
+function renderGoalsPage() {
   if (!_goalsData.length) {
     document.getElementById('goals-page-grid').innerHTML = emptyStateHTML('fa-bullseye', 'Set your first goal', 'Goals help connect your portfolio to specific outcomes.', '<button class="btn-primary btn-sm" onclick="openGoalForm(\'\')"><i class="fa-solid fa-plus"></i> Add Goal</button>', 'grid-column:1/-1;');
     return;
@@ -1278,7 +1286,8 @@ let _goalsData = [];function renderGoalsPage() {
         <button class="btn-secondary" onclick="openGoalForm('${g.id}')"><i class="fa-solid fa-pen"></i> Edit</button>
       </div>
     </div>`).join('');
-}function openGoalForm(goalId) {
+}
+function openGoalForm(goalId) {
   document.getElementById('goal-modal-title').textContent = goalId ? 'Edit Goal' : 'Add Goal';
   document.getElementById('goal-id').value = goalId || '';
   if (goalId) {
@@ -1301,7 +1310,8 @@ let _goalsData = [];function renderGoalsPage() {
     document.getElementById('goal-date').value = d.toISOString().split('T')[0];
   }
   openModal('modal-add-goal');
-}/* ════ BUDGET PAGE ════ */
+}
+/* ════ BUDGET PAGE ════ */
 let _budgetPeriodType = 'monthly';
 let _budgetTracking = [];
 let _budgetSummary = null;
@@ -1703,7 +1713,8 @@ function adTab(el, name) {
   document.querySelectorAll('.ad-tab-content').forEach(t=>t.classList.remove('active'));
   el.classList.add('active');
   document.getElementById('ad-'+name).classList.add('active');
-}/* ════ REPORTS PAGE ════ */
+}
+/* ════ REPORTS PAGE ════ */
 function loadReportsPage() {
   const monthSel = document.getElementById('report-month');
   const yearSel = document.getElementById('report-year');
@@ -1758,20 +1769,12 @@ function renderReport(r) {
   `;
 }
 
-/* ════ BACKUP/EXPORT ════ */function downloadFile(content, filename, mime) {
-  const blob = new Blob([content], { type: mime });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url; a.download = filename;
-  document.body.appendChild(a); a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-  toast('Downloaded!','success');
-}
+/* ════ BACKUP/EXPORT ════ */
 
 /* ════ ANALYTICS PAGE ════ */
 let _anCharts = {};
-function loadAnalyticsPage() { loadAnalytics(180); }function renderAnalytics(d) {
+function loadAnalyticsPage() { loadAnalytics(180); }
+function renderAnalytics(d) {
   // Health Score
   const circle = document.getElementById('health-score-circle');
   circle.style.setProperty('--pct', d.health.score);
@@ -2029,7 +2032,8 @@ async function toggleFav(id, el) {
   } catch (error) {
     toast(error && error.message ? error.message : 'Failed','error');
   }
-}async function loadTransactionsList() {
+}
+async function loadTransactionsList() {
   const filters = {
     type: document.getElementById('txn-type-filter').value,
     search: document.getElementById('txn-search').value
@@ -2580,9 +2584,6 @@ async function runRuleOnce(id) {
   }
 }
 
-async function runAutomationNow() {
-  toast('Use Run Once on an individual recurring rule for now.', 'info');
-}
 
 async function openAssetDetail(assetId) {
   document.getElementById('ad-title').textContent = 'Loading...';
@@ -2597,9 +2598,6 @@ async function openAssetDetail(assetId) {
   }
 }
 
-async function addAssetNoteFn(assetId) {
-  showComingSoon('assetNotes');
-}
 
 async function loadMonthlyReport() {
   const month = document.getElementById('report-month').value;
@@ -2610,9 +2608,6 @@ async function loadMonthlyReport() {
   renderReport(r);
 }
 
-async function downloadBackup(type) {
-  await downloadExport(type);
-}
 
 const EXPORT_CENTER_ITEMS = [
   { type: 'transactions_csv', title: 'Transactions CSV', description: 'Transaction ledger with dates, wallets, assets, references, fees, and tax.', icon: 'fa-receipt', group: 'Exports' },
