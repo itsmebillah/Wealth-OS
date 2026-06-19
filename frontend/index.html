@@ -1035,19 +1035,7 @@
           <label>Type DELETE</label>
           <input class="form-input" id="delete-confirm-text" autocomplete="off">
         </div>
-        <button class="btn-danger" id="btn-send-delete-reauth" onclick="startAccountDeletionReauthentication()">Verify Password & Send Email</button>
-      </div>
-
-      <div class="delete-step" id="delete-email-step" style="display:none;">
-        <div class="settings-section-title">2. Reauthenticate Email</div>
-        <p class="settings-copy">Open the verification link sent to your account email. The link only verifies this session and will never delete your account automatically.</p>
-        <button class="btn-secondary" id="btn-check-delete-reauth" onclick="checkAccountDeletionReauthentication()">I clicked the email link</button>
-      </div>
-
-      <div class="delete-step" id="delete-final-step" style="display:none;">
-        <div class="settings-section-title">3. Permanently Delete</div>
-        <p class="settings-copy">Email reauthentication verified. This final action will hard-delete your account and force logout.</p>
-        <button class="btn-danger" id="btn-final-delete-account" onclick="finalDeleteAccount()" disabled>Permanently Delete Account</button>
+        <button class="btn-danger" id="btn-confirm-delete-identity" onclick="prepareAccountDeletionConfirmation()">Verify & Continue</button>
       </div>
 
       <div class="success-msg" id="delete-account-success"></div>
@@ -1055,6 +1043,40 @@
     </div>
     <div class="modal-footer">
       <button class="btn-secondary" onclick="closeModal('modal-delete-account')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-delete-final-warning">
+  <div class="modal delete-account-modal">
+    <div class="modal-header">
+      <h3>Delete Account</h3>
+      <button class="modal-close" onclick="closeModal('modal-delete-final-warning')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="delete-warning">
+        <i class="fa-solid fa-triangle-exclamation"></i>
+        <div>
+          <strong>This action is permanent and cannot be undone.</strong>
+          <p>All of your data will be permanently deleted from Wealth OS.</p>
+        </div>
+      </div>
+      <div class="delete-backup-panel">
+        <div>
+          <div class="settings-section-title">Create Backup First?</div>
+          <p class="settings-copy">Before continuing, consider creating a backup.</p>
+        </div>
+        <div class="delete-backup-actions">
+          <button class="btn-secondary" onclick="downloadExport('full_json_backup')"><i class="fa-solid fa-database"></i> Export Full Backup</button>
+        </div>
+      </div>
+      <p class="settings-copy">Press Delete Permanently only when you are ready to remove your account, data, files, and access.</p>
+      <div class="success-msg" id="delete-final-success"></div>
+      <div class="err-msg" id="delete-final-error"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" onclick="closeModal('modal-delete-final-warning')">Cancel</button>
+      <button class="btn-danger" id="btn-final-delete-account" onclick="finalDeleteAccount()">Delete Permanently</button>
     </div>
   </div>
 </div>

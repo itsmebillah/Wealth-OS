@@ -47,7 +47,7 @@ const HELP_MANUAL = {
     { key: 'forecasts', title: 'Forecasts', tags: ['forecast', 'cash flow', 'goal', 'net worth'], body: 'Forecasts estimate future cash, savings, goals, and net worth from transactions, budgets, recurring rules, wallets, assets, and goals. Forecasts are planning tools, not guarantees.' },
     { key: 'reports', title: 'Reports', tags: ['report', 'monthly', 'profitability'], body: 'Reports summarize monthly income, expenses, profit, goal progress, custody exposure, and asset activity using existing Wealth OS data.' },
     { key: 'backup-restore', title: 'Backup & Restore', tags: ['backup', 'export', 'csv', 'restore'], body: 'Use Full Backup JSON before risky account actions. CSV exports are available for transactions, assets, wallets, budgets, and recurring rules. Restore is prepared as a future feature.' },
-    { key: 'security', title: 'Security', tags: ['security', 'password', 'email', 'recovery'], body: 'Security tools include password recovery, change password, logout, and protected account deletion. Account deletion requires password confirmation, DELETE confirmation, and email reauthentication.' },
+    { key: 'security', title: 'Security', tags: ['security', 'password', 'delete', 'recovery'], body: 'Security tools include password recovery, change password, logout, and protected account deletion. Account deletion requires password confirmation, DELETE confirmation, and a final warning confirmation.' },
     { key: 'account-management', title: 'Account Management', tags: ['account', 'profile', 'settings', 'delete'], body: 'Manage profile details from the header avatar. Manage app preferences, feature toggles, backup, privacy, and account lifecycle from Settings.' }
   ],
   bn: [
@@ -60,7 +60,7 @@ const HELP_MANUAL = {
     { key: 'forecasts', title: 'Forecasts', tags: ['forecast', 'cash flow', 'goal', 'net worth'], body: 'Forecast future cash, savings, goal completion এবং net worth অনুমান করে। এটি planning tool, নিশ্চয়তা নয়।' },
     { key: 'reports', title: 'Reports', tags: ['report', 'monthly', 'profitability'], body: 'Reports monthly income, expense, profit, goal progress, custody exposure এবং asset activity দেখায়।' },
     { key: 'backup-restore', title: 'Backup & Restore', tags: ['backup', 'export', 'csv', 'restore'], body: 'গুরুত্বপূর্ণ কাজের আগে Full Backup JSON ডাউনলোড করুন। Transactions, Assets, Wallets, Budgets এবং Recurring Rules CSV export করা যায়। Restore ভবিষ্যৎ ফিচার।' },
-    { key: 'security', title: 'Security', tags: ['security', 'password', 'email', 'recovery'], body: 'Security tools-এর মধ্যে password recovery, change password, logout এবং protected account deletion আছে। Delete করতে password, DELETE confirmation এবং email reauthentication লাগে।' },
+    { key: 'security', title: 'Security', tags: ['security', 'password', 'delete', 'recovery'], body: 'Security tools-এর মধ্যে password recovery, change password, logout এবং protected account deletion আছে। Delete করতে password, DELETE confirmation এবং final warning confirmation লাগে।' },
     { key: 'account-management', title: 'Account Management', tags: ['account', 'profile', 'settings', 'delete'], body: 'Header avatar থেকে profile manage করুন। Settings থেকে feature toggles, backup, privacy এবং account lifecycle manage করুন।' }
   ]
 };
@@ -467,7 +467,7 @@ function renderSettingsSecurity(target){
       </div>
       <div class="settings-action-card settings-danger-card">
         <i class="fa-solid fa-triangle-exclamation"></i>
-        <div><strong>Delete Account</strong><p>Permanent deletion remains protected by password confirmation, DELETE confirmation, and email reauthentication.</p></div>
+        <div><strong>Delete Account</strong><p>Permanent deletion remains protected by password confirmation, DELETE confirmation, and a final warning.</p></div>
         <button class="btn-danger btn-sm" onclick="openDeleteAccountFlow()">Delete Account</button>
       </div>
     </div>
@@ -2818,182 +2818,68 @@ function showSignIn(event){
   showAuthScreen('s-pass');
 }
 
-let _deleteAccountEmailReauthenticated = false;
-
-function deleteReauthPendingKey(){
-  return 'wealthos_delete_reauth_pending_' + (_userId || 'anonymous');
-}
-
-function deleteReauthVerifiedKey(){
-  return 'wealthos_delete_reauth_verified_' + (_userId || 'anonymous');
-}
-
-function saveDeleteReauthPending(email){
-  const expiresAt = Date.now() + (15 * 60 * 1000);
-  localStorage.setItem(deleteReauthPendingKey(), JSON.stringify({
-    userId: _userId,
-    email: email,
-    createdAt: Date.now(),
-    expiresAt: expiresAt
-  }));
-  localStorage.removeItem(deleteReauthVerifiedKey());
-}
-
-function getDeleteReauthPending(){
-  try {
-    const pending = JSON.parse(localStorage.getItem(deleteReauthPendingKey()) || 'null');
-    if(!pending || pending.userId !== _userId || Date.now() > Number(pending.expiresAt || 0)) {
-      localStorage.removeItem(deleteReauthPendingKey());
-      return null;
-    }
-    return pending;
-  } catch(error) {
-    localStorage.removeItem(deleteReauthPendingKey());
-    return null;
-  }
-}
-
-function isDeleteReauthVerified(){
-  try {
-    const verified = JSON.parse(localStorage.getItem(deleteReauthVerifiedKey()) || 'null');
-    if(!verified || verified.userId !== _userId || Date.now() > Number(verified.expiresAt || 0)) {
-      localStorage.removeItem(deleteReauthVerifiedKey());
-      return false;
-    }
-    return true;
-  } catch(error) {
-    localStorage.removeItem(deleteReauthVerifiedKey());
-    return false;
-  }
-}
-
-function markDeleteReauthVerified(){
-  const pending = getDeleteReauthPending();
-  if(!pending) return false;
-  localStorage.setItem(deleteReauthVerifiedKey(), JSON.stringify({
-    userId: _userId,
-    verifiedAt: Date.now(),
-    expiresAt: Date.now() + (10 * 60 * 1000)
-  }));
-  localStorage.removeItem(deleteReauthPendingKey());
-  _deleteAccountEmailReauthenticated = true;
-  return true;
-}
-
-function renderDeleteReauthenticatedState(message){
-  _deleteAccountEmailReauthenticated = true;
-  const emailStep = document.getElementById('delete-email-step');
-  const finalStep = document.getElementById('delete-final-step');
-  const finalBtn = document.getElementById('btn-final-delete-account');
-  if(emailStep) emailStep.style.display = 'block';
-  if(finalStep) finalStep.style.display = 'block';
-  if(finalBtn) finalBtn.disabled = false;
-  if(message) showSuccess('delete-account-success', message);
-}
+let _deleteAccountIdentityVerified = false;
 
 function resetDeleteAccountFlow(){
-  _deleteAccountEmailReauthenticated = false;
+  _deleteAccountIdentityVerified = false;
   ['delete-current-password','delete-confirm-text'].forEach(id => {
     const el = document.getElementById(id);
     if(el) el.value = '';
   });
-  const emailStep = document.getElementById('delete-email-step');
-  const finalStep = document.getElementById('delete-final-step');
   const finalBtn = document.getElementById('btn-final-delete-account');
-  if(emailStep) emailStep.style.display = 'none';
-  if(finalStep) finalStep.style.display = 'none';
-  if(finalBtn) finalBtn.disabled = true;
+  if(finalBtn) {
+    finalBtn.disabled = false;
+    finalBtn.textContent = 'Delete Permanently';
+  }
   hideErr('delete-account-error');
+  hideErr('delete-final-error');
   hideSuccess('delete-account-success');
+  hideSuccess('delete-final-success');
 }
 
 function openDeleteAccountFlow(){
   resetDeleteAccountFlow();
   openModal('modal-delete-account');
-  if(isDeleteReauthVerified()) {
-    renderDeleteReauthenticatedState('Email reauthentication verified. Final delete is now enabled.');
-  }
 }
 
-async function startAccountDeletionReauthentication(){
+async function prepareAccountDeletionConfirmation(){
   const password = document.getElementById('delete-current-password').value;
   const confirmText = document.getElementById('delete-confirm-text').value;
-  const btn = document.getElementById('btn-send-delete-reauth');
+  const btn = document.getElementById('btn-confirm-delete-identity');
   hideErr('delete-account-error');
   hideSuccess('delete-account-success');
   if(!password) return showErr('delete-account-error','Enter your current password');
   if(confirmText !== 'DELETE') return showErr('delete-account-error','Type DELETE exactly to continue');
 
   btn.disabled = true;
-  btn.innerHTML = '<span class="spinner"></span>Sending email...';
+  btn.innerHTML = '<span class="spinner"></span>Verifying...';
   try {
-    const verified = await window.wealthSupabase.verifyCurrentPassword(password);
-    saveDeleteReauthPending(verified.email || '');
-    await window.wealthSupabase.sendAccountDeletionReauthenticationEmail(accountDeletionReauthRedirectUrl());
-    document.getElementById('delete-email-step').style.display = 'block';
-    showSuccess('delete-account-success','Reauthentication email sent. Open the link, then return here to finish deletion.');
+    await window.wealthSupabase.verifyCurrentPassword(password);
+    _deleteAccountIdentityVerified = true;
+    openModal('modal-delete-final-warning');
   } catch(error) {
-    showErr('delete-account-error', error && error.message ? error.message : 'Unable to send reauthentication email');
+    _deleteAccountIdentityVerified = false;
+    showErr('delete-account-error', error && error.message ? error.message : 'Unable to verify account deletion request');
   } finally {
     btn.disabled = false;
-    btn.textContent = 'Verify Password & Send Email';
-  }
-}
-
-function accountDeletionReauthRedirectUrl(){
-  return window.location.origin + window.location.pathname + '?delete_reauth=1';
-}
-
-function hasAccountDeletionReauthLinkProof(){
-  const params = new URLSearchParams(window.location.search || '');
-  const hash = new URLSearchParams((window.location.hash || '').replace(/^#/, ''));
-  return params.has('code')
-    || params.get('type') === 'magiclink'
-    || hash.has('access_token')
-    || hash.has('refresh_token')
-    || hash.get('type') === 'magiclink';
-}
-
-function checkAccountDeletionReauthentication(){
-  const btn = document.getElementById('btn-check-delete-reauth');
-  hideErr('delete-account-error');
-  hideSuccess('delete-account-success');
-  if(btn) btn.disabled = true;
-  if(isDeleteReauthVerified()) {
-    renderDeleteReauthenticatedState('Email reauthentication verified. Final delete is now enabled.');
-  } else {
-    showErr('delete-account-error','Email reauthentication is not complete yet. Open the email link first.');
-  }
-  if(btn) btn.disabled = false;
-}
-
-function handleAccountDeletionReauthReturn(){
-  const params = new URLSearchParams(window.location.search || '');
-  if(params.get('delete_reauth') !== '1') return;
-  if(hasAccountDeletionReauthLinkProof() && markDeleteReauthVerified()) {
-    window.history.replaceState({}, document.title, window.location.pathname);
-    openModal('modal-delete-account');
-    renderDeleteReauthenticatedState('Email reauthentication verified. Press the final button to delete your account.');
-  } else {
-    window.history.replaceState({}, document.title, window.location.pathname);
-    toast('Delete account email verification expired. Start again from Settings.', 'error');
+    btn.textContent = 'Verify & Continue';
   }
 }
 
 async function finalDeleteAccount(){
-  if(!_deleteAccountEmailReauthenticated && !isDeleteReauthVerified()) {
-    return showErr('delete-account-error','Complete email reauthentication before deleting your account');
+  if(!_deleteAccountIdentityVerified) {
+    closeModal('modal-delete-final-warning');
+    return showErr('delete-account-error','Verify your current password and type DELETE before deleting your account');
   }
-  if(!confirm('Permanently delete your Wealth OS account and all associated data? This cannot be undone.')) return;
   const btn = document.getElementById('btn-final-delete-account');
-  hideErr('delete-account-error');
-  hideSuccess('delete-account-success');
+  hideErr('delete-final-error');
+  hideSuccess('delete-final-success');
   btn.disabled = true;
   btn.innerHTML = '<span class="spinner"></span>Deleting account...';
   try {
-    showSuccess('delete-account-success','Deleting stored files...');
+    showSuccess('delete-final-success','Deleting stored files...');
     await window.wealthSupabase.deleteCurrentUserStorageFiles();
-    showSuccess('delete-account-success','Deleting account data...');
+    showSuccess('delete-final-success','Deleting account data...');
     await window.wealthSupabase.deleteCurrentUserAccount();
     localStorage.clear();
     sessionStorage.clear();
@@ -3005,8 +2891,8 @@ async function finalDeleteAccount(){
     window.location.href = 'index.html';
   } catch(error) {
     btn.disabled = false;
-    btn.textContent = 'Permanently Delete Account';
-    showErr('delete-account-error', error && error.message ? error.message : 'Account deletion failed. No database deletion was completed.');
+    btn.textContent = 'Delete Permanently';
+    showErr('delete-final-error', error && error.message ? error.message : 'Account deletion failed. No database deletion was completed.');
   }
 }
 
@@ -3261,7 +3147,6 @@ function bootApp(profile){
   updateTopbarDate();
   checkMobile();
   showPage('dashboard');
-  handleAccountDeletionReauthReturn();
 }
 
 function toggleTheme(){

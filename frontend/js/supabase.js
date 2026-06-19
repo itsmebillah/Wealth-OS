@@ -508,24 +508,6 @@
     return { success: true, email: user.email };
   }
 
-  async function sendAccountDeletionReauthenticationEmail(redirectTo) {
-    var sb = ensureClient();
-    var user = await getUser();
-    if (!user || !user.email) throw new Error("You must be signed in.");
-    var options = {
-      shouldCreateUser: false
-    };
-    if (redirectTo) {
-      options.emailRedirectTo = redirectTo;
-    }
-    var response = await sb.auth.signInWithOtp({
-      email: user.email,
-      options: options
-    });
-    if (response.error) throw response.error;
-    return { success: true, email: user.email };
-  }
-
   async function listStorageFilesRecursive(bucket, prefix) {
     var storage = ensureClient().storage.from(bucket);
     var collected = [];
@@ -2593,7 +2575,6 @@
     uploadProfilePicture: uploadProfilePicture,
     changePassword: changePassword,
     verifyCurrentPassword: verifyCurrentPassword,
-    sendAccountDeletionReauthenticationEmail: sendAccountDeletionReauthenticationEmail,
     deleteCurrentUserStorageFiles: deleteCurrentUserStorageFiles,
     deleteCurrentUserAccount: deleteCurrentUserAccount,
     signOut: signOut,
