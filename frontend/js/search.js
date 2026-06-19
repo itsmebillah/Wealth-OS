@@ -23,6 +23,13 @@ const GLOBAL_SEARCH_ICONS = {
   notification: 'fa-bell',
   activity: 'fa-clock-rotate-left'
 };
+const GLOBAL_SEARCH_FEATURE_MAP = {
+  goal: 'goals',
+  recurring_rule: 'recurring',
+  budget: 'budgets',
+  notification: 'notifications',
+  activity: 'notifications'
+};
 
 function searchPanel() {
   return document.getElementById('global-search-panel');
@@ -96,6 +103,16 @@ function normalizeGlobalSearchResult(result) {
   });
 }
 
+function isSearchResultVisible(item) {
+  if (typeof isFeatureEnabled !== 'function') return true;
+  const feature = GLOBAL_SEARCH_FEATURE_MAP[item.resultType || ''];
+  if (feature && !isFeatureEnabled(feature)) return false;
+  const text = `${item.title || ''} ${item.subtitle || ''} ${item.description || ''} ${item.actionType || ''}`.toLowerCase();
+  if (text.includes('forecast') && !isFeatureEnabled('forecasts')) return false;
+  if (text.includes('document') && !isFeatureEnabled('documents')) return false;
+  return true;
+}
+
 async function generatedGlobalSearchResults(query) {
   const [notifications, activity] = await Promise.all([
     window.wealthData.getNotifications ? window.wealthData.getNotifications() : Promise.resolve([]),
@@ -147,6 +164,8 @@ function renderGlobalSearchResults(results, query) {
     return;
   }
   const html = GLOBAL_SEARCH_GROUPS.map(([type, label]) => {
+    const feature = GLOBAL_SEARCH_FEATURE_MAP[type];
+    if (feature && typeof isFeatureEnabled === 'function' && !isFeatureEnabled(feature)) return '';
     const rows = results.filter(item => item.resultType === type);
     if (!rows.length) return '';
     return `
@@ -180,7 +199,10 @@ async function performGlobalSearch(query, token) {
       generatedGlobalSearchResults(query)
     ]);
     if (token !== _globalSearchToken) return;
-    const normalized = (rpcResults || []).map(normalizeGlobalSearchResult).concat(generatedResults);
+    const normalized = (rpcResults || [])
+      .map(normalizeGlobalSearchResult)
+      .concat(generatedResults)
+      .filter(isSearchResultVisible);
     renderGlobalSearchResults(normalized, query);
   } catch (error) {
     if (token !== _globalSearchToken) return;

@@ -1,6 +1,51 @@
 /* ════ STATE ════ */
 let _userId = "", _userName = "", _theme = "dark", _sidebarCollapsed = false, _authMode = "login", _profileData = null, _profileAvatarFile = null;
 
+const FEATURE_FLAGS = [
+  { key: 'goals', label: 'Goals', page: 'goals', icon: 'fa-bullseye' },
+  { key: 'budgets', label: 'Budgets', page: 'budget', icon: 'fa-scale-balanced' },
+  { key: 'forecasts', label: 'Forecasts', page: '', icon: 'fa-chart-simple' },
+  { key: 'recurring', label: 'Recurring Rules', page: 'recurring', icon: 'fa-arrows-rotate' },
+  { key: 'documents', label: 'Documents', page: 'documents', icon: 'fa-folder-open' },
+  { key: 'notifications', label: 'Notifications', page: 'notifications', icon: 'fa-bell' }
+];
+const FEATURE_PAGE_MAP = { goals: 'goals', budget: 'budgets', recurring: 'recurring', documents: 'documents', notifications: 'notifications' };
+const FEATURE_NAV_SELECTORS = {
+  goals: "[onclick=\"showPage('goals')\"], [onclick=\"openGoalForm()\"], [onclick=\"openGoalForm('')\"]",
+  budgets: "[onclick=\"showPage('budget')\"]",
+  recurring: "[onclick=\"showPage('recurring')\"], [onclick=\"openRuleForm()\"]",
+  documents: "[onclick=\"showPage('documents')\"], [onclick=\"openDocumentUpload()\"]",
+  notifications: "[onclick=\"showPage('notifications')\"]"
+};
+let _featurePrefs = {};
+
+function featurePrefsKey(){
+  return 'wealthos_feature_prefs_' + (_userId || 'anonymous');
+}
+
+function loadFeaturePrefs(){
+  try {
+    _featurePrefs = JSON.parse(localStorage.getItem(featurePrefsKey()) || '{}') || {};
+  } catch(error) {
+    _featurePrefs = {};
+  }
+  FEATURE_FLAGS.forEach(feature => {
+    if (typeof _featurePrefs[feature.key] !== 'boolean') _featurePrefs[feature.key] = true;
+  });
+  return _featurePrefs;
+}
+
+function saveFeaturePrefs(){
+  localStorage.setItem(featurePrefsKey(), JSON.stringify(_featurePrefs || {}));
+}
+
+function isFeatureEnabled(key){
+  if (!_featurePrefs || Object.keys(_featurePrefs).length === 0) loadFeaturePrefs();
+  return _featurePrefs[key] !== false;
+}
+
+window.isFeatureEnabled = isFeatureEnabled;
+
 /* ════ AUTH ════ */
 document.getElementById('inp-email').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin();});
 document.getElementById('inp-pass').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin();});
@@ -36,6 +81,11 @@ window.addEventListener('resize',checkMobile);
 
 /* ════ NAVIGATION ════ */
 function showPage(name) {
+  const requiredFeature = FEATURE_PAGE_MAP[name];
+  if (requiredFeature && !isFeatureEnabled(requiredFeature)) {
+    toast('This feature is turned off in Settings', 'info');
+    name = 'settings';
+  }
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
   const pg = document.getElementById('page-' + name);
@@ -59,6 +109,63 @@ function showPage(name) {
   if (name === 'documents') loadDocumentsPage();
   if (name === 'reports') loadReportsPage();
   if (name === 'exports') loadExportCenterPage();
+  if (name === 'settings') renderSettingsPage();
+}
+
+function renderFeatureToggles(){
+  const target = document.getElementById('feature-toggle-list');
+  if(!target) return;
+  loadFeaturePrefs();
+  target.innerHTML = FEATURE_FLAGS.map(feature => `
+    <label class="settings-toggle-row">
+      <span class="settings-toggle-copy">
+        <i class="fa-solid ${feature.icon}"></i>
+        <span>${feature.label}</span>
+      </span>
+      <input type="checkbox" ${isFeatureEnabled(feature.key) ? 'checked' : ''} onchange="setFeatureEnabled('${feature.key}', this.checked)">
+    </label>
+  `).join('');
+}
+
+function applyFeatureVisibility(){
+  loadFeaturePrefs();
+  Object.keys(FEATURE_NAV_SELECTORS).forEach(key => {
+    document.querySelectorAll(FEATURE_NAV_SELECTORS[key]).forEach(el => {
+      el.style.display = isFeatureEnabled(key) ? '' : 'none';
+    });
+  });
+  const bell = document.querySelector('.topbar-btn[title="Notifications"]');
+  if(bell) bell.style.display = isFeatureEnabled('notifications') ? 'flex' : 'none';
+  if(!isFeatureEnabled('notifications')) {
+    const badge = document.getElementById('notif-count');
+    const dot = document.getElementById('notif-dot');
+    if(badge) badge.textContent = '0';
+    if(dot) dot.style.display = 'none';
+  }
+  const activePage = document.querySelector('.page.active');
+  if(activePage) {
+    const activeName = activePage.id.replace('page-', '');
+    const requiredFeature = FEATURE_PAGE_MAP[activeName];
+    if(requiredFeature && !isFeatureEnabled(requiredFeature)) showPage('settings');
+  }
+}
+
+function setFeatureEnabled(key, enabled){
+  _featurePrefs[key] = !!enabled;
+  saveFeaturePrefs();
+  applyFeatureVisibility();
+  renderFeatureToggles();
+  if(key === 'notifications' && typeof updateNotificationBadge === 'function') updateNotificationBadge();
+  toast((enabled ? 'Enabled ' : 'Disabled ') + (FEATURE_FLAGS.find(f => f.key === key)?.label || 'feature'), 'success');
+}
+
+function renderSettingsPage(){
+  renderFeatureToggles();
+  updateThemeControl(_theme);
+}
+
+function showPasswordRecoveryHelp(){
+  toast('If you cannot sign in, use Forgot Password on the login screen to receive a secure reset link.', 'info');
 }
 
 /* ════ FAB ════ */
@@ -314,8 +421,9 @@ function renderDashboard(d) {
     : emptyStateHTML('fa-bullseye', 'Set your first goal', 'Track targets like emergency funds, land, education, or debt payoff.', '<button class="btn-secondary btn-sm" onclick="openGoalForm(\'\')"><i class="fa-solid fa-plus"></i> Add Goal</button>');
 
   // ── NOTIF BADGE ──
-  document.getElementById('notif-count').textContent = d.unreadNotif || 0;
-  document.getElementById('notif-dot').style.display = d.unreadNotif > 0 ? 'block' : 'none';
+  const unreadNotif = isFeatureEnabled('notifications') ? (d.unreadNotif || 0) : 0;
+  document.getElementById('notif-count').textContent = unreadNotif;
+  document.getElementById('notif-dot').style.display = unreadNotif > 0 ? 'block' : 'none';
 }
 
 function filterTrend(btn, range) {
@@ -1288,6 +1396,7 @@ function renderGoalsPage() {
     </div>`).join('');
 }
 function openGoalForm(goalId) {
+  if(!isFeatureEnabled('goals')) return toast('Goals are turned off in Settings', 'info');
   document.getElementById('goal-modal-title').textContent = goalId ? 'Edit Goal' : 'Add Goal';
   document.getElementById('goal-id').value = goalId || '';
   if (goalId) {
@@ -2256,6 +2365,9 @@ function bootApp(profile){
   document.getElementById('app-wrapper').classList.add('show');
   applyProfileHeader(_profileData);
   applyTheme(_theme);
+  loadFeaturePrefs();
+  applyFeatureVisibility();
+  renderSettingsPage();
   updateTopbarDate();
   checkMobile();
   showPage('dashboard');
@@ -2275,6 +2387,7 @@ function doLogout(){
   _theme = "dark";
   _profileData = null;
   _profileAvatarFile = null;
+  _featurePrefs = {};
   clearAuthForm();
   hideErr('err-auth');
   showLoggedOutState();
@@ -2764,6 +2877,7 @@ async function loadRecurringPage() {
 }
 
 async function openRuleForm(id) {
+  if(!isFeatureEnabled('recurring')) return toast('Recurring Rules are turned off in Settings', 'info');
   try {
     await prepareRuleFormSelects();
     if (id && !_recurringRules.find(r => r.id === id)) {

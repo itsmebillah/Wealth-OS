@@ -19,6 +19,11 @@ const ACTIVITY_FILTERS = [
   { type: 'wallet', label: 'Wallets' }
 ];
 function openNotificationsCenter(tab) {
+  if (typeof isFeatureEnabled === 'function' && !isFeatureEnabled('notifications')) {
+    toast('Notifications are turned off in Settings', 'info');
+    showPage('settings');
+    return;
+  }
   if (tab) _notifTab = tab;
   showPage('notifications');
 }
@@ -61,9 +66,25 @@ function activityActionHint(item) {
   if (actionType === 'edit_budget') return 'Edit budget';
   return 'Open';
 }
+function notificationFeatureKey(item) {
+  const text = `${item && item.title || ''} ${item && item.category || ''} ${item && item.type || ''} ${item && item.actionType || ''}`.toLowerCase();
+  if ((item && item.type === 'goal') || text.includes('goal')) return 'goals';
+  if ((item && item.type === 'budget') || text.includes('budget')) return 'budgets';
+  if ((item && item.type === 'recurring') || text.includes('recurring')) return 'recurring';
+  if ((item && item.type === 'document') || text.includes('document')) return 'documents';
+  if (text.includes('forecast')) return 'forecasts';
+  return '';
+}
+function filterItemsByFeature(items) {
+  if (typeof isFeatureEnabled !== 'function') return items || [];
+  return (items || []).filter(item => {
+    const feature = notificationFeatureKey(item);
+    return !feature || isFeatureEnabled(feature);
+  });
+}
 function filteredActivityLog() {
   const term = (_activitySearchTerm || '').trim().toLowerCase();
-  return (_activityLogData || []).filter(item => {
+  return filterItemsByFeature(_activityLogData).filter(item => {
     const matchesType = _activityFilterType === 'all' || item.type === _activityFilterType;
     if (!matchesType) return false;
     if (!term) return true;
@@ -188,7 +209,14 @@ function handleActivityAction(activityId) {
   handleRoutedAction(item);
 }
 function updateNotificationBadge() {
-  const unread = (_notifData || []).filter(n => n.readStatus === 'Unread').length;
+  if (typeof isFeatureEnabled === 'function' && !isFeatureEnabled('notifications')) {
+    const badge = document.getElementById('notif-count');
+    const dot = document.getElementById('notif-dot');
+    if (badge) badge.textContent = '0';
+    if (dot) dot.style.display = 'none';
+    return;
+  }
+  const unread = filterItemsByFeature(_notifData).filter(n => n.readStatus === 'Unread').length;
   const badge = document.getElementById('notif-count');
   const dot = document.getElementById('notif-dot');
   if (badge) badge.textContent = unread;
@@ -197,6 +225,10 @@ function updateNotificationBadge() {
 function renderNotifications() {
   updateNotificationBadge();
   const listEl = document.getElementById('notif-list');
+  if (typeof isFeatureEnabled === 'function' && !isFeatureEnabled('notifications')) {
+    if (listEl) listEl.innerHTML = emptyStateHTML('fa-bell-slash', 'Notifications are turned off', 'Enable Notifications in Settings to view alerts and activity.');
+    return;
+  }
   if (_notifTab === 'activity') {
     if (!_activityLogData.length) {
       listEl.innerHTML = emptyStateHTML('fa-clock-rotate-left', 'No activity yet', 'Create assets, wallets, transactions, allocations, or goals to build the log.');
@@ -235,11 +267,12 @@ function renderNotifications() {
     focusActivityEntry();
     return;
   }
-  if (!_notifData.length) {
+  const visibleNotifications = filterItemsByFeature(_notifData);
+  if (!visibleNotifications.length) {
     listEl.innerHTML = emptyStateHTML('fa-bell', 'No alerts right now', 'Run a portfolio scan to refresh financial health alerts.', '<button class="btn-secondary btn-sm" onclick="genSmartNotifs()"><i class="fa-solid fa-magnifying-glass-chart"></i> Scan Portfolio</button>');
     return;
   }
-  listEl.innerHTML = _notifData.map(n => `
+  listEl.innerHTML = visibleNotifications.map(n => `
     <div class="notif-item ${n.readStatus==='Unread'?'unread':''}">
       <div class="notif-icon ${n.category || n.type}"><i class="fa-solid ${NOTIF_ICONS[n.category]||NOTIF_ICONS[n.type]||'fa-bell'}"></i></div>
       <div class="notif-body">
@@ -258,6 +291,12 @@ function renderNotifications() {
     </div>`).join('');
 }
 async function loadNotificationsPage() {
+  if (typeof isFeatureEnabled === 'function' && !isFeatureEnabled('notifications')) {
+    _notifData = [];
+    _activityLogData = [];
+    renderNotifications();
+    return;
+  }
   document.getElementById('notif-list').innerHTML = `<div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Loading...</div>`;
   const [data, activity] = await Promise.all([
     window.wealthData.getNotifications(),

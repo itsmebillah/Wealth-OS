@@ -1492,7 +1492,7 @@ html,body{height:100%;font-family:'Inter',sans-serif;background:var(--bg);color:
 .rank-val{font-size:13px;font-weight:700;}
 
 /* SETTINGS */
-.settings-wrap{max-width:640px;margin:0 auto;padding:20px 0;}
+.settings-wrap{max-width:860px;margin:0 auto;padding:20px 0;}
 .settings-title{font-size:22px;font-weight:700;margin-bottom:24px;}
 .settings-card{
   background:var(--card);
@@ -1519,6 +1519,33 @@ html,body{height:100%;font-family:'Inter',sans-serif;background:var(--bg);color:
   line-height:1.55;
   max-width:380px;
 }
+.settings-toggle-list{display:grid;gap:10px;min-width:280px;}
+.settings-toggle-row{
+  display:flex;align-items:center;justify-content:space-between;gap:16px;
+  padding:10px 12px;border:1px solid var(--border2);border-radius:12px;
+  background:var(--bg);cursor:pointer;
+}
+.settings-toggle-copy{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:700;}
+.settings-toggle-copy i{width:18px;color:var(--primary);}
+.settings-toggle-row input{width:18px;height:18px;accent-color:var(--primary);}
+.settings-action-grid{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:10px;min-width:360px;
+}
+.settings-action-grid .btn-primary,
+.settings-action-grid .btn-secondary,
+.settings-action-grid .btn-danger{min-height:42px;}
+.settings-preference-grid{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:10px;min-width:360px;
+}
+.settings-pref-placeholder{
+  display:flex;flex-direction:column;gap:4px;
+  padding:10px 12px;border:1px solid var(--border2);border-radius:12px;
+  background:var(--bg);
+}
+.settings-pref-placeholder span{font-size:11px;color:var(--text-secondary);font-weight:800;text-transform:uppercase;letter-spacing:.6px;}
+.settings-pref-placeholder strong{font-size:13px;color:var(--text);}
 .settings-theme-btn{
   min-width:150px;
   height:42px;
@@ -1657,6 +1684,9 @@ html,body{height:100%;font-family:'Inter',sans-serif;background:var(--bg);color:
   .settings-card{flex-direction:column;align-items:stretch;}
   .settings-theme-btn,
   .settings-logout-btn{width:100%;max-width:none;}
+  .settings-toggle-list,
+  .settings-action-grid,
+  .settings-preference-grid{width:100%;min-width:0;grid-template-columns:1fr;}
   .profile-avatar-editor{align-items:flex-start;flex-direction:column;}
   .profile-avatar-preview{width:78px;height:78px;border-radius:20px;}
   .delete-backup-panel{flex-direction:column;align-items:stretch;}

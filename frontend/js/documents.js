@@ -72,6 +72,10 @@ function renderDocuments() {
 }
 
 async function openDocumentUpload() {
+  if (typeof isFeatureEnabled === 'function' && !isFeatureEnabled('documents')) {
+    toast('Documents are turned off in Settings', 'info');
+    return;
+  }
   try {
     await prepareDocumentEntitySelects();
     document.getElementById('doc-title').value = '';
