@@ -155,10 +155,6 @@ begin
   delete from public.assets where user_id = v_user_id;
   delete from public.wallets where user_id = v_user_id;
 
-  delete from storage.objects
-  where bucket_id = 'wealth-documents'
-    and (storage.foldername(name))[1] = v_user_id::text;
-
   delete from public.users where id = v_user_id;
   delete from auth.users where id = v_auth_user_id;
 

@@ -535,7 +535,22 @@
     var profile = await getCurrentProfile();
     if (!profile) throw new Error("You must be signed in.");
     var storage = ensureClient().storage.from(DOCUMENT_BUCKET);
-    var paths = await listStorageFilesRecursive(DOCUMENT_BUCKET, profile.id);
+    var pathMap = {};
+    var metadataResponse = await ensureClient()
+      .from("documents")
+      .select("file_path")
+      .eq("user_id", profile.id);
+    if (metadataResponse.error && metadataResponse.error.code !== "42P01") throw metadataResponse.error;
+    (metadataResponse.data || []).forEach(function (row) {
+      if (row && row.file_path) pathMap[row.file_path] = true;
+    });
+
+    var folderPaths = await listStorageFilesRecursive(DOCUMENT_BUCKET, profile.id).catch(function () { return []; });
+    folderPaths.forEach(function (path) {
+      if (path) pathMap[path] = true;
+    });
+
+    var paths = Object.keys(pathMap);
     for (var i = 0; i < paths.length; i += 100) {
       var batch = paths.slice(i, i + 100);
       if (batch.length) {
