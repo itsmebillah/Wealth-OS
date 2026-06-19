@@ -965,6 +965,13 @@
     return date.toLocaleDateString("en-US", { month: "short" });
   }
 
+  function calculateWeightedPortfolioRoi(totalProfit, totalInvested) {
+    var invested = Number(totalInvested || 0);
+    if (!Number.isFinite(invested) || invested <= 0) return 0;
+    var profit = Number(totalProfit || 0);
+    return (Number.isFinite(profit) ? profit : 0) / invested * 100;
+  }
+
   function buildDashboard(walletRows, walletStats, assets, txnRows, goals) {
     function toNumber(value) {
       var num = Number(value || 0);
@@ -996,16 +1003,7 @@
     var totalProfit = assets.reduce(function (sum, asset) {
       return sum + toNumber(asset.profit);
     }, 0);
-    var roiAssets = assets.filter(function (asset) {
-      return Number.isFinite(Number(asset.roi));
-    });
-    var roi = roiAssets.length
-      ? (
-        roiAssets.reduce(function (sum, asset) {
-          return sum + toNumber(asset.roi);
-        }, 0) / roiAssets.length
-      ).toFixed(1)
-      : "0.0";
+    var roi = calculateWeightedPortfolioRoi(totalProfit, totalInvested).toFixed(1);
     var passiveIncome = txnRows.reduce(function (sum, txn) {
       if (txn.transaction_type === "dividend" || txn.transaction_type === "interest" || txn.transaction_type === "profit") {
         return sum + Number(txn.amount || 0);
@@ -1040,17 +1038,15 @@
       if (!incomeByMonth[key]) incomeByMonth[key] = 0;
       if (!expenseByMonth[key]) expenseByMonth[key] = 0;
 
-      if (INCOME_TYPES[txn.transaction_type]) {
+      if (txn.transaction_type === "transfer") {
+        netFlowByMonth[key] -= fee;
+        expenseByMonth[key] += fee;
+      } else if (INCOME_TYPES[txn.transaction_type]) {
         netFlowByMonth[key] += amount - fee;
         incomeByMonth[key] += amount;
       } else if (EXPENSE_TYPES[txn.transaction_type]) {
         netFlowByMonth[key] -= amount + fee;
         expenseByMonth[key] += amount;
-      }
-
-      if (txn.transaction_type === "transfer" && txn.to_wallet_id) {
-        netFlowByMonth[key] += amount;
-        incomeByMonth[key] += amount;
       }
     });
 
@@ -1901,7 +1897,10 @@
       return sum;
     }, 0);
     var periodExpense = filteredTxnRows.reduce(function (sum, txn) {
-      if (txn.transaction_type === "withdrawal" || txn.transaction_type === "expense" || txn.transaction_type === "buy" || txn.transaction_type === "asset_purchase" || txn.transaction_type === "maintenance_fee" || txn.transaction_type === "transfer") {
+      if (txn.transaction_type === "transfer") {
+        return sum + Number(txn.fee || 0);
+      }
+      if (txn.transaction_type === "withdrawal" || txn.transaction_type === "expense" || txn.transaction_type === "buy" || txn.transaction_type === "asset_purchase" || txn.transaction_type === "maintenance_fee") {
         return sum + Number(txn.amount || 0) + Number(txn.fee || 0);
       }
       return sum;
@@ -2212,19 +2211,21 @@
           if (!inflowByMonth[key]) inflowByMonth[key] = 0;
           if (!outflowByMonth[key]) outflowByMonth[key] = 0;
 
-          if (INCOME_TYPES[txn.transaction_type]) {
+          if (txn.transaction_type === "transfer") {
+            outflowByMonth[key] += fee;
+          } else if (INCOME_TYPES[txn.transaction_type]) {
             inflowByMonth[key] += amount - fee;
           } else if (EXPENSE_TYPES[txn.transaction_type]) {
             outflowByMonth[key] += amount + fee;
           }
-
-          if (txn.transaction_type === "transfer" && txn.to_wallet_id) {
-            inflowByMonth[key] += amount;
-          }
         }
       }
 
-      if (INCOME_TYPES[txn.transaction_type]) {
+      if (txn.transaction_type === "transfer") {
+        if (fee > 0) {
+          expenseBreak[typeLabel] = (expenseBreak[typeLabel] || 0) + fee;
+        }
+      } else if (INCOME_TYPES[txn.transaction_type]) {
         incomeBreak[typeLabel] = (incomeBreak[typeLabel] || 0) + amount;
       } else if (EXPENSE_TYPES[txn.transaction_type]) {
         expenseBreak[typeLabel] = (expenseBreak[typeLabel] || 0) + amount + fee;
@@ -2263,18 +2264,22 @@
     var totalPortfolio = assets.reduce(function (sum, asset) {
       return sum + Number(asset.currentValue || 0);
     }, 0);
+    var totalInvested = assets.reduce(function (sum, asset) {
+      return sum + Number(asset.purchaseValue || 0);
+    }, 0);
+    var totalProfit = assets.reduce(function (sum, asset) {
+      return sum + Number(asset.profit || 0);
+    }, 0);
     var totalCash = walletExposure.reduce(function (sum, wallet) {
       return sum + Number(wallet.cashBalance || 0);
     }, 0);
-    var averageRoi = assets.length
-      ? assets.reduce(function (sum, asset) { return sum + Number(asset.roi || 0); }, 0) / assets.length
-      : 0;
+    var portfolioRoi = calculateWeightedPortfolioRoi(totalProfit, totalInvested);
     var diversification = Math.min(100, Object.keys(allocation).length * 20);
     var liquidity = (totalCash + totalPortfolio) > 0
       ? Math.min(100, Math.round((totalCash / (totalCash + totalPortfolio)) * 100))
       : 0;
     var cashReserve = liquidity;
-    var profitability = Math.max(0, Math.min(100, Math.round(averageRoi + 50)));
+    var profitability = Math.max(0, Math.min(100, Math.round(portfolioRoi + 50)));
     var growthTrend = monthlySeries.length > 1
       ? (
         (Number(inflowByMonth[monthKey(monthlySeries[monthlySeries.length - 1])] || 0) - Number(outflowByMonth[monthKey(monthlySeries[monthlySeries.length - 1])] || 0))
