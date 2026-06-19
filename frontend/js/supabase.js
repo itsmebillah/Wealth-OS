@@ -2079,7 +2079,9 @@
     var txnRows = await getTransactionRows();
     var assets = await getAssets();
     var goals = await getGoals();
-    var assetExpenseChargeRows = await getAssetExpenseChargeRows();
+    var assetExpenseChargeRows = typeof window.wealthData.getAssetExpenseChargeRows === "function"
+      ? await window.wealthData.getAssetExpenseChargeRows()
+      : [];
     var walletStats = computeWalletStats(walletRows, txnRows);
     var walletExposure = computeWalletExposure(walletRows, walletStats, assets);
     var brokerExposure = walletExposure.filter(function (wallet) {

@@ -3920,10 +3920,16 @@ async function openAssetDetail(assetId) {
 async function loadMonthlyReport() {
   const month = document.getElementById('report-month').value;
   const year = document.getElementById('report-year').value;
-  document.getElementById('report-content').innerHTML = `<div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Generating...</div>`;
-  const r = await window.wealthData.generateMonthlyReport(year, month);
-  if (r.error) { toast(r.error,'error'); return; }
-  renderReport(r);
+  const target = document.getElementById('report-content');
+  target.innerHTML = `<div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Generating...</div>`;
+  try {
+    const r = await window.wealthData.generateMonthlyReport(year, month);
+    if (r.error) throw new Error(r.error);
+    renderReport(r);
+  } catch (error) {
+    target.innerHTML = emptyStateHTML('fa-triangle-exclamation', 'Report generation failed', 'Try again in a moment. If the problem continues, check your report data sources.');
+    toast(error && error.message ? error.message : 'Report generation failed', 'error');
+  }
 }
 
 

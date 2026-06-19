@@ -363,6 +363,7 @@
   }
 
   Object.assign(window.wealthData, {
+    getAssetExpenseChargeRows: getAssetExpenseChargeRows,
     getAssets: getAssets,
     toggleFavorite: toggleFavorite,
     addAsset: addAsset,
