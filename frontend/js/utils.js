@@ -32,6 +32,13 @@ function fmt(n) {
 }
 
 var CURRENCY_SYMBOL = String.fromCharCode(2547);
+var W_ICONS = {
+  Cash: String.fromCodePoint(0x1F4B5),
+  Bank: String.fromCodePoint(0x1F3E6),
+  Broker: String.fromCodePoint(0x1F4CA),
+  MFS: String.fromCodePoint(0x1F4F1)
+};
+
 function fmtCurrency(n, options = {}) {
   const space = options.space === false ? '' : ' ';
   return `${CURRENCY_SYMBOL}${space}${fmt(n)}`;
