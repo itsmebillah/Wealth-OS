@@ -6,15 +6,6 @@ let _activityFocusId = '';
 let _transactionFocusId = '';
 let _activityFilterType = 'all';
 let _activitySearchTerm = '';
-function loadNotificationsPage() {
-  document.getElementById('notif-list').innerHTML = `<div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Loading...</div>`;
-  google.script.run.withSuccessHandler(data => {
-    if (data.error) { toast(data.error,'error'); return; }
-    _notifData = data;
-    renderNotifications();
-  }).getNotifications();
-}
-
 const NOTIF_ICONS = { Critical:'fa-triangle-exclamation', Due:'fa-calendar-day', Insight:'fa-lightbulb', Milestone:'fa-trophy', Recurring:'fa-arrows-rotate', Goal:'fa-bullseye', Financial:'fa-coins', Asset:'fa-chart-line', Budget:'fa-scale-balanced', System:'fa-gear' };
 const ACTIVITY_ICONS = { asset:'fa-chart-line', wallet:'fa-wallet', transaction:'fa-receipt', allocation:'fa-layer-group', goal:'fa-bullseye', recurring:'fa-arrows-rotate', budget:'fa-scale-balanced' };
 const ACTIVITY_FILTERS = [
@@ -266,24 +257,6 @@ function renderNotifications() {
       </div>
     </div>`).join('');
 }
-
-function markRead(id) {
-  google.script.run.withSuccessHandler(r => { if(r.success) loadNotificationsPage(); }).markNotificationRead(id);
-}
-function markAllNotifRead() {
-  google.script.run.withSuccessHandler(r => { if(r.success){ toast('All marked read','success'); loadNotificationsPage(); _dashData=null;} }).markAllRead();
-}
-function removeNotif(id) {
-  google.script.run.withSuccessHandler(r => { if(r.success) loadNotificationsPage(); }).deleteNotification(id);
-}
-function genSmartNotifs() {
-  toast('Scanning portfolio...','info');
-  google.script.run.withSuccessHandler(r => {
-    if (r.success) { toast(`${r.created} unread alert(s) found`,'success'); loadNotificationsPage(); }
-    else toast(r.message||'Failed','error');
-  }).generateSmartNotifications();
-}
-
 async function loadNotificationsPage() {
   document.getElementById('notif-list').innerHTML = `<div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Loading...</div>`;
   const [data, activity] = await Promise.all([

@@ -14,19 +14,6 @@ const DOC_ICONS = {
   Statement:'fa-file-lines',
   General:'fa-file'
 };
-
-async function loadDocumentsPage() {
-  const grid = document.getElementById('docs-grid');
-  if (grid) grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;"><i class="fa-solid fa-spinner fa-spin"></i>Loading documents...</div>`;
-  try {
-    _docsData = await window.wealthData.getDocuments();
-    syncDocumentCategoryFilter();
-    renderDocuments();
-  } catch (error) {
-    if (grid) grid.innerHTML = emptyStateHTML('fa-triangle-exclamation', 'Unable to load documents', error && error.message ? error.message : 'Please try again.', '', 'grid-column:1/-1;');
-  }
-}
-
 function titleFromEntityType(type) {
   const labels = { asset: 'Asset', wallet: 'Wallet', goal: 'Goal', general: 'General' };
   return labels[type] || 'General';
@@ -131,42 +118,6 @@ function updateDocumentEntitySelect() {
     select.innerHTML = '';
   }
 }
-
-async function uploadDocFn() {
-  const file = document.getElementById('doc-file').files[0];
-  const entityType = document.getElementById('doc-entity-type').value;
-  const entityId = entityType === 'general' ? '' : document.getElementById('doc-entity-id').value;
-  const title = document.getElementById('doc-title').value.trim() || (file ? file.name : '');
-  const payload = {
-    title,
-    category: document.getElementById('doc-type').value,
-    linkedEntityType: entityType,
-    linkedEntityId: entityId,
-    notes: document.getElementById('doc-notes').value
-  };
-  if (!file) return toast('Choose a file to upload', 'error');
-  if (!payload.title) return toast('Document title is required', 'error');
-  if (entityType !== 'general' && !entityId) return toast(`Select a ${titleFromEntityType(entityType).toLowerCase()} to link`, 'error');
-
-  const btn = document.getElementById('upload-doc-btn');
-  btn.disabled = true;
-  btn.textContent = 'Uploading...';
-  try {
-    const result = await window.wealthData.uploadDocument(file, payload);
-    btn.disabled = false;
-    btn.textContent = 'Upload';
-    if (result.success) {
-      toast('Document uploaded', 'success');
-      closeModal('modal-upload-doc');
-      await loadDocumentsPage();
-    }
-  } catch (error) {
-    btn.disabled = false;
-    btn.textContent = 'Upload';
-    toast(error && error.message ? error.message : 'Upload failed', 'error');
-  }
-}
-
 async function viewDocument(id) {
   try {
     const result = await window.wealthData.getDocumentUrl(id, false);
@@ -190,20 +141,6 @@ async function downloadDocument(id) {
     toast(error && error.message ? error.message : 'Unable to download document', 'error');
   }
 }
-
-async function removeDoc(id) {
-  if (!confirm('Delete this document?')) return;
-  try {
-    const result = await window.wealthData.deleteDocument(id);
-    if (result.success) {
-      toast('Document deleted', 'success');
-      await loadDocumentsPage();
-    }
-  } catch (error) {
-    toast(error && error.message ? error.message : 'Delete failed', 'error');
-  }
-}
-
 async function loadDocumentsPage() {
   const grid = document.getElementById('docs-grid');
   if (grid) grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;"><i class="fa-solid fa-spinner fa-spin"></i>Loading documents...</div>`;

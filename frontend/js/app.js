@@ -4,99 +4,6 @@ let _userId = "", _userName = "", _theme = "dark", _sidebarCollapsed = false, _a
 /* ════ AUTH ════ */
 document.getElementById('inp-email').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin();});
 document.getElementById('inp-pass').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin();});
-document.getElementById('inp-name').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin();});
-
-function toggleAuthMode(event){
-  if(event) event.preventDefault();
-  _authMode = _authMode === 'login' ? 'signup' : 'login';
-  const signup = _authMode === 'signup';
-  document.getElementById('auth-name-group').style.display = signup ? 'block' : 'none';
-  document.getElementById('auth-subtitle').textContent = signup ? 'Create your Wealth OS account' : 'Sign in to your wealth dashboard';
-  document.getElementById('btn-login').textContent = signup ? 'Create Account' : 'Sign In';
-  document.getElementById('btn-auth-toggle').textContent = signup ? 'Back To Sign In' : 'Create Account';
-  hideErr('err-auth');
-}
-
-async function doLogin(){
-  const email = document.getElementById('inp-email').value.trim();
-  const pass = document.getElementById('inp-pass').value;
-  const fullName = document.getElementById('inp-name').value.trim();
-  if(!email) return showErr('err-auth','Enter your email');
-  if(!pass) return showErr('err-auth','Enter your password');
-  if(_authMode === 'signup' && !fullName) return showErr('err-auth','Enter your full name');
-
-  const btn = document.getElementById('btn-login');
-  const defaultText = _authMode === 'signup' ? 'Create Account' : 'Sign In';
-  btn.disabled = true;
-  btn.innerHTML = _authMode === 'signup' ? '<span class="spinner"></span>Creating account...' : '<span class="spinner"></span>Signing in...';
-
-  try {
-    if(_authMode === 'signup') {
-      const signup = await window.wealthSupabase.signUp(email, pass, fullName);
-      if(!signup.session) {
-        btn.disabled = false;
-        btn.textContent = defaultText;
-        showErr('err-auth','Account created. Confirm your email if required, then sign in.');
-        if(_authMode === 'signup') toggleAuthMode();
-        return;
-      }
-    } else {
-      await window.wealthSupabase.signIn(email, pass);
-    }
-
-    const profile = await window.wealthSupabase.getCurrentProfile(true);
-    btn.disabled = false;
-    btn.textContent = defaultText;
-    clearAuthForm();
-    hideErr('err-auth');
-    bootApp(profile);
-  } catch(error) {
-    btn.disabled = false;
-    btn.textContent = defaultText;
-    showErr('err-auth', error && error.message ? error.message : 'Authentication failed');
-  }
-}
-
-function clearAuthForm(){
-  ['inp-name','inp-email','inp-pass'].forEach(id => {
-    const el = document.getElementById(id);
-    if(el) el.value = '';
-  });
-}
-
-function showLoggedOutState(){
-  document.getElementById('app-wrapper').classList.remove('show');
-  document.getElementById('auth-wrapper').style.display='flex';
-}
-
-function showErr(id,msg){const e=document.getElementById(id);e.textContent=msg;e.style.display='block';}
-function hideErr(id){const e=document.getElementById(id);if(e)e.style.display='none';}
-
-/* ════ BOOT APP ════ */
-function bootApp(profile){
-  if(profile){
-    _userId = profile.id;
-    _userName = profile.full_name || 'User';
-    _theme = profile.theme || 'dark';
-    sessionStorage.setItem('wos_uid',_userId);
-    sessionStorage.setItem('wos_name',_userName);
-    sessionStorage.setItem('wos_theme',_theme);
-  } else {
-    _userId=sessionStorage.getItem('wos_uid')||_userId;
-    _userName=sessionStorage.getItem('wos_name')||_userName;
-    _theme=sessionStorage.getItem('wos_theme')||'dark';
-  }
-  document.getElementById('auth-wrapper').style.display='none';
-  document.getElementById('app-wrapper').classList.add('show');
-  document.getElementById('user-name-display').textContent=_userName;
-  document.getElementById('user-avatar').textContent=(_userName||'U')[0].toUpperCase();
-  applyTheme(_theme);
-  updateTopbarDate();
-  checkMobile();
-  showPage('dashboard');
-}
-
-/* ════ THEME ════ */
 function updateThemeControl(t){
   const icon = document.getElementById('settings-theme-icon');
   const label = document.getElementById('settings-theme-label');
@@ -109,12 +16,6 @@ function applyTheme(t){
   updateThemeControl(t);
   sessionStorage.setItem('wos_theme',t);
 }
-function toggleTheme(){
-  const next=_theme==='dark'?'light':'dark';
-  applyTheme(next);
-  if(_userId) window.wealthData.saveTheme(next).catch(()=>toast('Theme sync failed','error'));
-}
-
 /* ════ SIDEBAR ════ */
 function toggleSidebar(){
   _sidebarCollapsed=!_sidebarCollapsed;
@@ -201,34 +102,9 @@ function updateTopbarDate(){
 }
 
 /* ════ LOGOUT ════ */
-function doLogout(){
-  window.wealthSupabase.signOut().catch(()=>null);
-  sessionStorage.clear();
-  _userId = "";
-  _userName = "";
-  _theme = "dark";
-  clearAuthForm();
-  hideErr('err-auth');
-  showLoggedOutState();
-  toast('Logged out','info');
-}
-
 /* ════ DASHBOARD ════ */
 let _dashData = null;
-let _chartAlloc = null, _chartTrend = null, _chartIncExp = null;
-
-async function loadDashboard() {
-  try {
-    const data = await window.wealthData.getDashboardData();
-    if (data.error) { toast('Dashboard error: ' + data.error, 'error'); return; }
-    _dashData = data;
-    renderDashboard(data);
-  } catch (error) {
-    toast(error && error.message ? error.message : 'Failed to load dashboard', 'error');
-  }
-}
-
-function renderDashboard(d) {
+let _chartAlloc = null, _chartTrend = null, _chartIncExp = null;function renderDashboard(d) {
   
   const kpi = d.kpi;
 
@@ -621,52 +497,7 @@ function syncWalletCacheFromDashboard(wallets) {
     currency: 'BDT'
   }));
   populateWalletSelects();
-}
-
-function renderWalletSummaryListItem(wallet) {
-  const countText = wallet.custodyAssetCount ? `${wallet.custodyAssetCount} held asset${wallet.custodyAssetCount > 1 ? 's' : ''}` : 'No held assets';
-  return `
-    <button class="wallet-item wallet-item-button" onclick="openWalletDetail('${wallet.id}')">
-      <div class="wallet-icon">${W_ICONS[wallet.type] || '💳'}</div>
-      <div class="wallet-info">
-        <div class="wallet-name">${wallet.name}</div>
-        <div class="wallet-type">${wallet.type} · ${countText}</div>
-        <div class="wallet-type">Invested ${fmtCurrency(wallet.custodyCostBasis || 0)} · Market ${fmtCurrency(wallet.custodyCurrentValue || 0)} · Exposure ${fmtCurrency(wallet.totalEconomicValue || 0)}</div>
-      </div>
-      <div class="wallet-bal">৳ ${fmt(wallet.totalEconomicValue || 0)}</div>
-    </button>`;
-}
-
-function renderWalletSummaryCard(wallet) {
-  const countText = wallet.custodyAssetCount ? `${wallet.custodyAssetCount} held asset${wallet.custodyAssetCount > 1 ? 's' : ''}` : 'No held assets';
-  return `
-    <button class="wallet-card wallet-card-button" onclick="openWalletDetail('${wallet.id}')">
-      <div class="wallet-card-icon">${W_ICONS[wallet.type] || '💳'}</div>
-      <div class="wallet-card-name">${wallet.name}</div>
-      <div class="wallet-card-type">${wallet.type} · ${countText}</div>
-      <div class="wallet-card-type">Invested ${fmtCurrency(wallet.custodyCostBasis || 0)} · Market ${fmtCurrency(wallet.custodyCurrentValue || 0)}</div>
-      <div class="wallet-card-balance">৳ ${fmt(wallet.totalEconomicValue || 0)}</div>
-    </button>`;
-}
-
-function renderWalletActivityItem(activity) {
-  const directionClass = activity.direction === 'incoming' ? 'income' : 'expense';
-  const directionColor = activity.direction === 'incoming' ? '#22C55E' : '#EF4444';
-  const meta = [activity.date, activity.type];
-  if (activity.assetName) meta.push(activity.assetName);
-  if (activity.counterpartyWalletName) meta.push(activity.counterpartyWalletName);
-  return `
-    <div class="txn-item">
-      <div class="txn-dot" style="background:${directionColor}"></div>
-      <div class="txn-info">
-        <div class="txn-desc">${activity.description || activity.type}</div>
-        <div class="txn-date">${meta.join(' · ')}</div>
-      </div>
-      <div class="txn-amount ${directionClass}">৳ ${fmt(activity.amount || 0)}</div>
-    </div>`;
-}
-
-async function openWalletDetail(walletId) {
+}async function openWalletDetail(walletId) {
   document.getElementById('wallet-detail-title').textContent = 'Loading...';
   document.getElementById('wallet-detail-body').innerHTML = `<div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Loading...</div>`;
   openModal('modal-wallet-detail');
@@ -680,83 +511,7 @@ async function openWalletDetail(walletId) {
   } catch (error) {
     toast(error && error.message ? error.message : 'Failed to load wallet detail', 'error');
   }
-}
-
-function renderWalletDetail(detail) {
-  const summary = detail.summary || {};
-  const metrics = detail.metrics || {};
-  const heldAssets = detail.heldAssets || [];
-  const fundingActivity = detail.fundingActivity || [];
-
-  document.getElementById('wallet-detail-title').textContent = summary.name || 'Wallet Detail';
-  document.getElementById('wallet-detail-body').innerHTML = `
-    <div class="wallet-detail-section">
-      <div class="wallet-detail-head">
-        <div>
-          <div class="wallet-detail-kicker">Wallet Summary</div>
-          <div class="wallet-detail-name">${summary.name || '—'}</div>
-          <div class="wallet-detail-type">${summary.type || '—'}</div>
-        </div>
-        <div class="wallet-detail-exposure">৳ ${fmt(summary.totalExposure || 0)}</div>
-      </div>
-      <div class="wallet-detail-summary-grid">
-        <div class="wallet-detail-summary-card">
-          <div class="wallet-detail-summary-label">Cash Balance</div>
-          <div class="wallet-detail-summary-value">৳ ${fmt(summary.cashBalance || 0)}</div>
-        </div>
-        <div class="wallet-detail-summary-card">
-          <div class="wallet-detail-summary-label">Held Asset Value</div>
-          <div class="wallet-detail-summary-value">৳ ${fmt(summary.heldAssetValue || 0)}</div>
-        </div>
-        <div class="wallet-detail-summary-card">
-          <div class="wallet-detail-summary-label">Total Exposure</div>
-          <div class="wallet-detail-summary-value">৳ ${fmt(summary.totalExposure || 0)}</div>
-        </div>
-      </div>
-    </div>
-    <div class="wallet-detail-section">
-      <div class="panel-header"><span class="panel-title">Metrics</span></div>
-      <div class="wallet-detail-metrics-grid">
-        <div class="wallet-detail-metric-card">
-          <div class="wallet-detail-metric-value">${metrics.heldAssetCount || 0}</div>
-          <div class="wallet-detail-metric-label">Held Assets</div>
-        </div>
-        <div class="wallet-detail-metric-card">
-          <div class="wallet-detail-metric-value">৳ ${fmt(metrics.totalInvestedAmount || 0)}</div>
-          <div class="wallet-detail-metric-label">Total Invested</div>
-        </div>
-        <div class="wallet-detail-metric-card">
-          <div class="wallet-detail-metric-value">৳ ${fmt(metrics.currentMarketValue || 0)}</div>
-          <div class="wallet-detail-metric-label">Current Market Value</div>
-        </div>
-        <div class="wallet-detail-metric-card">
-          <div class="wallet-detail-metric-value" style="color:${Number(metrics.unrealizedProfitLoss || 0) >= 0 ? '#22C55E' : '#EF4444'}">৳ ${fmt(metrics.unrealizedProfitLoss || 0)}</div>
-          <div class="wallet-detail-metric-label">Unrealized P/L</div>
-        </div>
-      </div>
-    </div>
-    <div class="wallet-detail-section">
-      <div class="panel-header"><span class="panel-title">Custody Holdings</span></div>
-      <div class="wallet-holding-list">
-        ${heldAssets.length ? heldAssets.map(asset => `
-          <div class="wallet-holding-item">
-            <div class="wallet-holding-main">
-              <div class="wallet-holding-name">${asset.name}</div>
-              <div class="wallet-holding-meta">${asset.assetType} · ${String(asset.acquisitionMode || 'imported').replace('_', ' ')}</div>
-            </div>
-            <div class="wallet-holding-value">৳ ${fmt(asset.currentValue || 0)}</div>
-          </div>`).join('') : emptyStateHTML('fa-box-open', 'No custody holdings', 'No active assets are currently linked to this wallet as a custody location.')}
-      </div>
-    </div>
-    <div class="wallet-detail-section">
-      <div class="panel-header"><span class="panel-title">Funding Activity</span></div>
-      <div class="wallet-activity-list">
-        ${fundingActivity.length ? fundingActivity.map(renderWalletActivityItem).join('') : emptyStateHTML('fa-clock-rotate-left', 'No funding activity yet', 'Deposits, withdrawals, transfers, asset purchases, and asset sales will appear here.')}
-      </div>
-    </div>`;
-}
-
-function renderWalletSummaryListItem(wallet) {
+}function renderWalletSummaryListItem(wallet) {
   const countText = wallet.custodyAssetCount ? `${wallet.custodyAssetCount} held asset${wallet.custodyAssetCount > 1 ? 's' : ''}` : 'No held assets';
   return `
     <button class="wallet-item wallet-item-button" onclick="openWalletDetail('${wallet.id}')">
@@ -943,27 +698,7 @@ async function initAuthSession(){
 }
 
 /* ════ ASSETS PAGE ════ */
-let _assetsData = [], _categories = [], _wallets = [], _activeAssetCat = '';
-async function loadAssetsPage() {
-  try {
-    await ensureAssetFormReady();
-    renderAssetFilters();
-    await loadAssetsList();
-  } catch (error) {
-    toast(error && error.message ? error.message : 'Failed to load assets', 'error');
-  }
-}
-
-async function loadWalletsForSelects() {
-  try {
-    _wallets = await window.wealthData.getWallets();
-    populateWalletSelects();
-  } catch (error) {
-    toast(error && error.message ? error.message : 'Failed to load wallets', 'error');
-  }
-}
-
-function renderAssetFilters() {
+let _assetsData = [], _categories = [], _wallets = [], _activeAssetCat = '';function renderAssetFilters() {
   const html = ['<div class="chip active" onclick="filterAssetCat(\'\',this)">All</div>']
     .concat(_categories.map(c => `<div class="chip" onclick="filterAssetCat('${c.id}',this)">${c.icon} ${c.name}</div>`));
   document.getElementById('asset-cat-filters').innerHTML = html.join('');
@@ -973,21 +708,7 @@ function filterAssetCat(catId, el) {
   document.querySelectorAll('#asset-cat-filters .chip').forEach(c => c.classList.remove('active'));
   el.classList.add('active');
   renderAssets();
-}
-
-async function loadAssetsList() {
-  document.getElementById('assets-grid').innerHTML = `<div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Loading...</div>`;
-  try {
-    const data = await window.wealthData.getAssets();
-    if (data.error) { toast(data.error,'error'); return; }
-    _assetsData = data;
-    renderAssets();
-  } catch (error) {
-    toast(error && error.message ? error.message : 'Failed to load assets', 'error');
-  }
-}
-
-function renderAssets() {
+}function renderAssets() {
   let list = _assetsData.filter(a => a.status !== 'Archived');
   if (_activeAssetCat) list = list.filter(a => a.categoryId === _activeAssetCat);
   if (!list.length) {
@@ -1012,22 +733,7 @@ function renderAssets() {
       </div>
       <span class="asset-status-badge status-${a.status}">${a.status}</span>
     </div>`).join('');
-}
-
-async function toggleFav(id, el) {
-  try {
-    const r = await window.wealthData.toggleFavorite(id);
-    if (r.success) {
-      el.classList.toggle('active', r.favorite);
-      el.querySelector('i').className = `fa-${r.favorite?'solid':'regular'} fa-star`;
-      const a = _assetsData.find(x=>x.id===id); if(a) a.favorite = r.favorite;
-    }
-  } catch (error) {
-    toast(error && error.message ? error.message : 'Failed', 'error');
-  }
-}
-
-function populateAssetCategorySelect() {
+}function populateAssetCategorySelect() {
   document.getElementById('asset-category').innerHTML =
     _categories.map(c => `<option value="${c.id}">${c.icon} ${c.name}</option>`).join('');
 }
@@ -1580,45 +1286,7 @@ async function saveAsset() {
   }
 }
 /* ════ TRANSACTIONS PAGE ════ */
-let _txnTypes = [];
-function loadTransactionsPage() {
-  google.script.run.withSuccessHandler(types => {
-    _txnTypes = types;
-    document.getElementById('txn-type-filter').innerHTML =
-      '<option value="">All Types</option>' + types.map(t=>`<option value="${t}">${t}</option>`).join('');
-    document.getElementById('txn-type').innerHTML = types.map(t=>`<option value="${t}">${t}</option>`).join('');
-  }).getTransactionTypes();
-  if (!_categories.length) {
-    google.script.run.withSuccessHandler(cats => { _categories = cats; }).getCategories();
-  }
-  if (!_wallets.length) loadWalletsForSelects();
-  if (!_assetsData.length) {
-    google.script.run.withSuccessHandler(d => {
-      _assetsData = d;
-      document.getElementById('txn-asset').innerHTML = '<option value="">— None —</option>' +
-        d.filter(a=>a.status!=='Archived').map(a=>`<option value="${a.id}">${a.name}</option>`).join('');
-    }).getAssets();
-  } else {
-    document.getElementById('txn-asset').innerHTML = '<option value="">— None —</option>' +
-      _assetsData.filter(a=>a.status!=='Archived').map(a=>`<option value="${a.id}">${a.name}</option>`).join('');
-  }
-
-  loadTransactionsList();
-}
-
-function loadTransactionsList() {
-  const filters = {
-    type: document.getElementById('txn-type-filter').value,
-    search: document.getElementById('txn-search').value
-  };
-  document.getElementById('txn-table-body').innerHTML = `<tr><td colspan="7" class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Loading...</td></tr>`;
-  google.script.run.withSuccessHandler(data => {
-    if (data.error) { toast(data.error,'error'); return; }
-    renderTransactions(data);
-  }).getTransactions(filters);
-}
-
-const INCOME_TYPES = ['Deposit','Income','Dividend','Interest','Profit','Asset Sale','Sell','Bonus Share'];
+let _txnTypes = [];const INCOME_TYPES = ['Deposit','Income','Dividend','Interest','Profit','Asset Sale','Sell','Bonus Share'];
 function renderTransactions(list) {
   if (!list.length) {
     document.getElementById('txn-table-body').innerHTML = `<tr><td colspan="7">${emptyStateHTML('fa-receipt', 'No transactions yet', 'Transactions connect wallets, assets, income, and transfers.', '<button class="btn-primary btn-sm" onclick="openTxnForm()"><i class="fa-solid fa-plus"></i> Add Transaction</button><button class="btn-secondary btn-sm" onclick="openModal(\'modal-add-wallet\')"><i class="fa-solid fa-wallet"></i> Add Wallet</button>')}</td></tr>`;
@@ -1649,125 +1317,11 @@ function renderTransactions(list) {
     }, 80);
   }
 }
-
-function removeTxn(id) {
-  if (!confirm('Delete this transaction? This will also reverse the wallet balance.')) return;
-  google.script.run.withSuccessHandler(r => {
-    if (r.success) { toast('Deleted','success'); loadTransactionsList(); _dashData = null; }
-    else toast(r.message||'Failed','error');
-  }).deleteTransaction(id);
-}
-
 document.getElementById('txn-type') && document.getElementById('txn-type').addEventListener('change', function() {
   document.getElementById('txn-to-wallet-group').style.display = this.value === 'Transfer' ? 'block' : 'none';
 });
-
-function openTxnForm() {
-  if (!_wallets.length) {
-    toast('Create a wallet before recording transactions','info');
-    openModal('modal-add-wallet');
-    return;
-  }
-  document.getElementById('txn-date').value = new Date().toISOString().split('T')[0];
-  document.getElementById('txn-amount').value = '';
-  document.getElementById('txn-fee').value = 0;
-  document.getElementById('txn-tax').value = 0;
-  document.getElementById('txn-desc').value = '';
-  document.getElementById('txn-asset').value = '';
-  if (_wallets.length) document.getElementById('txn-wallet').value = _wallets[0].id;
-  openModal('modal-add-txn');
-}
-
-function saveTransaction() {
-  const payload = {
-    transactionDate: document.getElementById('txn-date').value,
-    assetId: document.getElementById('txn-asset').value,
-    walletId: document.getElementById('txn-wallet').value,
-    toWalletId: document.getElementById('txn-to-wallet').value,
-    transactionType: document.getElementById('txn-type').value,
-    amount: document.getElementById('txn-amount').value || 0,
-    fee: document.getElementById('txn-fee').value || 0,
-    tax: document.getElementById('txn-tax').value || 0,
-    description: document.getElementById('txn-desc').value
-  };
-  if (!payload.amount || payload.amount <= 0) return toast('Enter a valid amount','error');
-  if (!_wallets.length || !payload.walletId) return toast('Create a wallet before recording transactions','error');
-
-  const btn = document.getElementById('save-txn-btn');
-  btn.disabled = true; btn.textContent = 'Saving...';
-  google.script.run.withSuccessHandler(r => {
-    btn.disabled = false; btn.textContent = 'Save Transaction';
-    if (r.success) {
-      toast('Transaction saved','success');
-      closeModal('modal-add-txn');
-      loadTransactionsList();
-      _dashData = null;
-    } else toast(r.message||'Failed','error');
-  }).withFailureHandler(()=>{btn.disabled=false;btn.textContent='Save Transaction';toast('Error','error');}).addTransaction(payload);
-}
-
-/* ════ WALLETS PAGE ════ */
-function loadWalletsPage() {
-  document.getElementById('wallets-grid').innerHTML = `<div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Loading...</div>`;
-  google.script.run.withSuccessHandler(data => {
-    if (data.error) { toast(data.error,'error'); return; }
-    renderWallets(data);
-    loadWalletsForSelects();
-  }).getWalletsDetailed();
-}
-
-const W_ICONS = { Cash:'💵', Bank:'🏦', Broker:'📊', MFS:'📱' };
-function renderWallets(list) {
-  if (!list.length) {
-    document.getElementById('wallets-grid').innerHTML = emptyStateHTML('fa-wallet', 'Create your first wallet', 'Add a bank, cash, MFS, or broker wallet before recording assets and transactions.', '<button class="btn-primary btn-sm" onclick="openModal(\'modal-add-wallet\')"><i class="fa-solid fa-plus"></i> Add Wallet</button>', 'grid-column:1/-1;');
-    return;
-  }
-  document.getElementById('wallets-grid').innerHTML = list.map(w => `
-    <div class="wallet-card">
-      <div class="wallet-card-icon">${W_ICONS[w.type]||'💳'}</div>
-      <div class="wallet-card-name">${w.name}</div>
-      <div class="wallet-card-type">Cash: ৳ ${fmt(w.cashBalance || w.balance)}</div>
-      <div class="wallet-card-type">${w.custodyAssetCount ? `${w.custodyAssetCount} held asset${w.custodyAssetCount > 1 ? 's' : ''} · Held ৳ ${fmt(w.custodyCurrentValue)} · Total ৳ ${fmt(w.totalEconomicValue)}` : `Held ৳ 0 · Total ৳ ${fmt(w.totalEconomicValue || w.balance)}`}</div>
-      <div class="wallet-card-type">${w.type} · ${w.currency}</div>
-      <div class="wallet-card-balance">৳ ${fmt(w.balance)}</div>
-      <div class="wallet-flows">
-        <span class="wallet-flow-in">▲ ৳${fmt(w.inFlow)}</span>
-        <span class="wallet-flow-out">▼ ৳${fmt(w.outFlow)}</span>
-      </div>
-    </div>`).join('');
-}
-
-function saveWallet() {
-  const payload = {
-    name: document.getElementById('wallet-name').value.trim(),
-    type: document.getElementById('wallet-type').value,
-    balance: document.getElementById('wallet-balance').value || 0,
-    notes: document.getElementById('wallet-notes').value
-  };
-  if (!payload.name) return toast('Wallet name required','error');
-  google.script.run.withSuccessHandler(r => {
-    if (r.success) {
-      toast('Wallet added','success');
-      closeModal('modal-add-wallet');
-      ['wallet-name','wallet-balance','wallet-notes'].forEach(id=>document.getElementById(id).value='');
-      loadWalletsPage();
-      _dashData = null;
-    } else toast(r.message||'Failed','error');
-  }).addWallet(payload);
-}
-
-/* ════ GOALS PAGE ════ */
-let _goalsData = [];
-function loadGoalsPage() {
-  document.getElementById('goals-page-grid').innerHTML = `<div class="empty-state" style="grid-column:1/-1;"><i class="fa-solid fa-spinner fa-spin"></i>Loading...</div>`;
-  google.script.run.withSuccessHandler(data => {
-    if (data.error) { toast(data.error,'error'); return; }
-    _goalsData = data;
-    renderGoalsPage();
-  }).getGoals();
-}
-
-function renderGoalsPage() {
+/* WALLETS PAGE */
+let _goalsData = [];function renderGoalsPage() {
   if (!_goalsData.length) {
     document.getElementById('goals-page-grid').innerHTML = emptyStateHTML('fa-bullseye', 'Set your first goal', 'Goals help connect your portfolio to specific outcomes.', '<button class="btn-primary btn-sm" onclick="openGoalForm(\'\')"><i class="fa-solid fa-plus"></i> Add Goal</button>', 'grid-column:1/-1;');
     return;
@@ -1787,18 +1341,7 @@ function renderGoalsPage() {
         <button class="btn-secondary" onclick="openGoalForm('${g.id}')"><i class="fa-solid fa-pen"></i> Edit</button>
       </div>
     </div>`).join('');
-}
-
-function quickAddToGoal(goalId) {
-  const amt = prompt('Add amount to this goal (৳):');
-  if (!amt || isNaN(amt) || amt<=0) return;
-  google.script.run.withSuccessHandler(r => {
-    if (r.success) { toast('Goal updated','success'); loadGoalsPage(); }
-    else toast('Failed','error');
-  }).addToGoal(goalId, amt);
-}
-
-function openGoalForm(goalId) {
+}function openGoalForm(goalId) {
   document.getElementById('goal-modal-title').textContent = goalId ? 'Edit Goal' : 'Add Goal';
   document.getElementById('goal-id').value = goalId || '';
   if (goalId) {
@@ -1821,32 +1364,7 @@ function openGoalForm(goalId) {
     document.getElementById('goal-date').value = d.toISOString().split('T')[0];
   }
   openModal('modal-add-goal');
-}
-
-function saveGoal() {
-  const id = document.getElementById('goal-id').value;
-  const payload = {
-    id: id,
-    name: document.getElementById('goal-name').value.trim(),
-    target: document.getElementById('goal-target').value || 0,
-    current: document.getElementById('goal-current').value || 0,
-    targetDate: document.getElementById('goal-date').value,
-    priority: document.getElementById('goal-priority').value,
-    notes: document.getElementById('goal-notes').value
-  };
-  if (!payload.name) return toast('Goal name required','error');
-  const fn = id ? 'updateGoal' : 'addGoal';
-  google.script.run.withSuccessHandler(r => {
-    if (r.success) {
-      toast(id?'Goal updated':'Goal added','success');
-      closeModal('modal-add-goal');
-      loadGoalsPage();
-      _dashData = null;
-    } else toast(r.message||'Failed','error');
-  })[fn](payload);
-}
-
-/* ════ BUDGET PAGE ════ */
+}/* ════ BUDGET PAGE ════ */
 let _budgetPeriodType = 'monthly';
 let _budgetTracking = [];
 let _budgetSummary = null;
@@ -2176,61 +1694,7 @@ async function archiveBudget(lineId) {
   }
 }
 
-/* ════ RECURRING PAGE ════ */
-function loadRecurringPage() {
-  const target = document.getElementById('rules-list');
-  if (target) target.innerHTML = `<div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Loading recurring rules...</div>`;
-}
-
-function renderRules(list) {
-  if (!list.length) {
-    document.getElementById('rules-table-body').innerHTML = `<tr><td colspan="8" class="empty-state"><i class="fa-solid fa-arrows-rotate"></i>No recurring rules yet.</td></tr>`;
-    return;
-  }
-  document.getElementById('rules-table-body').innerHTML = list.map(r => `
-    <tr>
-      <td>${r.name}</td>
-      <td><span class="txn-type-badge">${r.type}</span></td>
-      <td>৳${fmt(r.amount)}</td>
-      <td>${r.frequency}</td>
-      <td>${r.nextRunDate ? new Date(r.nextRunDate).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}) : '—'}</td>
-      <td>${r.autoConfirm ? '🤖 Auto-Confirm' : '👁 Approval'}</td>
-      <td><span class="status-toggle ${r.status==='Active'?'active':'inactive'}" onclick="toggleRule('${r.id}',this)"></span></td>
-      <td><button class="row-action-btn" onclick="removeRule('${r.id}')"><i class="fa-solid fa-trash"></i></button></td>
-    </tr>`).join('');
-}
-
-function toggleRule(id, el) {
-  toast('Loading recurring rule actions...', 'info');
-}
-
-function removeRule(id) {
-  toast('Loading recurring rule actions...', 'info');
-}
-
-function openRuleForm() {
-  openModal('modal-add-rule');
-}
-
-function saveRule() {
-  toast('Loading recurring rule actions...', 'info');
-}
-
-function runAutomationNow() {
-  toast('Use Run Once on an individual recurring rule for now.', 'info');
-}
-
 /* ════ ASSET DETAIL MODAL ════ */
-function openAssetDetail(assetId) {
-  document.getElementById('ad-title').textContent = 'Loading...';
-  document.getElementById('ad-body').innerHTML = `<div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Loading...</div>`;
-  openModal('modal-asset-detail');
-  google.script.run.withSuccessHandler(d => {
-    if (d.error) { toast(d.error,'error'); return; }
-    renderAssetDetail(d);
-  }).getAssetDetail(assetId);
-}
-
 function renderAssetDetail(d) {
   const a = d.asset;
   document.getElementById('ad-title').textContent = a.name;
@@ -2302,13 +1766,7 @@ function adTab(el, name) {
   document.querySelectorAll('.ad-tab-content').forEach(t=>t.classList.remove('active'));
   el.classList.add('active');
   document.getElementById('ad-'+name).classList.add('active');
-}
-
-function addAssetNoteFn(assetId) {
-  showComingSoon('assetNotes');
-}
-
-/* ════ REPORTS PAGE ════ */
+}/* ════ REPORTS PAGE ════ */
 function loadReportsPage() {
   const monthSel = document.getElementById('report-month');
   const yearSel = document.getElementById('report-year');
@@ -2321,59 +1779,6 @@ function loadReportsPage() {
   }
   loadMonthlyReport();
 }
-
-function loadMonthlyReport() {
-  const month = document.getElementById('report-month').value;
-  const year = document.getElementById('report-year').value;
-  document.getElementById('report-content').innerHTML = `<div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Generating...</div>`;
-  google.script.run.withSuccessHandler(r => {
-    if (r.error) { toast(r.error,'error'); return; }
-    renderReport(r);
-  }).generateMonthlyReport(year, month);
-}
-
-function renderReport(r) {
-  document.getElementById('report-content').innerHTML = `
-    <div class="report-hero">
-      <div style="font-size:13px;opacity:.8;">${r.period} Report</div>
-      <div style="font-size:32px;font-weight:800;margin-top:6px;">৳ ${fmt(r.netWorth)}</div>
-      <div style="font-size:13px;opacity:.8;">Current net worth snapshot</div>
-    </div>
-    <div class="report-stat-grid">
-      <div class="report-stat"><div class="report-stat-val" style="color:#22C55E;">৳${fmt(r.income)}</div><div class="report-stat-label">Income</div></div>
-      <div class="report-stat"><div class="report-stat-val" style="color:#EF4444;">৳${fmt(r.expense)}</div><div class="report-stat-label">Expenses</div></div>
-      <div class="report-stat"><div class="report-stat-val" style="color:${r.profit>=0?'#22C55E':'#EF4444'}">৳${fmt(r.profit)}</div><div class="report-stat-label">Net Profit</div></div>
-      <div class="report-stat"><div class="report-stat-val">৳${fmt(r.passiveIncome)}</div><div class="report-stat-label">Passive Income</div></div>
-    </div>
-    <div class="dash-row">
-      <div class="card-panel">
-        <div class="panel-header"><span class="panel-title">🏆 Top Asset Activity</span></div>
-        ${r.topAssets.length ? r.topAssets.map(a=>`<div class="report-list-item"><span>${a.name}</span><span style="color:${a.net>=0?'#22C55E':'#EF4444'}">৳${fmt(a.net)}</span></div>`).join('') : '<div class="empty-state">No activity</div>'}
-      </div>
-      <div class="card-panel">
-        <div class="panel-header"><span class="panel-title">Goal Progress</span></div>
-        ${r.goals.length ? r.goals.map(g=>`<div class="report-list-item"><span>${g.name}</span><span>${g.pct}%</span></div>`).join('') : '<div class="empty-state">No goals</div>'}
-      </div>
-    </div>
-    <div class="dash-row">
-      <div class="card-panel">
-        <div class="panel-header"><span class="panel-title">Broker Exposure</span></div>
-        ${r.brokerExposure && r.brokerExposure.length ? r.brokerExposure.map(w=>`<div class="report-list-item"><span>${w.name}</span><span>Cash ${fmtCurrency(w.cashBalance)} · Held ${fmtCurrency(w.custodyCurrentValue)}</span></div>`).join('') : '<div class="empty-state">No broker or custody exposure yet</div>'}
-      </div>
-      <div class="card-panel">
-        <div class="panel-header"><span class="panel-title">Custody Holdings</span></div>
-        ${r.custodyWallets && r.custodyWallets.length ? r.custodyWallets.map(w=>`<div class="report-list-item"><span>${w.name}</span><span>${w.custodyAssetCount} assets · ${fmtCurrency(w.custodyCurrentValue)}</span></div>`).join('') : '<div class="empty-state">No custody-linked holdings yet</div>'}
-      </div>
-    </div>
-    <div class="card-panel">
-      <div class="panel-header"><span class="panel-title">Summary</span></div>
-      <div class="report-list-item"><span>Total Transactions</span><span>${r.transactionCount}</span></div>
-      <div class="report-list-item"><span>Custody Exceptions</span><span>${r.custodyExceptions ? r.custodyExceptions.length : 0}</span></div>
-      ${r.custodyExceptions && r.custodyExceptions.length ? r.custodyExceptions.map(a=>`<div class="report-list-item"><span>${a.name}</span><span>${a.categoryName} · ${fmtCurrency(a.currentValue)}</span></div>`).join('') : ''}
-    </div>
-  `;
-}
-
 function renderReport(r) {
   document.getElementById('report-content').innerHTML = `
     <div class="report-hero">
@@ -2416,12 +1821,7 @@ function renderReport(r) {
   `;
 }
 
-/* ════ BACKUP/EXPORT ════ */
-function downloadBackup(type) {
-  showComingSoon('exports');
-}
-
-function downloadFile(content, filename, mime) {
+/* ════ BACKUP/EXPORT ════ */function downloadFile(content, filename, mime) {
   const blob = new Blob([content], { type: mime });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -2434,20 +1834,7 @@ function downloadFile(content, filename, mime) {
 
 /* ════ ANALYTICS PAGE ════ */
 let _anCharts = {};
-function loadAnalyticsPage() { loadAnalytics(180); }
-
-function loadAnalytics(days, btn) {
-  if (btn) {
-    document.querySelectorAll('#page-analytics .filter-btn').forEach(b=>b.classList.remove('active'));
-    btn.classList.add('active');
-  }
-  google.script.run.withSuccessHandler(d => {
-    if (d.error) { toast(d.error,'error'); return; }
-    renderAnalytics(d);
-  }).getAnalyticsData(days);
-}
-
-function renderAnalytics(d) {
+function loadAnalyticsPage() { loadAnalytics(180); }function renderAnalytics(d) {
   // Health Score
   const circle = document.getElementById('health-score-circle');
   circle.style.setProperty('--pct', d.health.score);
@@ -2705,26 +2092,7 @@ async function toggleFav(id, el) {
   } catch (error) {
     toast(error && error.message ? error.message : 'Failed','error');
   }
-}
-
-async function loadTransactionsPage() {
-  try {
-    _txnTypes = await window.wealthData.getTransactionTypes();
-    document.getElementById('txn-type-filter').innerHTML =
-      '<option value="">All Types</option>' + _txnTypes.map(t=>`<option value="${t}">${t}</option>`).join('');
-    document.getElementById('txn-type').innerHTML = _txnTypes.map(t=>`<option value="${t}">${t}</option>`).join('');
-    if (!_categories.length) _categories = await window.wealthData.getCategories();
-    if (!_wallets.length) await loadWalletsForSelects();
-    if (!_assetsData.length) _assetsData = await window.wealthData.getAssets();
-    document.getElementById('txn-asset').innerHTML = '<option value="">&mdash; None &mdash;</option>' +
-      _assetsData.filter(a=>a.status!=='Archived').map(a=>`<option value="${a.id}">${a.name}</option>`).join('');
-    loadTransactionsList();
-  } catch (error) {
-    toast(error && error.message ? error.message : 'Failed to load transactions','error');
-  }
-}
-
-async function loadTransactionsList() {
+}async function loadTransactionsList() {
   const filters = {
     type: document.getElementById('txn-type-filter').value,
     search: document.getElementById('txn-search').value
@@ -3412,8 +2780,5 @@ window.addEventListener('load', async () => {
     showErr('err-auth', error && error.message ? error.message : 'Supabase configuration is incomplete');
   }
 });
-
-
-
 
 
