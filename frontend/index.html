@@ -485,17 +485,9 @@
     <div class="settings-card">
       <div>
         <div class="settings-section-title">Backup & Restore</div>
-        <p class="settings-copy">Download backups and CSV exports from your current Wealth OS data. Restore is planned for a future phase.</p>
+        <p class="settings-copy">Create backups, review recent backup history, configure automatic backup preference, and prepare future restore workflows.</p>
       </div>
-      <div class="settings-action-grid">
-        <button class="btn-primary" onclick="downloadExport('full_json_backup')"><i class="fa-solid fa-database"></i> Full Backup JSON</button>
-        <button class="btn-secondary" onclick="downloadExport('transactions_csv')"><i class="fa-solid fa-receipt"></i> Transactions CSV</button>
-        <button class="btn-secondary" onclick="downloadExport('assets_csv')"><i class="fa-solid fa-coins"></i> Assets CSV</button>
-        <button class="btn-secondary" onclick="downloadExport('wallets_csv')"><i class="fa-solid fa-wallet"></i> Wallets CSV</button>
-        <button class="btn-secondary" onclick="downloadExport('budgets_csv')"><i class="fa-solid fa-scale-balanced"></i> Budgets CSV</button>
-        <button class="btn-secondary" onclick="downloadExport('recurring_rules_csv')"><i class="fa-solid fa-arrows-rotate"></i> Recurring CSV</button>
-        <button class="btn-secondary" disabled><i class="fa-solid fa-rotate-left"></i> Restore - Coming Soon</button>
-      </div>
+      <button class="btn-primary settings-open-btn" onclick="openBackupCenter()"><i class="fa-solid fa-database"></i> Open Backup Center</button>
     </div>
 
     <div class="settings-card">
@@ -1120,6 +1112,82 @@
     </div>
     <div class="modal-footer">
       <button class="btn-secondary" onclick="closeModal('modal-delete-account')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-backup-center">
+  <div class="modal backup-center-modal">
+    <div class="modal-header">
+      <h3>Backup & Restore</h3>
+      <button class="modal-close" onclick="closeModal('modal-backup-center')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="backup-center-grid">
+        <section class="backup-panel">
+          <div class="settings-section-title">Create Backup</div>
+          <p class="settings-copy">Create a complete local JSON backup including assets, wallets, transactions, goals, budgets, recurring rules, notifications, user settings, and profile data.</p>
+          <div class="backup-scope-grid" id="backup-scope-list"></div>
+          <button class="btn-primary" onclick="createFullBackup()"><i class="fa-solid fa-database"></i> Create Full Backup</button>
+        </section>
+
+        <section class="backup-panel">
+          <div class="settings-section-title">Auto Backup</div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Frequency</label>
+              <select class="form-input" id="backup-frequency" onchange="saveBackupPreferences()">
+                <option value="off">Off</option>
+                <option value="daily">Daily</option>
+                <option value="weekly">Weekly</option>
+                <option value="monthly">Monthly</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Retention</label>
+              <select class="form-input" id="backup-retention" onchange="saveBackupPreferences()">
+                <option value="3">Keep 3 backups</option>
+                <option value="5">Keep 5 backups</option>
+                <option value="10">Keep 10 backups</option>
+                <option value="20">Keep 20 backups</option>
+              </select>
+            </div>
+          </div>
+          <p class="settings-copy">Auto backup preference is stored now. Scheduled execution will be connected in a future automation phase.</p>
+        </section>
+
+        <section class="backup-panel">
+          <div class="settings-section-title">CSV Exports</div>
+          <div class="settings-action-grid compact">
+            <button class="btn-secondary" onclick="downloadExport('transactions_csv')"><i class="fa-solid fa-receipt"></i> Transactions</button>
+            <button class="btn-secondary" onclick="downloadExport('assets_csv')"><i class="fa-solid fa-coins"></i> Assets</button>
+            <button class="btn-secondary" onclick="downloadExport('wallets_csv')"><i class="fa-solid fa-wallet"></i> Wallets</button>
+            <button class="btn-secondary" onclick="downloadExport('budgets_csv')"><i class="fa-solid fa-scale-balanced"></i> Budgets</button>
+            <button class="btn-secondary" onclick="downloadExport('recurring_rules_csv')"><i class="fa-solid fa-arrows-rotate"></i> Recurring</button>
+          </div>
+        </section>
+
+        <section class="backup-panel">
+          <div class="settings-section-title">Backup Destinations</div>
+          <div class="backup-destinations" id="backup-destinations"></div>
+        </section>
+      </div>
+
+      <section class="backup-panel full-width">
+        <div class="settings-section-title">Backup History</div>
+        <div id="backup-history-list"></div>
+      </section>
+
+      <section class="backup-panel full-width restore-soon">
+        <div>
+          <div class="settings-section-title">Restore Backup</div>
+          <p class="settings-copy">Restore from backup is coming soon. The UI and backup metadata foundation are ready for a future restore engine.</p>
+        </div>
+        <span>Coming Soon</span>
+      </section>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" onclick="closeModal('modal-backup-center')">Close</button>
     </div>
   </div>
 </div>

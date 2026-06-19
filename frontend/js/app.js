@@ -20,6 +20,15 @@ const FEATURE_NAV_SELECTORS = {
 let _featurePrefs = {};
 let _manualLanguage = 'en';
 let _manualSearch = '';
+let _backupPrefs = null;
+
+const BACKUP_SCOPE = ['Assets', 'Wallets', 'Transactions', 'Goals', 'Budgets', 'Recurring Rules', 'Notifications', 'User Settings', 'Profile Data'];
+const BACKUP_DESTINATIONS = [
+  { key: 'local', label: 'Local Device', status: 'Active', icon: 'fa-computer' },
+  { key: 'google_drive', label: 'Google Drive', status: 'Future', icon: 'fa-cloud-arrow-up' },
+  { key: 'dropbox', label: 'Dropbox', status: 'Future', icon: 'fa-box-archive' },
+  { key: 'onedrive', label: 'OneDrive', status: 'Future', icon: 'fa-cloud' }
+];
 
 const HELP_MANUAL = {
   en: [
@@ -75,6 +84,14 @@ function featurePrefsKey(){
   return 'wealthos_feature_prefs_' + (_userId || 'anonymous');
 }
 
+function backupPrefsKey(){
+  return 'wealthos_backup_prefs_' + (_userId || 'anonymous');
+}
+
+function backupHistoryKey(){
+  return 'wealthos_backup_history_' + (_userId || 'anonymous');
+}
+
 function loadFeaturePrefs(){
   try {
     _featurePrefs = JSON.parse(localStorage.getItem(featurePrefsKey()) || '{}') || {};
@@ -97,6 +114,74 @@ function isFeatureEnabled(key){
 }
 
 window.isFeatureEnabled = isFeatureEnabled;
+
+function loadBackupPreferences(){
+  if(_backupPrefs) return _backupPrefs;
+  try {
+    _backupPrefs = JSON.parse(localStorage.getItem(backupPrefsKey()) || '{}') || {};
+  } catch(error) {
+    _backupPrefs = {};
+  }
+  _backupPrefs.frequency = _backupPrefs.frequency || 'off';
+  _backupPrefs.retention = Number(_backupPrefs.retention || 5);
+  if (![3,5,10,20].includes(_backupPrefs.retention)) _backupPrefs.retention = 5;
+  return _backupPrefs;
+}
+
+function saveBackupPreferences(){
+  const frequencyEl = document.getElementById('backup-frequency');
+  const retentionEl = document.getElementById('backup-retention');
+  _backupPrefs = {
+    frequency: frequencyEl ? frequencyEl.value : loadBackupPreferences().frequency,
+    retention: retentionEl ? Number(retentionEl.value || 5) : loadBackupPreferences().retention
+  };
+  localStorage.setItem(backupPrefsKey(), JSON.stringify(_backupPrefs));
+  pruneBackupHistory();
+  renderBackupCenter();
+  toast('Backup preferences saved', 'success');
+}
+
+function loadBackupHistory(){
+  try {
+    return JSON.parse(localStorage.getItem(backupHistoryKey()) || '[]') || [];
+  } catch(error) {
+    return [];
+  }
+}
+
+function saveBackupHistory(history){
+  localStorage.setItem(backupHistoryKey(), JSON.stringify(history || []));
+}
+
+function estimateTextSize(value){
+  return new Blob([String(value || '')]).size;
+}
+
+function formatBytes(bytes){
+  const size = Number(bytes || 0);
+  if(size >= 1024 * 1024) return (size / (1024 * 1024)).toFixed(2) + ' MB';
+  if(size >= 1024) return (size / 1024).toFixed(1) + ' KB';
+  return size + ' B';
+}
+
+function recordBackupHistory(file, status){
+  const prefs = loadBackupPreferences();
+  const history = loadBackupHistory();
+  const item = EXPORT_CENTER_ITEMS.find(x => x.type === file.type);
+  history.unshift({
+    id: Date.now().toString(),
+    date: new Date().toISOString(),
+    type: item ? item.title : file.type,
+    size: estimateTextSize(file.content),
+    status: status || 'Completed'
+  });
+  saveBackupHistory(history.slice(0, prefs.retention));
+}
+
+function pruneBackupHistory(){
+  const prefs = loadBackupPreferences();
+  saveBackupHistory(loadBackupHistory().slice(0, prefs.retention));
+}
 
 /* ════ AUTH ════ */
 document.getElementById('inp-email').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin();});
@@ -214,6 +299,50 @@ function setFeatureEnabled(key, enabled){
 function renderSettingsPage(){
   renderFeatureToggles();
   updateThemeControl(_theme);
+}
+
+function renderBackupCenter(){
+  const prefs = loadBackupPreferences();
+  const frequencyEl = document.getElementById('backup-frequency');
+  const retentionEl = document.getElementById('backup-retention');
+  if(frequencyEl) frequencyEl.value = prefs.frequency;
+  if(retentionEl) retentionEl.value = String(prefs.retention);
+
+  const scopeEl = document.getElementById('backup-scope-list');
+  if(scopeEl) {
+    scopeEl.innerHTML = BACKUP_SCOPE.map(item => `<span><i class="fa-solid fa-check"></i>${item}</span>`).join('');
+  }
+
+  const destinationsEl = document.getElementById('backup-destinations');
+  if(destinationsEl) {
+    destinationsEl.innerHTML = BACKUP_DESTINATIONS.map(dest => `
+      <div class="backup-destination ${dest.status === 'Active' ? 'active' : ''}">
+        <i class="fa-solid ${dest.icon}"></i>
+        <div><strong>${dest.label}</strong><span>${dest.status}</span></div>
+      </div>
+    `).join('');
+  }
+
+  const historyEl = document.getElementById('backup-history-list');
+  if(historyEl) {
+    const history = loadBackupHistory();
+    historyEl.innerHTML = history.length ? history.map(item => `
+      <div class="backup-history-row">
+        <div><strong>${new Date(item.date).toLocaleString()}</strong><span>${item.type}</span></div>
+        <span>${formatBytes(item.size)}</span>
+        <em>${item.status}</em>
+      </div>
+    `).join('') : emptyStateHTML('fa-clock-rotate-left', 'No backups yet', 'Create your first full backup to start history tracking.');
+  }
+}
+
+function openBackupCenter(){
+  renderBackupCenter();
+  openModal('modal-backup-center');
+}
+
+function createFullBackup(){
+  downloadExport('full_json_backup');
 }
 
 function showPasswordRecoveryHelp(){
@@ -2493,6 +2622,7 @@ function doLogout(){
   _profileData = null;
   _profileAvatarFile = null;
   _featurePrefs = {};
+  _backupPrefs = null;
   clearAuthForm();
   hideErr('err-auth');
   showLoggedOutState();
@@ -3196,7 +3326,10 @@ async function downloadExport(type) {
   try {
     toast('Preparing export...', 'info');
     const file = await window.wealthData.exportData(type);
+    file.type = type;
     triggerDownload(file.filename, file.content, file.mimeType);
+    recordBackupHistory(file, 'Completed');
+    renderBackupCenter();
     toast('Export downloaded', 'success');
   } catch (error) {
     toast(error && error.message ? error.message : 'Export failed', 'error');
