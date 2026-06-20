@@ -474,6 +474,18 @@ html,body{height:100%;font-family:'Inter',sans-serif;background:var(--bg);color:
 .profile-section-divider{
   height:1px;background:var(--border);margin:26px 0 22px;
 }
+.achievement-history-list{display:grid;gap:10px;}
+.achievement-history-item{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:12px 14px;border:1px solid var(--border);border-radius:12px;
+  background:var(--card2);
+}
+.achievement-history-title{font-size:14px;font-weight:700;color:var(--text);}
+.achievement-history-date{font-size:12px;color:var(--text-secondary);white-space:nowrap;}
+.achievement-modal{max-width:480px;}
+.achievement-modal-message{
+  font-size:15px;line-height:1.7;color:var(--text-secondary);
+}
 .profile-account-actions{display:grid;gap:10px;}
 .profile-account-actions .btn-secondary:disabled{opacity:.55;cursor:not-allowed;}
 .delete-account-modal{max-width:720px;}
@@ -697,6 +709,18 @@ html,body{height:100%;font-family:'Inter',sans-serif;background:var(--bg);color:
   color: #fff; }
 .hsc-val.danger { color: #FCA5A5; }
 .hsc-val.success { color: #86EFAC; }
+.birthday-dashboard-banner{
+  display:flex;align-items:center;gap:14px;margin-bottom:18px;
+  padding:16px 18px;border:1px solid rgba(245,158,11,.35);
+  border-radius:16px;background:linear-gradient(135deg,rgba(245,158,11,.18),rgba(99,102,241,.14));
+  box-shadow:0 10px 30px rgba(0,0,0,.18);
+}
+.birthday-banner-icon{
+  width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;
+  background:rgba(245,158,11,.2);font-size:22px;flex-shrink:0;
+}
+.birthday-banner-title{font-size:15px;font-weight:800;color:var(--text);margin-bottom:3px;}
+.birthday-banner-copy{font-size:13px;color:var(--text-secondary);}
 
 /* ── KPI ── */
 .kpi-grid {
@@ -2116,6 +2140,9 @@ html,body{height:100%;font-family:'Inter',sans-serif;background:var(--bg);color:
   .notif-item{gap:10px;padding:14px;}
   .notif-icon{width:34px;height:34px;}
   .notif-actions{flex-direction:column;}
+  .birthday-dashboard-banner{align-items:flex-start;padding:14px;}
+  .achievement-history-item{align-items:flex-start;flex-direction:column;gap:4px;}
+  .achievement-history-date{white-space:normal;}
   .activity-toolbar{flex-direction:column;align-items:stretch;}
   .activity-filter-chips{width:100%;}
   .activity-search-wrap{width:100%;max-width:none;min-width:0;}

@@ -25,6 +25,18 @@ let _settingsSection = 'home';
 
 const BACKUP_SCOPE = ['Assets', 'Wallets', 'Transactions', 'Goals', 'Budgets', 'Recurring Rules', 'Notifications', 'User Settings', 'Profile Data'];
 
+const WEALTH_MILESTONES = [
+  { value: 100000, label: '100K', title: '🎉 First 100K Achieved!', historyTitle: '🎉 First 100K', message: 'Congratulations!\n\nYour net worth has crossed 100K.\n\nKeep building your wealth journey.' },
+  { value: 500000, label: '500K', title: '🚀 500K Milestone Unlocked!', historyTitle: '🚀 500K Milestone', message: 'Excellent progress.\n\nYour net worth has crossed 500K.' },
+  { value: 1000000, label: '1M', title: '🏆 1M Milestone Achieved!', historyTitle: '🏆 1M Milestone', message: 'You have entered the millionaire milestone.\n\nKeep growing.' },
+  { value: 5000000, label: '5M', title: '💎 5M Milestone Unlocked!', historyTitle: '💎 5M Milestone', message: 'Your financial journey is accelerating.' },
+  { value: 10000000, label: '10M', title: '👑 10M Milestone Achieved!', historyTitle: '👑 10M Milestone', message: 'An incredible accomplishment.' },
+  { value: 50000000, label: '50M', title: '🔥 50M Wealth Milestone!', historyTitle: '🔥 50M Wealth Milestone', message: 'Outstanding wealth growth.' },
+  { value: 100000000, label: '100M', title: '🌟 Wealth Titan Achievement Unlocked!', historyTitle: '🌟 Wealth Titan Achievement', message: 'Your net worth has crossed 100M.' }
+];
+let _achievementModalQueue = [];
+let _achievementModalOpen = false;
+
 const SETTINGS_SECTIONS = [
   { key: 'profile', title: 'Profile', icon: 'fa-user', copy: 'Name, profile photo, phone number, and personal information.' },
   { key: 'security', title: 'Security & Privacy', icon: 'fa-shield-halved', copy: 'Passwords, recovery help, sessions, and account deletion.' },
@@ -777,6 +789,200 @@ function updateTopbarDate(){
   document.getElementById('topbar-date').textContent=now.toLocaleDateString('en-US',opts);
 }
 
+/* ════ CELEBRATIONS & ACHIEVEMENTS ════ */
+function achievementStorageKey(){
+  const profileId = (_profileData && _profileData.id) || _userId || sessionStorage.getItem('wos_user') || 'anonymous';
+  return 'wealthos_achievements_' + profileId;
+}
+
+function loadAchievementHistory(){
+  try {
+    const items = JSON.parse(localStorage.getItem(achievementStorageKey()) || '[]');
+    return Array.isArray(items) ? items : [];
+  } catch(error) {
+    return [];
+  }
+}
+
+function saveAchievementHistory(items){
+  localStorage.setItem(achievementStorageKey(), JSON.stringify(items || []));
+}
+
+function findAchievement(key){
+  return loadAchievementHistory().find(item => item.key === key);
+}
+
+function recordAchievement(item){
+  if (!item || !item.key || findAchievement(item.key)) return null;
+  const unlockedAt = new Date().toISOString();
+  const entry = Object.assign({
+    type: 'milestone',
+    title: item.title || 'Achievement Unlocked',
+    historyTitle: item.historyTitle || item.title || 'Achievement',
+    notificationTitle: item.notificationTitle || item.title || 'Achievement Unlocked',
+    notificationMessage: item.notificationMessage || item.message || '',
+    message: item.message || '',
+    unlockedAt: unlockedAt
+  }, item, { unlockedAt: unlockedAt });
+  const history = loadAchievementHistory();
+  history.push(entry);
+  saveAchievementHistory(history);
+  renderProfileAchievementHistory();
+  return entry;
+}
+
+function parseProfileBirthday(value){
+  const raw = String(value || '').trim();
+  const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (match) return { month: Number(match[2]), day: Number(match[3]) };
+  const date = raw ? new Date(raw) : null;
+  if (!date || Number.isNaN(date.getTime())) return null;
+  return { month: date.getMonth() + 1, day: date.getDate() };
+}
+
+function isBirthdayToday(){
+  const birthday = parseProfileBirthday(_profileData && _profileData.date_of_birth);
+  if (!birthday) return false;
+  const today = new Date();
+  return birthday.month === today.getMonth() + 1 && birthday.day === today.getDate();
+}
+
+function renderBirthdayBanner(show){
+  const hero = document.getElementById('dash-hero');
+  if (!hero || !hero.parentNode) return;
+  let banner = document.getElementById('birthday-dashboard-banner');
+  if (!show) {
+    if (banner) banner.remove();
+    return;
+  }
+  if (!banner) {
+    banner = document.createElement('div');
+    banner.id = 'birthday-dashboard-banner';
+    banner.className = 'birthday-dashboard-banner';
+    hero.parentNode.insertBefore(banner, hero);
+  }
+  const name = _userName || (_profileData && _profileData.full_name) || 'User';
+  banner.innerHTML = `
+    <div class="birthday-banner-icon">🎉</div>
+    <div>
+      <div class="birthday-banner-title">Happy Birthday, ${escapeHTML(name)}!</div>
+      <div class="birthday-banner-copy">Wishing you a prosperous and successful year ahead.</div>
+    </div>`;
+}
+
+function ensureAchievementModal(){
+  let modal = document.getElementById('modal-achievement-celebration');
+  if (modal) return modal;
+  modal = document.createElement('div');
+  modal.className = 'modal-overlay';
+  modal.id = 'modal-achievement-celebration';
+  modal.innerHTML = `
+    <div class="modal achievement-modal">
+      <div class="modal-header">
+        <h3 id="achievement-modal-title">Achievement</h3>
+        <button class="modal-close" onclick="closeAchievementModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="achievement-modal-message" id="achievement-modal-message"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-primary" onclick="closeAchievementModal()" id="achievement-modal-button">Thank You</button>
+      </div>
+    </div>`;
+  document.body.appendChild(modal);
+  return modal;
+}
+
+function enqueueAchievementModal(item){
+  if (!item) return;
+  _achievementModalQueue.push(item);
+  if (!_achievementModalOpen) showNextAchievementModal();
+}
+
+function showNextAchievementModal(){
+  const item = _achievementModalQueue.shift();
+  if (!item) {
+    _achievementModalOpen = false;
+    return;
+  }
+  _achievementModalOpen = true;
+  const modal = ensureAchievementModal();
+  document.getElementById('achievement-modal-title').textContent = item.title || 'Achievement Unlocked';
+  document.getElementById('achievement-modal-message').innerHTML = escapeHTML(item.message || '').replace(/\n/g, '<br>');
+  document.getElementById('achievement-modal-button').textContent = item.type === 'birthday' ? 'Thank You' : 'Nice';
+  modal.classList.add('open');
+}
+
+function closeAchievementModal(){
+  const modal = document.getElementById('modal-achievement-celebration');
+  if (modal) modal.classList.remove('open');
+  _achievementModalOpen = false;
+  showNextAchievementModal();
+}
+
+function evaluateBirthdayCelebration(){
+  const birthdayToday = isBirthdayToday();
+  renderBirthdayBanner(birthdayToday);
+  if (!birthdayToday) return;
+  const year = new Date().getFullYear();
+  const name = _userName || (_profileData && _profileData.full_name) || 'User';
+  const entry = recordAchievement({
+    key: 'birthday_' + year,
+    type: 'birthday',
+    title: '🎂 Happy Birthday, ' + name + '!',
+    historyTitle: '🎂 Birthday Celebration',
+    notificationTitle: '🎂 Happy Birthday!',
+    notificationMessage: 'Wealth OS wishes you a prosperous year ahead.',
+    message: 'Wealth OS wishes you a wonderful year ahead.\n\nMay your health, happiness, and wealth continue to grow.\n\nEnjoy your special day!'
+  });
+  enqueueAchievementModal(entry);
+}
+
+function evaluateWealthMilestones(data){
+  const netWorth = Number(data && data.kpi ? data.kpi.netWorth : 0);
+  if (!Number.isFinite(netWorth)) return;
+  WEALTH_MILESTONES.forEach(milestone => {
+    if (netWorth < milestone.value) return;
+    const entry = recordAchievement({
+      key: 'wealth_milestone_' + milestone.value,
+      type: 'milestone',
+      threshold: milestone.value,
+      label: milestone.label,
+      title: milestone.title,
+      historyTitle: milestone.historyTitle,
+      notificationTitle: milestone.historyTitle + ' Achieved',
+      notificationMessage: 'Your net worth has crossed ' + milestone.label + '.',
+      message: milestone.message
+    });
+    enqueueAchievementModal(entry);
+  });
+}
+
+function evaluateEngagementFeatures(data){
+  evaluateBirthdayCelebration();
+  evaluateWealthMilestones(data || _dashData);
+}
+
+function renderProfileAchievementHistory(){
+  const target = document.getElementById('profile-achievement-history');
+  if (!target) return;
+  const history = loadAchievementHistory()
+    .slice()
+    .sort((a, b) => new Date(b.unlockedAt || 0) - new Date(a.unlockedAt || 0));
+  if (!history.length) {
+    target.innerHTML = '<div class="settings-copy">No achievements unlocked yet.</div>';
+    return;
+  }
+  target.innerHTML = history.map(item => {
+    const date = item.unlockedAt ? new Date(item.unlockedAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : 'Unknown date';
+    return `
+      <div class="achievement-history-item">
+        <div class="achievement-history-title">${escapeHTML(item.historyTitle || item.title || 'Achievement')}</div>
+        <div class="achievement-history-date">${escapeHTML(date)}</div>
+      </div>`;
+  }).join('');
+}
+
 /* ════ LOGOUT ════ */
 /* ════ DASHBOARD ════ */
 let _dashData = null;
@@ -807,6 +1013,7 @@ function renderDashboard(d) {
   // ── KPI CARDS ──
   syncWalletCacheFromDashboard(d.wallets);
   renderFirstTimeSetup(d);
+  evaluateEngagementFeatures(d);
 
   const kpis = [
     { label: 'Net Worth',      val: kpi.netWorth,      icon: '💎', color: '#6366F1', change: kpi.monthlyGrowth + '%', up: mg >= 0 },
@@ -2964,6 +3171,7 @@ async function openProfileCenter(){
     const profile = await window.wealthSupabase.getCurrentProfile(true);
     _profileData = profile;
     fillProfileForm(profile);
+    renderProfileAchievementHistory();
     openModal('modal-profile-center');
   } catch(error) {
     toast(error && error.message ? error.message : 'Unable to open profile', 'error');
@@ -3018,6 +3226,7 @@ async function saveProfileCenter(){
     _profileAvatarFile = null;
     applyProfileHeader(profile);
     fillProfileForm(profile);
+    evaluateEngagementFeatures(_dashData);
     showSuccess('profile-success','Profile saved.');
     toast('Profile updated','success');
   } catch(error) {

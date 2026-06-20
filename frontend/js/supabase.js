@@ -148,6 +148,19 @@
     return state[id];
   }
 
+  function achievementStorageKey(profile) {
+    return "wealthos_achievements_" + (profile && profile.id ? profile.id : "anonymous");
+  }
+
+  function readAchievementHistory(profile) {
+    try {
+      var items = JSON.parse(localStorage.getItem(achievementStorageKey(profile)) || "[]");
+      return Array.isArray(items) ? items : [];
+    } catch (error) {
+      return [];
+    }
+  }
+
   function titleCase(value) {
     if (!value) return "";
     return String(value)
@@ -1430,6 +1443,22 @@
     };
   }
 
+  function buildAchievementNotifications(profile) {
+    return readAchievementHistory(profile).map(function (item) {
+      var id = "achievement-" + String(item.key || item.unlockedAt || "").replace(/[^a-z0-9_-]/gi, "-");
+      return buildNotification(
+        id,
+        "Milestone",
+        item.notificationTitle || item.historyTitle || item.title || "Achievement Unlocked",
+        item.notificationMessage || item.message || "",
+        "View Profile",
+        item.unlockedAt || new Date(),
+        null,
+        { type: "page", targetId: "settings" }
+      );
+    });
+  }
+
   async function buildFinancialNotifications() {
     var profile = await getCurrentProfile();
     var walletRows = await getWalletRows();
@@ -1672,6 +1701,8 @@
         ));
       }
     });
+
+    notifications = notifications.concat(buildAchievementNotifications(profile));
 
     var state = readNotificationState(profile);
     return notifications
