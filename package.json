@@ -1,9 +1,6 @@
 {
   "dependencies": {
-<<<<<<< HEAD
-    "@vercel/analytics": "^2.0.1"
-=======
+    "@vercel/analytics": "^2.0.1",
     "@vercel/speed-insights": "^2.0.0"
->>>>>>> 45ed950 (feat(engagement): birthday system and wealth milestones)
   }
 }
