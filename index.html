@@ -13,7 +13,7 @@
   var isFrontendPath = /^\/frontend(\/|$)/.test(window.location.pathname);
 
   if (!isAppsScriptHost && !isFrontendPath) {
-    window.location.replace('/frontend/index.html');
+    window.location.replace('/frontend/index.html' + window.location.search + window.location.hash);
   }
 })();
 </script>
