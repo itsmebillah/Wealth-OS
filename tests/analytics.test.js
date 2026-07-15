@@ -71,7 +71,7 @@ test('accepts exactly the five approved time grains',()=>{
 });
 
 test('migration defines every module, KPI, report, time grain, and visualization',()=>{
-  const sql=fs.readFileSync(path.join(__dirname,'..','supabase','047_analytics_reporting_engine.sql'),'utf8').toLowerCase();
+  const sql=fs.readFileSync(path.join(__dirname,'..','supabase','migrations','20260715000047_047_analytics_reporting_engine.sql'),'utf8').toLowerCase();
   ['canonical_transaction_analytics','canonical_analytics_engine','portfolio','performance','income','expense','cashflow','allocation','diversification','liquidity','institution','risk'].forEach(value=>assert.ok(sql.includes(value),value));
   ['currentnetworth','monthlygrowth','ytdreturn','bestperformer','lowestreturn','largestholding','incomegenerated','expenseratio','liquidityratio','allocationpercent'].forEach(value=>assert.ok(sql.includes(value),value));
   ['portfoliosummary','performancesummary','assetsummary','incomestatement','cashflowreport','networthtimeline'].forEach(value=>assert.ok(sql.includes(value),value));

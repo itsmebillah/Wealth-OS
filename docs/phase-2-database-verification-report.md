@@ -4,7 +4,7 @@
 
 This report is intended to be completed after running:
 
-- [supabase/005_income_producing_assets_foundation.sql](/d:/Masum/Projects/Wealth-OS/supabase/005_income_producing_assets_foundation.sql:1)
+- [migration 005](/d:/Masum/Projects/Wealth-OS/supabase/migrations/20260715000005_005_income_producing_assets_foundation.sql:1)
 
 Verification script:
 

@@ -174,7 +174,7 @@ Mitigation:
 ## Files
 
 - Migration:
-  - [supabase/005_income_producing_assets_foundation.sql](/d:/Masum/Projects/Wealth-OS/supabase/005_income_producing_assets_foundation.sql:1)
+  - [migration 005](/d:/Masum/Projects/Wealth-OS/supabase/migrations/20260715000005_005_income_producing_assets_foundation.sql:1)
 
 - Notes:
   - [docs/phase-2-income-producing-assets-foundation.md](/d:/Masum/Projects/Wealth-OS/docs/phase-2-income-producing-assets-foundation.md:1)

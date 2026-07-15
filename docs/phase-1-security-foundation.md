@@ -13,7 +13,7 @@ This phase secures the existing core Supabase model without changing product sco
 
 Migration file:
 
-- [supabase/002_security_foundation.sql](/d:/Masum/Projects/Wealth-OS/supabase/002_security_foundation.sql)
+- [migration 002](/d:/Masum/Projects/Wealth-OS/supabase/migrations/20260715000002_002_security_foundation.sql)
 
 ## Table Audit
 

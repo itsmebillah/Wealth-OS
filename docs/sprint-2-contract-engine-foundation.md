@@ -85,7 +85,7 @@ The migration records and compares legacy wallet, asset, and transaction counts 
 ## Deployment Order
 
 1. Apply and verify migration 041.
-2. Apply `supabase/042_contract_engine_foundation.sql`.
+2. Apply `supabase/migrations/20260715000042_042_contract_engine_foundation.sql`.
 3. Run `supabase/042_contract_engine_foundation_verification.sql`.
 4. Verify RLS using authenticated owner and cross-owner test sessions.
 5. Test DPS and Fixed Deposit creation against a funded Savings Account.

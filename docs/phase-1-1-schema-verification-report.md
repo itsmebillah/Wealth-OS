@@ -28,7 +28,7 @@ The failed migration assumed:
      - `recurring_rules.wallet_id`
 
 3. Repo context was enough to infer live-table ownership structure.
-   - It was not. These tables are not part of the checked-in core schema in [supabase/001_core_schema.sql](/d:/Masum/Projects/Wealth-OS/supabase/001_core_schema.sql:1).
+   - It was not. These tables are not part of the checked-in core schema in [migration 001](/d:/Masum/Projects/Wealth-OS/supabase/migrations/20260715000001_001_core_schema.sql:1).
 
 ## Verified local context
 
@@ -48,7 +48,7 @@ To avoid repeating that mistake, the corrected Phase 1.1 work now has two parts:
    - [supabase/003_phase_1_1_schema_verification.sql](/d:/Masum/Projects/Wealth-OS/supabase/003_phase_1_1_schema_verification.sql:1)
 
 2. A corrected schema-adaptive migration:
-   - [supabase/004_phase_1_1_remaining_rls_corrected.sql](/d:/Masum/Projects/Wealth-OS/supabase/004_phase_1_1_remaining_rls_corrected.sql:1)
+   - [migration 004](/d:/Masum/Projects/Wealth-OS/supabase/migrations/20260715000004_004_phase_1_1_remaining_rls_corrected.sql:1)
 
 ## Why the corrected migration is safer
 

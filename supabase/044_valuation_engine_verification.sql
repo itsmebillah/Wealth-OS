@@ -21,8 +21,13 @@ begin
     where s.user_id <> v.user_id or s.asset_id is distinct from v.asset_id or s.financial_account_id is distinct from v.financial_account_id) then
     raise exception 'A current selection does not match its valuation subject';
   end if;
-  if exists (select 1 from public.canonical_asset_valuations cav join public.assets a on a.id=cav.asset_id
-    where cav.current_value <> a.current_value) then
+  if exists (
+    select 1
+    from public.assets a
+    join public.current_valuation_selections selection on selection.asset_id = a.id
+    join public.valuations valuation on valuation.id = selection.valuation_id
+    where valuation.value is distinct from a.current_value
+  ) then
     raise exception 'Canonical and compatibility asset values differ after migration';
   end if;
   if exists (
@@ -35,8 +40,9 @@ begin
           where wb.user_id = u.id and wb.status::text <> 'archived'
         ), 0)::numeric(20,2) as expected_financial_accounts,
         coalesce((
-          select sum(a.current_value)
+          select sum(case when asset_type.code = 'loan_taken' then -a.current_value else a.current_value end)
           from public.assets a
+          left join public.asset_types asset_type on asset_type.id = a.asset_type_id
           where a.user_id = u.id
             and a.status::text not in ('archived', 'sold', 'closed')
         ), 0)::numeric(20,2) as expected_assets
@@ -45,18 +51,21 @@ begin
       select
         u.id as user_id,
         coalesce((
-          select sum(c.net_worth_value)
-          from public.canonical_wealth_valuations c
-          where c.user_id = u.id
-            and c.subject_type = 'financial_account'
-            and c.status <> 'archived'
+          select sum(valuation.value)
+          from public.financial_accounts account
+          join public.current_valuation_selections selection on selection.financial_account_id = account.id
+          join public.valuations valuation on valuation.id = selection.valuation_id
+          where account.user_id = u.id
+            and account.status <> 'archived'
         ), 0)::numeric(20,2) as canonical_financial_accounts,
         coalesce((
-          select sum(c.net_worth_value)
-          from public.canonical_wealth_valuations c
-          where c.user_id = u.id
-            and c.subject_type = 'asset'
-            and c.status not in ('archived', 'sold', 'closed')
+          select sum(case when asset_type.code = 'loan_taken' then -valuation.value else valuation.value end)
+          from public.assets asset
+          left join public.asset_types asset_type on asset_type.id = asset.asset_type_id
+          join public.current_valuation_selections selection on selection.asset_id = asset.id
+          join public.valuations valuation on valuation.id = selection.valuation_id
+          where asset.user_id = u.id
+            and asset.status::text not in ('archived', 'sold', 'closed')
         ), 0)::numeric(20,2) as canonical_assets
       from public.users u
     )
@@ -79,16 +88,25 @@ with expected_by_user as (
     u.id as user_id,
     coalesce((select sum(wb.current_balance) from public.wallet_balances wb
       where wb.user_id = u.id and wb.status::text <> 'archived'), 0)::numeric(20,2) as expected_financial_accounts,
-    coalesce((select sum(a.current_value) from public.assets a
+    coalesce((select sum(case when asset_type.code = 'loan_taken' then -a.current_value else a.current_value end)
+      from public.assets a
+      left join public.asset_types asset_type on asset_type.id = a.asset_type_id
       where a.user_id = u.id and a.status::text not in ('archived', 'sold', 'closed')), 0)::numeric(20,2) as expected_assets
   from public.users u
 ), canonical_by_user as (
   select
     u.id as user_id,
-    coalesce((select sum(c.net_worth_value) from public.canonical_wealth_valuations c
-      where c.user_id = u.id and c.subject_type = 'financial_account' and c.status <> 'archived'), 0)::numeric(20,2) as canonical_financial_accounts,
-    coalesce((select sum(c.net_worth_value) from public.canonical_wealth_valuations c
-      where c.user_id = u.id and c.subject_type = 'asset' and c.status not in ('archived', 'sold', 'closed')), 0)::numeric(20,2) as canonical_assets
+    coalesce((select sum(valuation.value)
+      from public.financial_accounts account
+      join public.current_valuation_selections selection on selection.financial_account_id = account.id
+      join public.valuations valuation on valuation.id = selection.valuation_id
+      where account.user_id = u.id and account.status <> 'archived'), 0)::numeric(20,2) as canonical_financial_accounts,
+    coalesce((select sum(case when asset_type.code = 'loan_taken' then -valuation.value else valuation.value end)
+      from public.assets asset
+      left join public.asset_types asset_type on asset_type.id = asset.asset_type_id
+      join public.current_valuation_selections selection on selection.asset_id = asset.id
+      join public.valuations valuation on valuation.id = selection.valuation_id
+      where asset.user_id = u.id and asset.status::text not in ('archived', 'sold', 'closed')), 0)::numeric(20,2) as canonical_assets
   from public.users u
 )
 select
@@ -105,10 +123,27 @@ from expected_by_user expected
 join canonical_by_user canonical using (user_id)
 order by expected.user_id;
 
-select user_id, subject_type, subject_id, subject_name, subject_family,
-  valuation_method, valuation_source, current_value, freshness, confidence,
-  verification_status, missing_data, net_worth_value
-from public.canonical_wealth_valuations
+select * from (
+select account.user_id, 'financial_account'::text subject_type, account.id subject_id,
+  account.name subject_name, account_type.code subject_family,
+  valuation.valuation_method, valuation.valuation_source, valuation.value current_value,
+  valuation.effective_date, valuation.recorded_at, valuation.confidence,
+  valuation.verification_status, false missing_data, valuation.value net_worth_value
+from public.financial_accounts account
+join public.financial_account_types account_type on account_type.id = account.account_type_id
+join public.current_valuation_selections selection on selection.financial_account_id = account.id
+join public.valuations valuation on valuation.id = selection.valuation_id
+union all
+select asset.user_id, 'asset'::text, asset.id, asset.name,
+  coalesce(asset_type.code, 'future_product'), valuation.valuation_method,
+  valuation.valuation_source, valuation.value, valuation.effective_date,
+  valuation.recorded_at, valuation.confidence, valuation.verification_status,
+  false, case when asset_type.code = 'loan_taken' then -valuation.value else valuation.value end
+from public.assets asset
+left join public.asset_types asset_type on asset_type.id = asset.asset_type_id
+join public.current_valuation_selections selection on selection.asset_id = asset.id
+join public.valuations valuation on valuation.id = selection.valuation_id
+) canonical_rows
 order by user_id, subject_type, lower(subject_name), subject_id;
 
 rollback;

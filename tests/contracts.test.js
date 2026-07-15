@@ -145,7 +145,7 @@ test('funded contract projections preserve value without duplicate counting', ()
 });
 
 test('migration is additive, value-guarded, and contains no automation engine', () => {
-  const migration = fs.readFileSync(path.join(__dirname, '..', 'supabase', '042_contract_engine_foundation.sql'), 'utf8').toLowerCase();
+  const migration = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '20260715000042_042_contract_engine_foundation.sql'), 'utf8').toLowerCase();
   assert.ok(migration.includes('create table if not exists public.contracts'));
   assert.ok(migration.includes('create table if not exists public.dps_contract_terms'));
   assert.ok(migration.includes('create table if not exists public.fixed_deposit_contract_terms'));

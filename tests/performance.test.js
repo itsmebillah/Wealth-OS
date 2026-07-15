@@ -81,7 +81,7 @@ test('drives mixed-product ranking only from canonical raw outputs', () => {
 });
 
 test('migration defines all metrics, supported products, historical calculation, and advanced framework', () => {
-  const sql = fs.readFileSync(path.join(__dirname, '..', 'supabase', '045_canonical_performance_engine.sql'), 'utf8').toLowerCase();
+  const sql = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '20260715000045_045_canonical_performance_engine.sql'), 'utf8').toLowerCase();
   ['profit','loss','simple_roi','annualized_roi','income_yield','realized_gain','unrealized_gain','total_return','dividend_return','capital_gain','net_return','xirr','twr','risk_adjusted_return','benchmark_comparison','volatility','sharpe_ratio'].forEach(metric => assert.ok(sql.includes("('" + metric + "'"), metric));
   ['stock','mutual_fund','etf','gold','crypto','business','real estate','loan','dps','fdr','savings certificate','future'].forEach(product => assert.ok(sql.includes(product), product));
   assert.ok(sql.includes('p_as_of_date'));

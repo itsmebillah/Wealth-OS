@@ -68,7 +68,7 @@ test('maps immutable historical Net Worth snapshots without recalculation', () =
 });
 
 test('migration defines canonical dimensions, snapshots, compatibility, and value guards', () => {
-  const sql = fs.readFileSync(path.join(__dirname, '..', 'supabase', '046_portfolio_net_worth_engine.sql'), 'utf8').toLowerCase();
+  const sql = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '20260715000046_046_portfolio_net_worth_engine.sql'), 'utf8').toLowerCase();
   ['canonical_portfolio_holdings','canonical_portfolio_engine','portfolio_daily_snapshots','capture_daily_portfolio_snapshot','canonical_net_worth_history','current_net_worth','asset_class','institution','currency','risk','liquidity','investment_type','sector'].forEach(name => assert.ok(sql.includes(name), name));
   ['cash','stock','dps','fixed_deposit','loan_given','loan_taken','credit_card'].forEach(product => assert.ok(sql.includes(product), product));
   assert.ok(sql.includes('portfolio daily snapshots are immutable'));

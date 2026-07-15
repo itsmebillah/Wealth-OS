@@ -48,21 +48,59 @@ left join public.transactions tx on tx.id = t.transaction_id and tx.investment_t
 where tx.id is null;
 -- Expected: zero rows.
 
-select p.position_id, p.legacy_asset_id, p.quantity, a.quantity as asset_quantity,
-       p.market_value, a.current_value as asset_value
-from public.position_snapshot p join public.assets a on a.id = p.legacy_asset_id
-where p.data_quality_status = 'complete'
-  and (p.quantity is distinct from a.quantity or p.market_value is distinct from a.current_value);
--- Expected: zero rows for complete positions. needs_review backfills intentionally retain legacy values.
+-- Final-schema verification must not call authenticated wrapper views from a
+-- management connection. Iterate application users through the private,
+-- explicit-user cores introduced by Sprints 5 and 6.
+do $$
+declare
+  v_user record;
+begin
+  for v_user in select id from public.users order by id loop
+    if exists (
+      select 1
+      from public.positions p
+      join public.assets a on a.id = p.legacy_asset_id
+      join public.canonical_performance_snapshot_for_user(v_user.id, current_date) perf
+        on perf.subject_type = 'asset' and perf.asset_id = p.legacy_asset_id
+      where p.user_id = v_user.id
+        and p.data_quality_status = 'complete'
+        and (p.quantity is distinct from a.quantity
+          or perf.current_value is distinct from a.current_value)
+    ) then
+      raise exception 'Sprint 3 compatibility projection differs for user %', v_user.id;
+    end if;
 
-select position_id, allocation_percent from public.position_snapshot
-where status = 'open' and (allocation_percent < 0 or allocation_percent > 100.0001);
--- Expected: zero rows.
+    if exists (
+      select 1
+      from public.canonical_portfolio_holdings_for_user(v_user.id, current_date) holding
+      where holding.position_id is not null
+        and (holding.allocation_percent < 0 or holding.allocation_percent > 100.0001)
+    ) then
+      raise exception 'Sprint 3 position allocation is outside 0-100 for user %', v_user.id;
+    end if;
 
-select user_id, sum(allocation_percent) as allocation_total
-from public.position_snapshot where status = 'open'
-group by user_id having abs(sum(allocation_percent) - 100) > 0.01;
--- Expected: zero rows for users with an open portfolio value greater than zero.
+    if exists (
+      select 1
+      from public.positions p
+      join public.canonical_portfolio_holdings_for_user(v_user.id, current_date) holding
+        on holding.position_id = p.id
+      cross join lateral (
+        select coalesce(sum(allocation_value), 0)::numeric as portfolio_value
+        from public.canonical_portfolio_holdings_for_user(v_user.id, current_date)
+      ) total
+      where p.user_id = v_user.id
+        and p.status = 'open'
+        and holding.allocation_percent is distinct from
+          case when total.portfolio_value > 0
+            then round(holding.allocation_value / total.portfolio_value * 100, 6)
+            else null
+          end
+    ) then
+      raise exception 'Sprint 3 position allocation differs from the canonical portfolio denominator for user %', v_user.id;
+    end if;
+  end loop;
+end;
+$$;
 
 select policyname, tablename, cmd, roles
 from pg_policies where schemaname = 'public'

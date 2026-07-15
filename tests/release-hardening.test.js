@@ -1,0 +1,74 @@
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+
+const root = path.join(__dirname, '..');
+const supabase = path.join(root, 'supabase');
+const migrations = path.join(supabase, 'migrations');
+
+function read(relativePath) {
+  return fs.readFileSync(path.join(root, relativePath), 'utf8');
+}
+
+function test(name, fn) {
+  try { fn(); console.log('PASS', name); }
+  catch (error) { console.error('FAIL', name); throw error; }
+}
+
+test('uses one canonical Supabase migrations directory with unique versions', () => {
+  const files = fs.readdirSync(migrations).filter(name => /^\d+_.+\.sql$/.test(name)).sort();
+  assert(files.length >= 46);
+  const versions = files.map(name => name.split('_', 1)[0]);
+  assert.strictEqual(new Set(versions).size, versions.length);
+  assert(files.includes('20260715000001_001_core_schema.sql'));
+  assert(files.includes('20260715000048_048_release_hardening.sql'));
+  const misplaced = fs.readdirSync(supabase).filter(name => /^\d+_.+\.sql$/.test(name)
+    && !/(verification|audit|review)/.test(name));
+  assert.deepStrictEqual(misplaced, []);
+});
+
+test('hardens every SECURITY DEFINER function against anonymous execution', () => {
+  const migration = read('supabase/migrations/20260715000048_048_release_hardening.sql').toLowerCase();
+  const verification = read('supabase/048_release_hardening_verification.sql').toLowerCase();
+  assert(migration.includes('procedure.prosecdef'));
+  assert(migration.includes('revoke all on function %s from anon'));
+  assert(migration.includes('grant execute on function %s to service_role'));
+  assert(verification.includes("has_function_privilege('anon'"));
+  assert(verification.includes("has_function_privilege('service_role'"));
+});
+
+test('Sprint 3 and Sprint 4 verification is read-only and final-schema compatible', () => {
+  const sprint3 = read('supabase/043_investment_engine_verification.sql').toLowerCase();
+  const sprint4 = read('supabase/044_valuation_engine_verification.sql').toLowerCase();
+  const mutation = /^\s*(insert|update|delete|merge|create|alter|drop|truncate|grant|revoke)\b/im;
+  assert(!mutation.test(sprint3));
+  assert(!mutation.test(sprint4));
+  assert(sprint3.includes('canonical_performance_snapshot_for_user'));
+  assert(sprint3.includes('canonical_portfolio_holdings_for_user'));
+  assert(!sprint3.includes('from public.position_snapshot'));
+  assert(!sprint4.includes('from public.canonical_wealth_valuations'));
+});
+
+test('removes every Ranking Debug production hook and cached artifact', () => {
+  assert(!fs.existsSync(path.join(root, 'frontend', 'js', 'ranking-debug.js')));
+  const sources = [
+    read('frontend/index.html'),
+    read('frontend/js/app.js'),
+    read('frontend/sw.js')
+  ].join('\n');
+  assert(!/ranking-debug|debugRanking|renderRankingDebug/i.test(sources));
+});
+
+test('Apps Script is a signed-in redirect bridge with one entry point', () => {
+  const manifest = JSON.parse(read('appsscript.json'));
+  const clasp = JSON.parse(read('.clasp.json'));
+  const code = read('Code.js');
+  assert.strictEqual(manifest.webapp.executeAs, 'USER_ACCESSING');
+  assert.strictEqual(manifest.webapp.access, 'ANYONE');
+  assert.strictEqual(clasp.skipSubdirectories, true);
+  assert.strictEqual((code.match(/function\s+doGet\s*\(/g) || []).length, 1);
+  assert(code.includes('https://wealth-os-sooty-six.vercel.app/'));
+  assert(!/profit\s*=|roi\s*=|netWorth\s*=|SpreadsheetApp|doPost\s*\(/.test(code));
+});
+
+console.log('Release Hardening tests passed.');

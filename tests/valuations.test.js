@@ -64,7 +64,7 @@ test('valuation service does not duplicate Portfolio or Net Worth calculations',
 });
 
 test('migration covers Stocks, Mutual Funds, ETF, Gold, Crypto, Business, Real Estate, loans, DPS and FDR', () => {
-  const sql = fs.readFileSync(path.join(__dirname, '..', 'supabase', '044_valuation_engine.sql'), 'utf8').toLowerCase();
+  const sql = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '20260715000044_044_valuation_engine.sql'), 'utf8').toLowerCase();
   ['stock','mutual_fund','etf','gold','crypto','business_investment','real_estate','loan_given','loan_taken','dps','fixed_deposit','fdr','savings_certificate'].forEach(code => assert.ok(sql.includes(code), code));
   ['canonical_asset_valuations','canonical_financial_account_valuations','canonical_wealth_valuations','canonical_asset_performance_inputs','record_asset_valuation','asset_profitability_snapshot','current_net_worth'].forEach(name => assert.ok(sql.includes(name), name));
   assert.ok(sql.includes('sprint_4_financial_baseline'));

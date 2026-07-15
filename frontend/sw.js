@@ -1,4 +1,4 @@
-const WEALTH_OS_CACHE = 'wealth-os-shell-v10-analytics-engine';
+const WEALTH_OS_CACHE = 'wealth-os-shell-v11-release-hardening';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -19,7 +19,6 @@ const SHELL_ASSETS = [
   './js/budget.service.js',
   './js/search.service.js',
   './js/utils.js',
-  './js/ranking-debug.js',
   './js/app.js',
   './js/search.js',
   './js/notifications.js',

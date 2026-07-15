@@ -48,7 +48,7 @@ Credit Card remains non-operational until its approved liability-ledger behavior
 
 ## Deployment Order
 
-1. Apply `supabase/041_financial_accounts_foundation.sql`.
+1. Apply `supabase/migrations/20260715000041_041_financial_accounts_foundation.sql`.
 2. Run `supabase/041_financial_accounts_foundation_verification.sql`.
 3. Confirm every verification query returns its documented expected result.
 4. Deploy the frontend only after the migration verification passes.

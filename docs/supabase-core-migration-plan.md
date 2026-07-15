@@ -16,7 +16,7 @@ Deferred from this phase:
 
 ## 1. Target data model
 
-Created in [supabase/001_core_schema.sql](/d:/Masum/Projects/Wealth-OS/supabase/001_core_schema.sql).
+Created in [migration 001](/d:/Masum/Projects/Wealth-OS/supabase/migrations/20260715000001_001_core_schema.sql).
 
 ### Tables
 
@@ -227,7 +227,7 @@ Target:
 ## 3. Recommended migration sequence
 
 1. Create Supabase project.
-2. Run [supabase/001_core_schema.sql](/d:/Masum/Projects/Wealth-OS/supabase/001_core_schema.sql).
+2. Run [migration 001](/d:/Masum/Projects/Wealth-OS/supabase/migrations/20260715000001_001_core_schema.sql).
 3. Export each Google Sheet tab to CSV:
    - Users
    - AssetCategories

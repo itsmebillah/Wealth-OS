@@ -115,7 +115,7 @@ test('keeps net worth, portfolio, and accounting inputs value-neutral', () => {
 });
 
 test('migration is additive and keeps Cash Savings assets untouched', () => {
-  const migration = fs.readFileSync(path.join(__dirname, '..', 'supabase', '041_financial_accounts_foundation.sql'), 'utf8').toLowerCase();
+  const migration = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '20260715000041_041_financial_accounts_foundation.sql'), 'utf8').toLowerCase();
   assert.ok(migration.includes('create table if not exists public.financial_accounts'));
   assert.ok(migration.includes('create or replace function public.create_financial_account'));
   assert.ok(migration.includes('create or replace function public.sync_financial_account_from_wallet'));

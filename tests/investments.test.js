@@ -94,7 +94,7 @@ test('preserves unavailable ROI and allocation as null', () => {
 });
 
 test('migration is additive, guarded, and transaction-led', () => {
-  const sql = fs.readFileSync(path.join(__dirname, '..', 'supabase', '043_investment_engine.sql'), 'utf8').toLowerCase();
+  const sql = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '20260715000043_043_investment_engine.sql'), 'utf8').toLowerCase();
   ['public.instruments', 'public.positions', 'public.position_lots', 'public.investment_trades', 'public.lot_disposals', 'public.corporate_actions'].forEach(name => assert.ok(sql.includes(name)));
   assert.ok(sql.includes('execute_investment_buy'));
   assert.ok(sql.includes('execute_investment_sell'));
