@@ -1,9 +1,10 @@
-const WEALTH_OS_CACHE = 'wealth-os-shell-v2';
+const WEALTH_OS_CACHE = 'wealth-os-shell-v3-ranking-debug';
 const SHELL_ASSETS = [
   './',
   './index.html',
   './css/styles.css',
   './js/config.js',
+  './js/asset-ranking.js',
   './js/supabase.js',
   './js/assets.service.js',
   './js/transactions.service.js',
@@ -11,6 +12,7 @@ const SHELL_ASSETS = [
   './js/budget.service.js',
   './js/search.service.js',
   './js/utils.js',
+  './js/ranking-debug.js',
   './js/app.js',
   './js/search.js',
   './js/notifications.js',

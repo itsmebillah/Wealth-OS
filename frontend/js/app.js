@@ -987,6 +987,41 @@ function renderProfileAchievementHistory(){
 /* ════ DASHBOARD ════ */
 let _dashData = null;
 let _chartAlloc = null, _chartTrend = null, _chartIncExp = null;
+var _rankingDebugLoadPromise = null;
+
+function rankingDebugRequested() {
+  try {
+    return new URLSearchParams(window.location.search).get('debugRanking') === 'true';
+  } catch (error) {
+    return false;
+  }
+}
+
+function loadRankingDebugModule() {
+  if (window.wealthRankingDebug) return Promise.resolve(window.wealthRankingDebug);
+  if (_rankingDebugLoadPromise) return _rankingDebugLoadPromise;
+
+  _rankingDebugLoadPromise = new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = '/js/ranking-debug.js?debug-module=1';
+    script.dataset.rankingDebugLoader = 'true';
+    script.onload = () => window.wealthRankingDebug
+      ? resolve(window.wealthRankingDebug)
+      : reject(new Error('Ranking Debug module loaded without registering its API'));
+    script.onerror = () => reject(new Error('Ranking Debug module failed to load'));
+    document.head.appendChild(script);
+  });
+
+  return _rankingDebugLoadPromise;
+}
+
+function renderRankingDebug(dashboard) {
+  if (!rankingDebugRequested()) return;
+  loadRankingDebugModule()
+    .then(debug => debug.render(dashboard))
+    .catch(error => console.error('Ranking Debug:', error));
+}
+
 function renderDashboard(d) {
   
   const kpi = d.kpi;
@@ -1195,7 +1230,7 @@ function renderDashboard(d) {
   }
   document.getElementById('top-assets-list').innerHTML   = assetPerfHTML(d.topAssets);
   document.getElementById('worst-assets-list').innerHTML = assetPerfHTML(d.worstAssets, d.eligibleAssetCount < 2 ? 'Not enough assets' : 'No distinct bottom assets');
-  if (window.wealthRankingDebug) window.wealthRankingDebug.render(d);
+  renderRankingDebug(d);
 
   // ── GOALS ──
   document.getElementById('goals-list').innerHTML = d.goalsProgress.length
