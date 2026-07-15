@@ -37,6 +37,8 @@
 
   function mergeAssetProfitability(asset, profitabilityRow) {
     if (!profitabilityRow) {
+      asset.returnedCapital = Number(asset.returnedCapital || 0);
+      asset.passiveIncome = Number(asset.passiveIncome || 0);
       asset.directExpense = Number(asset.directExpense || 0);
       asset.allocatedExpense = Number(asset.allocatedExpense || 0);
       asset.totalExpense = Number(asset.totalExpense || 0);
@@ -46,11 +48,16 @@
       return asset;
     }
 
+    asset.purchaseValue = Number(profitabilityRow.purchase_value || 0);
+    asset.currentValue = Number(profitabilityRow.current_value || 0);
+    asset.totalCostBasis = asset.purchaseValue;
+    asset.returnedCapital = Number(profitabilityRow.returned_capital || 0);
+    asset.passiveIncome = Number(profitabilityRow.passive_income || 0);
     asset.directExpense = Number(profitabilityRow.direct_expense || 0);
     asset.allocatedExpense = Number(profitabilityRow.allocated_expense || 0);
     asset.totalExpense = Number(profitabilityRow.total_expense || 0);
     asset.profit = Number(profitabilityRow.profit || 0);
-    asset.rawROI = Number(asset.purchaseValue || 0) > 0 && profitabilityRow.roi != null
+    asset.rawROI = asset.purchaseValue > 0 && profitabilityRow.roi != null
       ? window.wealthAssetRanking.finiteNumberOrNull(profitabilityRow.roi)
       : null;
     asset.roi = asset.rawROI;
@@ -363,6 +370,11 @@
       notes: assetRow.notes || "",
       tags: parseTags(assetRow.tags).join(", "),
       favorite: !!assetRow.is_favorite,
+      returnedCapital: returned,
+      passiveIncome: income,
+      directExpense: expense,
+      allocatedExpense: 0,
+      totalExpense: expense,
       profit: profit,
       rawROI: rawROI,
       roi: rawROI

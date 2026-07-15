@@ -1,6 +1,6 @@
 {
   "scripts": {
-    "test": "node tests/asset-ranking.test.js"
+    "test": "node tests/asset-ranking.test.js && node tests/asset-profitability.test.js"
   },
   "dependencies": {
     "@vercel/analytics": "^2.0.1",
