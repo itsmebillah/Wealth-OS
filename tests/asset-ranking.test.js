@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const { rankAssets } = require('../frontend/js/asset-ranking.js');
+const { rankAssets, explainComparison, explainRankPosition } = require('../frontend/js/asset-ranking.js');
 
 function asset(id, rawROI, profit, extra = {}) {
   return Object.assign({ id, name: id, status: 'active', rawROI, profit }, extra);
@@ -100,6 +100,34 @@ for (const count of [2, 3, 4, 5, 10]) {
   assert.equal(original[0], firstObject);
   assert.deepEqual(ids(result.ranked), ['A', 'B']);
   assert.notEqual(result.ranked[1], original[0]);
+}
+
+{
+  const roiDecision = explainComparison(
+    asset('higher-roi', 20, 10),
+    asset('lower-roi', 10, 100000)
+  );
+  assert.equal(roiDecision.decidedBy, 'ROI');
+  assert.equal(roiDecision.order < 0, true);
+
+  const profitDecision = explainComparison(
+    asset('higher-profit', null, 20),
+    asset('lower-profit', null, 10)
+  );
+  assert.equal(profitDecision.decidedBy, 'Profit');
+  assert.equal(profitDecision.reason, 'ROI unavailable → Profit fallback');
+
+  const idDecision = explainComparison(
+    asset('A', 10, 10),
+    asset('B', 10, 10)
+  );
+  assert.equal(idDecision.decidedBy, 'Asset ID');
+
+  const ranked = rankAssets([
+    asset('B', null, 10),
+    asset('A', null, 20)
+  ]).ranked;
+  assert.equal(explainRankPosition(ranked, 1).reason, 'ROI unavailable → Profit fallback');
 }
 
 console.log('asset-ranking tests passed');

@@ -1354,6 +1354,7 @@
       assetContributors: assetContributors,
       bestAsset: performanceRanking.best,
       worstAsset: performanceRanking.worst,
+      rankedAssets: performanceRanking.ranked,
       topAssets: performanceRanking.top,
       worstAssets: performanceRanking.bottom,
       eligibleAssetCount: performanceRanking.eligibleCount,

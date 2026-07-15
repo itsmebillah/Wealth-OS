@@ -61,18 +61,65 @@
     return 0;
   }
 
-  function compareRankedAssets(a, b) {
+  function explainComparison(a, b) {
     var roiOrder = compareNullableNumberDesc(a.rawROI, b.rawROI);
-    if (roiOrder !== 0) return roiOrder;
+    if (roiOrder !== 0) {
+      return {
+        order: roiOrder,
+        decidedBy: "ROI",
+        reason: a.rawROI === null || b.rawROI === null
+          ? "ROI availability decided ordering"
+          : "Raw ROI decided ordering"
+      };
+    }
 
     var profitOrder = compareNullableNumberDesc(a.profit, b.profit);
-    if (profitOrder !== 0) return profitOrder;
+    if (profitOrder !== 0) {
+      return {
+        order: profitOrder,
+        decidedBy: "Profit",
+        reason: a.rawROI === null && b.rawROI === null
+          ? "ROI unavailable → Profit fallback"
+          : "Raw ROI tied → Profit tie-break"
+      };
+    }
 
     var aId = String(a.id);
     var bId = String(b.id);
-    if (aId < bId) return -1;
-    if (aId > bId) return 1;
-    return 0;
+    var idOrder = aId < bId ? -1 : (aId > bId ? 1 : 0);
+    return {
+      order: idOrder,
+      decidedBy: "Asset ID",
+      reason: a.rawROI === null && b.rawROI === null
+        ? "ROI unavailable → Profit fallback → Asset ID tie-break"
+        : "Raw ROI and profit tied → Asset ID tie-break"
+    };
+  }
+
+  function compareRankedAssets(a, b) {
+    return explainComparison(a, b).order;
+  }
+
+  function explainRankPosition(ranked, index) {
+    var rows = Array.isArray(ranked) ? ranked : [];
+    var asset = rows[index];
+    if (!asset) return { decidedBy: "Asset ID", reason: "No ranked asset" };
+
+    if (index === 0) {
+      if (asset.rawROI !== null) {
+        return { decidedBy: "ROI", reason: "Highest available raw ROI" };
+      }
+      if (asset.profit !== null) {
+        return { decidedBy: "Profit", reason: "ROI unavailable → Profit fallback" };
+      }
+      return { decidedBy: "Asset ID", reason: "ROI and profit unavailable → Asset ID fallback" };
+    }
+
+    var explanation = explainComparison(rows[index - 1], asset);
+    return {
+      decidedBy: explanation.decidedBy,
+      reason: explanation.reason
+    };
   }
 
   function normalizeForRanking(asset) {
@@ -127,6 +174,8 @@
     rankAssets: rankAssets,
     isEligibleAsset: isEligibleAsset,
     compareRankedAssets: compareRankedAssets,
+    explainComparison: explainComparison,
+    explainRankPosition: explainRankPosition,
     finiteNumberOrNull: finiteNumberOrNull
   };
 });

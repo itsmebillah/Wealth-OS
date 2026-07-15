@@ -1195,6 +1195,7 @@ function renderDashboard(d) {
   }
   document.getElementById('top-assets-list').innerHTML   = assetPerfHTML(d.topAssets);
   document.getElementById('worst-assets-list').innerHTML = assetPerfHTML(d.worstAssets, d.eligibleAssetCount < 2 ? 'Not enough assets' : 'No distinct bottom assets');
+  if (window.wealthRankingDebug) window.wealthRankingDebug.render(d);
 
   // ── GOALS ──
   document.getElementById('goals-list').innerHTML = d.goalsProgress.length
