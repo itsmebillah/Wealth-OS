@@ -39,6 +39,7 @@
 
   function isEligibleAsset(asset) {
     if (!asset || asset.id === null || asset.id === undefined || asset.id === "") return false;
+    if (asset.rankingEligible === false) return false;
     if (EXCLUDED_STATUSES[normalizedStatus(asset)]) return false;
     return !isHidden(asset);
   }

@@ -92,6 +92,59 @@ Use `created_at` for goal recency sorting unless production verification shows a
 
 These tables exist in the repository migrations and may or may not already be present in production. Verify before use.
 
+### Sprint 1 Financial Accounts (migration 041; deployment must be verified)
+
+- `financial_account_types`
+- `financial_accounts`
+
+Read model:
+
+- `financial_account_balances`
+
+Creation RPC:
+
+- `create_financial_account(jsonb)`
+
+Compatibility rule:
+
+- `financial_accounts.legacy_wallet_id` links one canonical account to one existing wallet.
+- Existing net worth, dashboard, reports, transactions, and custody continue to use wallets during Sprint 1.
+- Credit Card is foundation-only and does not post or enter net worth.
+- Existing Cash Savings assets remain unchanged until a separately approved value migration.
+
+### Sprint 2 Contract Engine (migration 042; deployment must be verified)
+
+Tables:
+
+- `contract_types`
+- `contracts`
+- `dps_contract_terms`
+- `fixed_deposit_contract_terms`
+- `contract_schedule_entries`
+- `contract_state_history`
+- `contract_valuations`
+
+Read models:
+
+- `contract_projection_snapshot`
+- `contract_accounting_hooks`
+- `contract_valuation_hooks`
+- `contract_performance_hooks`
+- `contract_cash_flow_hooks`
+
+RPCs:
+
+- `create_contract(jsonb)`
+- `update_contract(uuid, jsonb)`
+- `close_contract(uuid, date, numeric, text)`
+
+Compatibility rule:
+
+- `contracts.legacy_asset_id` is a one-to-one link to the existing asset projection.
+- Existing asset values remain the only values counted by net worth, portfolio, reports, profitability, and ranking.
+- Existing DPS/FDR assets are linked without changing financial values and remain `needs_review` until contractual terms can be verified.
+- Planned schedules are not automation instructions in Sprint 2.
+
 ### Core
 
 - `users`
@@ -213,7 +266,59 @@ Verify existence in production before calling from new code.
 
 - `global_search(text, integer)`
 
+### Valuation (local migration 044)
+
+- `valuation_methods`
+- `valuation_sources`
+- `valuations`
+- `current_valuation_selections`
+- `canonical_asset_valuations`
+- `canonical_financial_account_valuations`
+- `canonical_wealth_valuations`
+- `canonical_asset_performance_inputs`
+- `record_asset_valuation(jsonb)`
+
+Valuation history is append-only to authenticated clients. Current selection is deterministic by effective date, recorded time, and valuation ID. Legacy asset values remain synchronized compatibility projections.
+
+### Performance (local migration 045)
+
+- `performance_metric_definitions`
+- `canonical_performance_snapshot(date)`
+- `canonical_portfolio_performance(date)`
+- `canonical_income_ranking(date,date)`
+
+`asset_profitability_snapshot()` and `position_snapshot` are compatibility projections over the canonical Performance Engine. Advanced metrics remain explicitly unavailable until their required historical series are approved and implemented.
+
 ## Known Drift Risks
+
+### Sprint 5 Canonical Performance Engine (local migration 045)
+
+Migration 045 must follow migrations 041–044. Production rollout must run `045_canonical_performance_engine_verification.sql` and compare current profitability and ranking output before enabling the updated frontend.
+
+### Sprint 6 Portfolio and Net Worth Engine (local migration 046)
+
+Migration 046 introduces the canonical holdings and aggregation boundary:
+
+- `portfolio_classification_rules`
+- `canonical_portfolio_holdings(date)`
+- `canonical_portfolio_engine(date)`
+- `portfolio_daily_snapshots`
+- `capture_daily_portfolio_snapshot(date)`
+- `canonical_net_worth_history(date,date)`
+
+`current_net_worth()` remains backward compatible and delegates to canonical holdings. `position_snapshot.allocation_percent` uses the complete portfolio denominator. Dashboard, Wallet exposure, Reports, Analytics, Valuation summaries, and exports consume the Portfolio Engine. Contracts and Positions remain enrichment links and are never counted separately from their Asset projection.
+
+Migration 046 must follow migration 045. Execute `046_portfolio_net_worth_engine_verification.sql` through an authenticated application session before enabling the Sprint 6 frontend.
+
+### Sprint 4 Valuation Engine (local migration 044)
+
+Migration 044 must be applied only after migrations 041–043. Its backfill is guarded by Asset, Wallet, Transaction, and wallet-balance baselines. Production deployment must run `044_valuation_engine_verification.sql` before application rollout.
+
+### Sprint 3 Investment Engine (local migration 043)
+
+Migration 043 adds canonical `instrument_types`, `instruments`, `positions`, `position_lots`, `investment_trades`, `lot_disposals`, `position_valuations`, and `corporate_actions` objects. Operational products are Stock, Mutual Fund, ETF, and Gold; Crypto and Business Investments remain foundation-only.
+
+Governed RPCs are `execute_investment_buy(jsonb)`, `execute_investment_sell(jsonb)`, and `update_position_market_price(uuid,numeric,date)`. `position_snapshot` and `position_lot_snapshot` are owner-scoped read models. The linked asset remains the only existing net-worth projection, while the profitability RPC consumes Position values for linked holdings and preserves the legacy formula for every other asset.
 
 - Local `001_core_schema.sql` contains a broader transaction check constraint than currently observed production values.
 - Some migrations previously assumed `public.transaction_type`; production does not have that enum.
@@ -229,3 +334,11 @@ Verify existence in production before calling from new code.
 4. Verify every enum/type with `pg_type`; do not assume custom enums.
 5. Verify RLS and policies for new persisted tables.
 6. Prefer a verification SQL file next to every migration.
+# Sprint 7 canonical Analytics and Reporting
+
+Migration `047_analytics_reporting_engine.sql` adds the `analytics-v1` read model:
+
+- `canonical_transaction_analytics(date,date,text)` provides zero-filled Daily, Weekly, Monthly, Quarterly, and Yearly Income, Expense, and Cash Flow series.
+- `canonical_analytics_engine(date,date,text)` is the only approved KPI, analytics, reporting, ranking, time-series, and visualization response.
+- Dashboard, Analytics, Monthly/Yearly Reports, and analytical exports consume `frontend/js/analytics.service.js`.
+- The engine delegates balances, valuations, performance, allocations, and ranking inputs to migrations 044 through 046; it does not modify accounting formulas or stored financial data.

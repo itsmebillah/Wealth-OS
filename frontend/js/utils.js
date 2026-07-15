@@ -45,12 +45,20 @@ var W_ICONS = {
   Cash: String.fromCodePoint(0x1F4B5),
   Bank: String.fromCodePoint(0x1F3E6),
   Broker: String.fromCodePoint(0x1F4CA),
-  MFS: String.fromCodePoint(0x1F4F1)
+  MFS: String.fromCodePoint(0x1F4F1),
+  "Savings Account": String.fromCodePoint(0x1F3E6),
+  "Broker Account": String.fromCodePoint(0x1F4CA),
+  "Mobile Financial Service": String.fromCodePoint(0x1F4F1),
+  "Credit Card": String.fromCodePoint(0x1F4B3)
 };
 
 function fmtCurrency(n, options = {}) {
   const space = options.space === false ? '' : ' ';
   return `${CURRENCY_SYMBOL}${space}${fmt(n)}`;
+}
+
+function fmtPerformanceMoney(n, options = {}) {
+  return n == null || n === '' ? 'Not Yet Available' : fmtCurrency(n, options);
 }
 
 function ensureChartCanvas(canvasId) {

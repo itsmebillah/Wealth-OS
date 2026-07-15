@@ -5,7 +5,7 @@ let _globalSearchToken = 0;
 
 const GLOBAL_SEARCH_GROUPS = [
   ['asset', 'Assets'],
-  ['wallet', 'Wallets'],
+  ['wallet', 'Financial Accounts'],
   ['transaction', 'Transactions'],
   ['goal', 'Goals'],
   ['recurring_rule', 'Recurring Rules'],

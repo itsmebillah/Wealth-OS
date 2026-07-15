@@ -51,7 +51,7 @@ const SETTINGS_SECTIONS = [
 const HELP_MANUAL = {
   en: [
     { key: 'getting-started', title: 'Getting Started', tags: ['start', 'setup', 'dashboard'], body: 'Start with wallets, then add assets and transactions. The dashboard summarizes net worth, cash, portfolio value, goals, alerts, and recent activity.' },
-    { key: 'wallets', title: 'Wallets', tags: ['wallet', 'cash', 'bank', 'mfs', 'broker'], body: 'Wallets represent cash locations such as bank, MFS, cash, or broker accounts. Deposits increase cash, expenses reduce cash, and transfers move money between wallets without changing wealth except for fees.' },
+    { key: 'wallets', title: 'Financial Accounts', tags: ['account', 'wallet', 'cash', 'savings', 'bank', 'mfs', 'broker'], body: 'Financial Accounts represent cash locations such as savings, mobile financial service, cash, or broker accounts. Deposits increase cash, expenses reduce cash, and transfers move money between accounts without changing wealth except for fees.' },
     { key: 'assets', title: 'Assets', tags: ['asset', 'portfolio', 'investment', 'valuation'], body: 'Assets are holdings such as DPS, FDR, stocks, land, gold, livestock, or business investments. Current value drives portfolio value, while purchase value and activity drive profitability.' },
     { key: 'transactions', title: 'Transactions', tags: ['transaction', 'income', 'expense', 'transfer'], body: 'Transactions connect wallets and assets. Use deposits for new cash, expenses for spending, asset purchases and sales for investments, and transfers for moving cash between wallets.' },
     { key: 'budgets', title: 'Budgets', tags: ['budget', 'actual', 'remaining', 'warning'], body: 'Budgets track planned vs actual spending by overall, category, asset type, or wallet. Healthy, warning, and exceeded states are based on utilization.' },
@@ -279,12 +279,15 @@ function showPage(name) {
 
   if (name === 'dashboard' && _dashData === null) loadDashboard();
   if (name === 'assets') loadAssetsPage();
+  if (name === 'investments') loadInvestmentsPage();
   if (name === 'transactions') loadTransactionsPage();
   if (name === 'wallets') loadWalletsPage();
+  if (name === 'contracts') loadContractsPage();
   if (name === 'goals') loadGoalsPage();
   if (name === 'budget') loadBudgetPage();
   if (name === 'recurring') loadRecurringPage();
   if (name === 'analytics') loadAnalyticsPage();
+  if (name === 'valuations') loadValuationsPage();
   if (name === 'notifications') loadNotificationsPage();
   if (name === 'documents') loadDocumentsPage();
   if (name === 'reports') loadReportsPage();
@@ -1039,8 +1042,10 @@ function renderDashboard(d) {
   document.getElementById('hero-name').textContent = _userName || 'User';
   document.getElementById('hero-networth').textContent = '৳ ' + fmt(kpi.netWorth);
   const mg = parseFloat(kpi.monthlyGrowth);
-  document.getElementById('hero-growth').innerHTML =
-    `<span style="color:${mg>=0?'#86EFAC':'#FCA5A5'}">${mg>=0?'▲':'▼'} ${Math.abs(mg)}%</span> vs last month`;
+  const hasMonthlyGrowth = Number.isFinite(mg);
+  document.getElementById('hero-growth').innerHTML = hasMonthlyGrowth
+    ? `<span style="color:${mg>=0?'#86EFAC':'#FCA5A5'}">${mg>=0?'▲':'▼'} ${Math.abs(mg)}%</span> vs last month`
+    : '<span style="color:#CBD5E1">Not enough snapshot history</span>';
   document.getElementById('hero-best').textContent = d.bestAsset ? d.bestAsset.name : 'Not enough assets';
   document.getElementById('hero-worst').textContent = d.worstAsset ? d.worstAsset.name : 'Not enough assets';
   document.getElementById('hero-cash').textContent  = '৳ ' + fmt(kpi.totalCash);
@@ -1051,12 +1056,12 @@ function renderDashboard(d) {
   evaluateEngagementFeatures(d);
 
   const kpis = [
-    { label: 'Net Worth',      val: kpi.netWorth,      icon: '💎', color: '#6366F1', change: kpi.monthlyGrowth + '%', up: mg >= 0 },
+    { label: 'Net Worth',      val: kpi.netWorth,      icon: '💎', color: '#6366F1', change: hasMonthlyGrowth ? kpi.monthlyGrowth + '%' : '', up: !hasMonthlyGrowth || mg >= 0 },
     { label: 'Portfolio Value',val: kpi.totalPortfolio, icon: '📊', color: '#8B5CF6', change: '', up: true },
     { label: 'Cash Available', val: kpi.totalCash,      icon: '💵', color: '#22C55E', change: '', up: true },
     { label: 'Total Invested', val: kpi.totalInvested,  icon: '💰', color: '#F59E0B', change: '', up: true },
     { label: 'Total Profit', val: kpi.totalProfit, icon: '📈', color: '#22C55E', change: 'View breakdown', up: kpi.totalProfit >= 0, breakdown: 'profit' },
-    { label: 'ROI',            val: kpi.roi + '%',      icon: '🎯', color: '#EF4444', change: 'View breakdown', up: kpi.roi >= 0, raw: true, breakdown: 'roi' },
+    { label: 'ROI', val: kpi.roi == null ? 'N/A' : Number(kpi.roi).toFixed(2) + '%', icon: '🎯', color: '#EF4444', change: 'View breakdown', up: kpi.roi == null || kpi.roi >= 0, raw: true, breakdown: 'roi' },
     { label: 'Passive Income', val: kpi.passiveIncome,  icon: '🔄', color: '#06B6D4', change: '', up: true },
     { label: 'Withdrawn',      val: kpi.totalWithdrawn, icon: '📤', color: '#94A3B8', change: '', up: true }
   ];
@@ -1086,7 +1091,10 @@ function renderDashboard(d) {
         responsive: true, maintainAspectRatio: false, cutout: '65%',
         plugins: {
           legend: { position: 'right', labels: { color: getComputedStyle(document.documentElement).getPropertyValue('--text').trim() || '#fff', padding: 12, font: { size: 12 } } },
-          tooltip: { callbacks: { label: ctx => ` ${ctx.label}: ৳${fmt(ctx.raw)} (${((ctx.raw / allocVals.reduce((a,b)=>a+b,0))*100).toFixed(1)}%)` } }
+          tooltip: { callbacks: { label: ctx => {
+            const row = ((d.portfolio && d.portfolio.allocations && d.portfolio.allocations.assetClass) || []).find(item => item.bucket === ctx.label);
+            return ` ${ctx.label}: ৳${fmt(ctx.raw)} (${row && row.percentage != null ? Number(row.percentage).toFixed(1) : 'N/A'}%)`;
+          } } }
         }
       }
     });
@@ -1138,45 +1146,22 @@ function renderDashboard(d) {
   });
 
   // ── WALLETS ──
-  const wIcons = { Cash:'💵', Bank:'🏦', Broker:'📊', MFS:'📱' };
+  const wIcons = { Cash:'💵', Bank:'🏦', Broker:'📊', MFS:'📱', 'Savings Account':'🏦', 'Broker Account':'📊', 'Mobile Financial Service':'📱' };
   
   document.getElementById('wallet-list').innerHTML = d.wallets.length
-    ? d.wallets.map(w => `
-      <div class="wallet-item">
-        <div class="wallet-icon">${wIcons[w.type] || '💳'}</div>
-        <div class="wallet-info">
-          <div class="wallet-name">${w.name}</div>
-          <div class="wallet-type">${w.type}${w.custodyAssetCount ? ` · ${w.custodyAssetCount} held asset${w.custodyAssetCount > 1 ? 's' : ''}` : ''}</div>
-          <div class="wallet-type">Cash: ৳ ${fmt(w.cashBalance || w.balance)}${w.custodyCurrentValue ? ` · Held: ৳ ${fmt(w.custodyCurrentValue)}` : ''}</div>
-          <div class="wallet-type">${w.type}${w.custodyAssetCount ? ` · ${w.custodyAssetCount} held asset${w.custodyAssetCount > 1 ? 's' : ''}` : ''}</div>
-        </div>
-        <div class="wallet-bal">৳ ${fmt(w.balance)}</div>
-      </div>`).join('')
-    : emptyStateHTML('fa-wallet', 'Create your first wallet', 'Wallets hold your cash, bank, MFS, or broker balances.', '<button class="btn-primary btn-sm" onclick="openModal(\'modal-add-wallet\')"><i class="fa-solid fa-plus"></i> Add Wallet</button>');
-  document.getElementById('wallet-list').innerHTML = d.wallets.length
     ? d.wallets.map(renderWalletSummaryListItem).join('')
-    : emptyStateHTML('fa-wallet', 'Create your first wallet', 'Wallets hold your cash, bank, MFS, or broker balances.', '<button class="btn-primary btn-sm" onclick="openModal(\'modal-add-wallet\')"><i class="fa-solid fa-plus"></i> Add Wallet</button>');
+    : emptyStateHTML('fa-building-columns', 'Create your first account', 'Financial Accounts hold your cash, savings, mobile financial service, or broker balances.', '<button class="btn-primary btn-sm" onclick="openModal(\'modal-add-wallet\')"><i class="fa-solid fa-plus"></i> Add Account</button>');
 
   document.getElementById('broker-exposure-list').innerHTML = d.brokerExposure.length
     ? d.brokerExposure.map(w => `
       <div class="wallet-item">
         <div class="wallet-icon">${wIcons[w.type] || '💳'}</div>
         <div class="wallet-info">
-          <div class="wallet-name">${w.name}</div>
+          <div class="wallet-name">${escapeHTML(w.name)}</div>
           <div class="wallet-type">Cash ${fmtCurrency(w.cashBalance)} · Held ${fmtCurrency(w.custodyCurrentValue)} · Total ${fmtCurrency(w.totalEconomicValue)}</div>
         </div>
       </div>`).join('')
-    : emptyStateHTML('fa-building-columns', 'No broker or custody exposure yet', 'Assign a custody wallet or add a broker wallet to see exposure here.');
-  document.getElementById('broker-exposure-list').innerHTML = d.brokerExposure.length
-    ? d.brokerExposure.map(w => `
-      <div class="wallet-item">
-        <div class="wallet-icon">${wIcons[w.type] || '💳'}</div>
-        <div class="wallet-info">
-          <div class="wallet-name">${w.name}</div>
-          <div class="wallet-type">Cash ${fmtCurrency(w.cashBalance)} · Held ${fmtCurrency(w.custodyCurrentValue)} · Total ${fmtCurrency(w.totalEconomicValue)}</div>
-        </div>
-      </div>`).join('')
-    : emptyStateHTML('fa-building-columns', 'No broker or custody exposure yet', 'Assign a custody wallet or add a broker wallet to see exposure here.');
+    : emptyStateHTML('fa-building-columns', 'No broker or custody exposure yet', 'Assign a custody account or add a broker account to see exposure here.');
 
   document.getElementById('custody-gap-list').innerHTML = d.custodyExceptions.length
     ? d.custodyExceptions.map(a => `
@@ -1280,12 +1265,6 @@ function dashboardContributors() {
   return Array.isArray(_dashData && _dashData.assetContributors) ? _dashData.assetContributors : [];
 }
 
-function contributorShare(profit) {
-  const total = Math.abs(Number(_dashData?.kpi?.totalProfit || 0));
-  if (!total) return '0.0%';
-  return ((Math.abs(Number(profit || 0)) / total) * 100).toFixed(1) + '%';
-}
-
 function renderMetricTile(label, value, tone) {
   return `
     <div class="kpi-explain-metric ${tone || ''}">
@@ -1306,8 +1285,8 @@ function renderContributorRows(list, emptyTitle) {
         <span>${escapeHTML(asset.categoryName || 'Asset')} · ${formatROI(asset.rawROI)} ROI</span>
       </div>
       <div class="kpi-contributor-values">
-        <em>${contributorShare(asset.profit)}</em>
-        <strong class="${Number(asset.profit || 0) >= 0 ? 'positive' : 'negative'}">${fmtCurrency(asset.profit, { space: false })}</strong>
+        <em>${asset.contributionPct == null ? 'N/A' : Math.abs(Number(asset.contributionPct)).toFixed(1) + '%'}</em>
+        <strong class="${asset.profit == null ? '' : (Number(asset.profit) >= 0 ? 'positive' : 'negative')}">${fmtPerformanceMoney(asset.profit, { space: false })}</strong>
       </div>
       <i class="fa-solid fa-chevron-right"></i>
     </button>
@@ -1349,40 +1328,13 @@ function renderRoiBreakdown() {
   `;
 }
 
-function sourceLabelForAsset(asset, positive) {
-  const category = String(asset.categoryName || '').toLowerCase();
-  if (!positive && Number(asset.totalExpense || 0) > 0) {
-    if (category.includes('maintenance')) return 'Maintenance Costs';
-    return Number(asset.allocatedExpense || 0) > Number(asset.directExpense || 0) ? 'Allocated Expenses' : 'Direct Expenses';
-  }
-  if (category.includes('livestock') || category.includes('dairy') || category.includes('farm')) return 'Livestock Income';
-  if (category.includes('dps') || category.includes('fdr') || category.includes('deposit')) return 'DPS Interest';
-  if (category.includes('stock') || category.includes('share')) return 'Dividends';
-  if (category.includes('land') || category.includes('rent') || category.includes('property')) return 'Rental Income';
-  return positive ? 'Capital Gain' : 'Performance Drag';
-}
-
-function groupProfitSources(contributors, positive) {
-  const rows = {};
-  contributors.forEach(asset => {
-    const profit = Number(asset.profit || 0);
-    if (positive && profit <= 0) return;
-    if (!positive && profit >= 0) return;
-    const label = sourceLabelForAsset(asset, positive);
-    if (!rows[label]) rows[label] = { label, amount: 0, count: 0 };
-    rows[label].amount += profit;
-    rows[label].count += 1;
-  });
-  return Object.keys(rows).map(key => rows[key]).sort((a,b) => Math.abs(b.amount) - Math.abs(a.amount));
-}
-
 function renderSourceRows(rows, emptyTitle) {
   if (!rows.length) return emptyStateHTML('fa-list-check', emptyTitle, 'No matching profit source rows yet.');
   return rows.map(row => `
     <button class="kpi-source-row" onclick="openProfitSourceTransactions('${encodeURIComponent(transactionSearchTermForSource(row.label))}')">
       <div>
         <strong>${escapeHTML(row.label)}</strong>
-        <span>${row.count} asset${row.count === 1 ? '' : 's'} included in canonical asset profitability</span>
+        <span>Canonical Performance Engine output</span>
       </div>
       <strong class="${Number(row.amount || 0) >= 0 ? 'positive' : 'negative'}">${fmtCurrency(row.amount, { space: false })}</strong>
     </button>
@@ -1401,10 +1353,10 @@ function transactionSearchTermForSource(label) {
   return label || '';
 }
 
-function renderCostRows(contributors) {
-  const direct = contributors.reduce((sum, asset) => sum + Number(asset.directExpense || 0), 0);
-  const allocated = contributors.reduce((sum, asset) => sum + Number(asset.allocatedExpense || 0), 0);
-  const otherCosts = contributors.reduce((sum, asset) => sum + Math.max(0, Number(asset.totalExpense || 0) - Number(asset.directExpense || 0) - Number(asset.allocatedExpense || 0)), 0);
+function renderCostRows(kpi) {
+  const direct = Number(kpi.directExpense || 0);
+  const allocated = Number(kpi.allocatedExpense || 0);
+  const otherCosts = Math.max(0, Number(kpi.totalExpense || 0) - direct - allocated);
   const rows = [
     { label: 'Direct Expenses', amount: direct },
     { label: 'Allocated Expenses', amount: allocated },
@@ -1422,10 +1374,17 @@ function renderCostRows(contributors) {
 function renderProfitBreakdown() {
   const kpi = _dashData.kpi;
   const contributors = dashboardContributors();
-  const positiveRows = groupProfitSources(contributors, true);
-  const negativeRows = groupProfitSources(contributors, false);
-  const positiveTotal = contributors.filter(asset => Number(asset.profit || 0) > 0).reduce((sum, asset) => sum + Number(asset.profit || 0), 0);
-  const negativeTotal = contributors.filter(asset => Number(asset.profit || 0) < 0).reduce((sum, asset) => sum + Number(asset.profit || 0), 0);
+  const positiveRows = [
+    { label: 'Capital Gain', amount: Number(kpi.capitalGain || 0) },
+    { label: 'Passive Income', amount: Number(kpi.passiveIncome || 0) }
+  ].filter(row => row.amount > 0);
+  const negativeRows = [
+    { label: 'Capital Gain', amount: Number(kpi.capitalGain || 0) },
+    { label: 'Direct Expenses', amount: -Number(kpi.directExpense || 0) },
+    { label: 'Allocated Expenses', amount: -Number(kpi.allocatedExpense || 0) }
+  ].filter(row => row.amount < 0);
+  const positiveTotal = Number(kpi.positiveProfit || 0);
+  const negativeTotal = Number(kpi.negativeProfit || 0);
   return `
     <div class="kpi-explain-summary">
       ${renderMetricTile('Positive Asset Profit', fmtCurrency(positiveTotal, { space: false }), 'positive')}
@@ -1454,7 +1413,7 @@ function renderProfitBreakdown() {
     </div>
     <section class="kpi-breakdown-panel">
       <div class="settings-section-title">Costs Included In Asset Profit</div>
-      ${renderCostRows(contributors)}
+      ${renderCostRows(kpi)}
     </section>
     <section class="kpi-breakdown-panel">
       <div class="settings-section-title">What Contributes Most / Hurts Most</div>
@@ -1603,8 +1562,8 @@ function renderWalletSummaryListItem(wallet) {
     <button class="wallet-item wallet-item-button" onclick="openWalletDetail('${wallet.id}')">
       <div class="wallet-icon">${W_ICONS[wallet.type] || '💳'}</div>
       <div class="wallet-info">
-        <div class="wallet-name">${wallet.name}</div>
-        <div class="wallet-type">${wallet.type} · ${countText}</div>
+        <div class="wallet-name">${escapeHTML(wallet.name)}</div>
+        <div class="wallet-type">${escapeHTML(wallet.type)} · ${countText}</div>
         <div class="wallet-type">Invested ${fmtCurrency(wallet.custodyCostBasis || 0)} · Market ${fmtCurrency(wallet.custodyCurrentValue || 0)} · Exposure ${fmtCurrency(wallet.totalEconomicValue || 0)}</div>
       </div>
       <div class="wallet-bal">${fmtCurrency(wallet.totalEconomicValue || 0)}</div>
@@ -1616,8 +1575,8 @@ function renderWalletSummaryCard(wallet) {
   return `
     <button class="wallet-card wallet-card-button" onclick="openWalletDetail('${wallet.id}')">
       <div class="wallet-card-icon">${W_ICONS[wallet.type] || '💳'}</div>
-      <div class="wallet-card-name">${wallet.name}</div>
-      <div class="wallet-card-type">${wallet.type} · ${countText}</div>
+      <div class="wallet-card-name">${escapeHTML(wallet.name)}</div>
+      <div class="wallet-card-type">${escapeHTML(wallet.type)} · ${countText}</div>
       <div class="wallet-card-type">Invested ${fmtCurrency(wallet.custodyCostBasis || 0)} · Market ${fmtCurrency(wallet.custodyCurrentValue || 0)}</div>
       <div class="wallet-card-balance">${fmtCurrency(wallet.totalEconomicValue || 0)}</div>
     </button>`;
@@ -1735,15 +1694,15 @@ function renderFirstTimeSetup(d) {
       <div class="setup-panel-header">
         <div>
           <div class="setup-panel-title">Finish setting up Wealth OS</div>
-          <div class="setup-panel-copy">Start with a wallet, then add assets, transactions, and goals as your records grow.</div>
+          <div class="setup-panel-copy">Start with a financial account, then add assets, transactions, and goals as your records grow.</div>
         </div>
-        <button class="btn-secondary btn-sm" onclick="showPage('wallets')"><i class="fa-solid fa-wallet"></i> Wallets</button>
+        <button class="btn-secondary btn-sm" onclick="showPage('wallets')"><i class="fa-solid fa-building-columns"></i> Accounts</button>
       </div>
       <div class="setup-steps">
         <div class="setup-step ${hasWallet ? 'done' : ''}">
-          <div class="setup-step-top"><div class="setup-step-icon"><i class="fa-solid ${hasWallet ? 'fa-check' : 'fa-wallet'}"></i></div><div class="setup-step-name">Create a wallet</div></div>
-          <div class="setup-step-copy">Add your cash, bank, MFS, or broker account so money movement has a home.</div>
-          <button class="${hasWallet ? 'btn-secondary' : 'btn-primary'} btn-sm" onclick="openModal('modal-add-wallet')"><i class="fa-solid fa-plus"></i> ${hasWallet ? 'Add Another' : 'Add Wallet'}</button>
+          <div class="setup-step-top"><div class="setup-step-icon"><i class="fa-solid ${hasWallet ? 'fa-check' : 'fa-building-columns'}"></i></div><div class="setup-step-name">Create an account</div></div>
+          <div class="setup-step-copy">Add your cash, savings, mobile financial service, or broker account so money movement has a home.</div>
+          <button class="${hasWallet ? 'btn-secondary' : 'btn-primary'} btn-sm" onclick="openModal('modal-add-wallet')"><i class="fa-solid fa-plus"></i> ${hasWallet ? 'Add Another' : 'Add Account'}</button>
         </div>
         <div class="setup-step ${hasAsset ? 'done' : ''}">
           <div class="setup-step-top"><div class="setup-step-icon"><i class="fa-solid ${hasAsset ? 'fa-check' : 'fa-coins'}"></i></div><div class="setup-step-name">Add an asset</div></div>
@@ -1820,14 +1779,21 @@ function renderAssets() {
       <div class="asset-card-name">${a.name}</div>
       <div class="asset-card-value">৳ ${fmt(a.currentValue)}</div>
       <div class="asset-card-roi" style="color:${a.rawROI == null ? '#94A3B8' : (a.rawROI >= 0 ? '#22C55E' : '#EF4444')}">
-        ${a.rawROI == null ? '—' : (a.rawROI >= 0 ? '▲' : '▼')} ${formatROI(a.rawROI)} &nbsp; ৳${fmt(a.profit)}
+        ${a.rawROI == null ? '—' : (a.rawROI >= 0 ? '▲' : '▼')} ${formatROI(a.rawROI)} &nbsp; ${fmtPerformanceMoney(a.profit, { space: false })}
       </div>
       <span class="asset-status-badge status-${a.status}">${a.status}</span>
     </div>`).join('');
 }
 function populateAssetCategorySelect() {
   document.getElementById('asset-category').innerHTML =
-    _categories.map(c => `<option value="${c.id}">${c.icon} ${c.name}</option>`).join('');
+    _categories.map(c => {
+      const isLegacyCashSavings = c.code === 'cash_savings';
+      const usesInvestmentEngine = ['stock','dividend_stock','mutual_fund','etf','gold','crypto','business_investment'].includes(c.code);
+      const disabled = isLegacyCashSavings || usesInvestmentEngine;
+      const foundationOnly = ['crypto','business_investment'].includes(c.code);
+      const suffix = isLegacyCashSavings ? ' (Legacy - use Financial Accounts)' : (foundationOnly ? ' (Foundation only)' : (usesInvestmentEngine ? ' (Use Investments)' : ''));
+      return `<option value="${c.id}"${disabled ? ' disabled' : ''}>${c.icon} ${c.name}${suffix}</option>`;
+    }).join('');
 }
 
 function updateAssetCostBasisPreview() {
@@ -1901,7 +1867,7 @@ function updateCustodyWalletOptions() {
     : '� None �';
   const walletOptions = _wallets.filter(w => !allowedTypes.length || allowedTypes.includes(w.typeKey || w.walletTypeKey || ''));
 
-  custodyEl.innerHTML = `<option value="">${placeholder}</option>` + walletOptions.map(w => `<option value="${w.id}">${w.name}</option>`).join('');
+  custodyEl.innerHTML = `<option value="">${placeholder}</option>` + walletOptions.map(w => `<option value="${w.id}">${escapeHTML(w.name)}</option>`).join('');
   if (currentValue && walletOptions.some(w => w.id === currentValue)) {
     custodyEl.value = currentValue;
   } else if (currentValue) {
@@ -2026,13 +1992,13 @@ function normalizeAssetCostBasisLabels() {
 }
 function populateWalletSelects() {
   const assetFundingOpts = '<option value="">Select funding wallet</option>' + (_wallets.length
-    ? _wallets.map(w => `<option value="${w.id}">${w.name}</option>`).join('')
+    ? _wallets.map(w => `<option value="${w.id}">${escapeHTML(w.name)}</option>`).join('')
     : '');
   const txnRequiredOpts = _wallets.length
-    ? _wallets.map(w => `<option value="${w.id}">${w.name}</option>`).join('')
+    ? _wallets.map(w => `<option value="${w.id}">${escapeHTML(w.name)}</option>`).join('')
     : '<option value="">Add a wallet first</option>';
   const optionalOpts = '<option value="">— None —</option>' + (_wallets.length
-    ? _wallets.map(w => `<option value="${w.id}">${w.name}</option>`).join('')
+    ? _wallets.map(w => `<option value="${w.id}">${escapeHTML(w.name)}</option>`).join('')
     : '');
 
   const fundingEl = document.getElementById('asset-funding-wallet');
@@ -2241,6 +2207,11 @@ async function openAssetForm(assetId) {
 
   if (assetId) {
     const a = _assetsData.find(x => x.id === assetId);
+    if (a && String(a.tags || '').split(',').map(tag => tag.trim()).includes('investment-engine')) {
+      toast('Position-linked investments are managed from Investments', 'info');
+      showPage('investments');
+      return;
+    }
     document.getElementById('asset-name').value = a.name;
     document.getElementById('asset-category').value = a.assetTypeId || a.categoryId;
     document.getElementById('asset-acquisition-mode').value = a.acquisitionMode || 'imported';
@@ -2263,7 +2234,8 @@ async function openAssetForm(assetId) {
     document.getElementById('asset-risk').value = 'Medium';
     document.getElementById('asset-status').value = 'Active';
     document.getElementById('asset-acquisition-mode').value = 'wallet_funded';
-    if (_categories.length) document.getElementById('asset-category').value = _categories[0].id;
+    const legacyAssetType = _categories.find(category => !['cash_savings','stock','dividend_stock','mutual_fund','etf','gold','crypto','business_investment'].includes(category.code));
+    if (legacyAssetType) document.getElementById('asset-category').value = legacyAssetType.id;
     if (_wallets.length) {
       document.getElementById('asset-funding-wallet').value = _wallets[0].id;
     }
@@ -2271,12 +2243,12 @@ async function openAssetForm(assetId) {
   }
   const selectedType = getSelectedAssetTypeMeta();
   if (!assetId && document.getElementById('asset-acquisition-mode').value === 'wallet_funded' && !_wallets.length) {
-    toast('Create a wallet before adding wallet-funded assets','info');
+    toast('Create a financial account before adding account-funded assets','info');
     openModal('modal-add-wallet');
     return;
   }
   if ((selectedType && selectedType.requiresCustodyWallet) && !_wallets.length) {
-    toast('Create a wallet before adding custody-tracked assets','info');
+    toast('Create a financial account before adding custody-tracked assets','info');
     openModal('modal-add-wallet');
     return;
   }
@@ -2660,7 +2632,7 @@ async function prepareBudgetFormSelects() {
     ? _categories.map(type => `<option value="${type.id}">${type.name}</option>`).join('')
     : '<option value="">No asset types</option>';
   document.getElementById('budget-wallet').innerHTML = _wallets.length
-    ? _wallets.map(wallet => `<option value="${wallet.id}">${wallet.name}</option>`).join('')
+    ? _wallets.map(wallet => `<option value="${wallet.id}">${escapeHTML(wallet.name)}</option>`).join('')
     : '<option value="">No wallets</option>';
 }
 
@@ -2795,10 +2767,10 @@ async function archiveBudget(lineId) {
 function renderAssetDetail(d) {
   const a = d.asset;
   document.getElementById('ad-title').textContent = a.name;
-  const directExpense = Number(a.directExpense || 0);
-  const allocatedExpense = Number(a.allocatedExpense || 0);
-  const totalExpense = Number(a.totalExpense || 0);
-  const profit = Number(a.profit || 0);
+  const directExpense = a.directExpense == null ? null : Number(a.directExpense);
+  const allocatedExpense = a.allocatedExpense == null ? null : Number(a.allocatedExpense);
+  const totalExpense = a.totalExpense == null ? null : Number(a.totalExpense);
+  const profit = a.profit == null ? null : Number(a.profit);
   const roi = a.rawROI == null ? null : Number(a.rawROI);
   const positionRows = a.isMarketAsset ? `
       <div class="report-list-item"><span>Quantity</span><span>${a.quantity}</span></div>
@@ -2810,8 +2782,8 @@ function renderAssetDetail(d) {
     <div class="ad-stat-row">
       <div class="ad-stat"><div class="ad-stat-val">BDT ${fmt(a.currentValue)}</div><div class="ad-stat-label">Current Value</div></div>
       <div class="ad-stat"><div class="ad-stat-val">BDT ${fmt(a.purchaseValue)}</div><div class="ad-stat-label">Purchase Value</div></div>
-      <div class="ad-stat"><div class="ad-stat-val">BDT ${fmt(totalExpense)}</div><div class="ad-stat-label">Total Expense</div></div>
-      <div class="ad-stat"><div class="ad-stat-val" style="color:${profit >= 0 ? '#22C55E' : '#EF4444'}">BDT ${fmt(profit)}</div><div class="ad-stat-label">Profit</div></div>
+      <div class="ad-stat"><div class="ad-stat-val">${fmtPerformanceMoney(totalExpense)}</div><div class="ad-stat-label">Total Expense</div></div>
+      <div class="ad-stat"><div class="ad-stat-val" style="color:${profit == null ? '#94A3B8' : (profit >= 0 ? '#22C55E' : '#EF4444')}">${fmtPerformanceMoney(profit)}</div><div class="ad-stat-label">Profit</div></div>
       <div class="ad-stat"><div class="ad-stat-val" style="color:${roi == null ? '#94A3B8' : (roi >= 0 ? '#22C55E' : '#EF4444')}">${formatROI(roi)}</div><div class="ad-stat-label">ROI</div></div>
     </div>
     <div class="card-panel" style="margin-bottom:16px;padding:16px;">
@@ -2819,13 +2791,18 @@ function renderAssetDetail(d) {
       <div class="report-list-item"><span>Funding Wallet</span><span>${a.fundingWalletName || 'Not derivable'}</span></div>
       <div class="report-list-item"><span>Custody Wallet</span><span>${a.custodyWalletName || 'Not assigned'}</span></div>
       ${positionRows}
-      <div class="report-list-item"><span>Direct Expense</span><span>BDT ${fmt(directExpense)}</span></div>
-      <div class="report-list-item"><span>Allocated Expense</span><span>BDT ${fmt(allocatedExpense)}</span></div>
-      <div class="report-list-item"><span>Total Expense</span><span>BDT ${fmt(totalExpense)}</span></div>
+      <div class="report-list-item"><span>Direct Expense</span><span>${fmtPerformanceMoney(directExpense)}</span></div>
+      <div class="report-list-item"><span>Allocated Expense</span><span>${fmtPerformanceMoney(allocatedExpense)}</span></div>
+      <div class="report-list-item"><span>Total Expense</span><span>${fmtPerformanceMoney(totalExpense)}</span></div>
       <div class="report-list-item"><span>Purchase Value</span><span>BDT ${fmt(a.purchaseValue)}</span></div>
       <div class="report-list-item"><span>Current Value</span><span>BDT ${fmt(a.currentValue)}</span></div>
-      <div class="report-list-item"><span>Profit</span><span style="color:${profit >= 0 ? '#22C55E' : '#EF4444'}">BDT ${fmt(profit)}</span></div>
+      <div class="report-list-item"><span>Profit</span><span style="color:${profit == null ? '#94A3B8' : (profit >= 0 ? '#22C55E' : '#EF4444')}">${fmtPerformanceMoney(profit)}</span></div>
       <div class="report-list-item"><span>ROI</span><span style="color:${roi == null ? '#94A3B8' : (roi >= 0 ? '#22C55E' : '#EF4444')}">${formatROI(roi)}</span></div>
+      <div class="report-list-item"><span>Annualized ROI</span><span>${formatROI(a.annualizedReturn)}</span></div>
+      <div class="report-list-item"><span>Income Yield</span><span>${formatROI(a.incomeYield)}</span></div>
+      <div class="report-list-item"><span>Realized Gain</span><span>${a.realizedGain == null ? 'Not Yet Available' : 'BDT ' + fmt(a.realizedGain)}</span></div>
+      <div class="report-list-item"><span>Unrealized Gain</span><span>${a.unrealizedGain == null ? 'Not Yet Available' : 'BDT ' + fmt(a.unrealizedGain)}</span></div>
+      <div class="report-list-item"><span>Calculation Version</span><span>${escapeHTML(a.calculationVersion || 'Unavailable')}</span></div>
     </div>
     <div class="ad-tabs">
       <div class="ad-tab active" onclick="adTab(this,'transactions')">Transactions</div>
@@ -2882,17 +2859,23 @@ function renderReport(r) {
     <div class="report-hero">
       <div style="font-size:13px;opacity:.8;">${r.period} Report</div>
       <div style="font-size:32px;font-weight:800;margin-top:6px;">${fmtCurrency(r.netWorth)}</div>
-      <div style="font-size:13px;opacity:.8;">Current net worth snapshot</div>
+      <div style="font-size:13px;opacity:.8;">Canonical balance sheet as of period end</div>
     </div>
     <div class="report-stat-grid">
       <div class="report-stat"><div class="report-stat-val" style="color:#22C55E;">${fmtCurrency(r.income, { space: false })}</div><div class="report-stat-label">Income</div></div>
       <div class="report-stat"><div class="report-stat-val" style="color:#EF4444;">${fmtCurrency(r.expense, { space: false })}</div><div class="report-stat-label">Expenses</div></div>
-      <div class="report-stat"><div class="report-stat-val" style="color:${r.profit>=0?'#22C55E':'#EF4444'}">${fmtCurrency(r.profit, { space: false })}</div><div class="report-stat-label">Net Profit</div></div>
+      <div class="report-stat"><div class="report-stat-val" style="color:${r.netCashFlow>=0?'#22C55E':'#EF4444'}">${fmtCurrency(r.netCashFlow, { space: false })}</div><div class="report-stat-label">Net Cash Flow</div></div>
       <div class="report-stat"><div class="report-stat-val">${fmtCurrency(r.passiveIncome, { space: false })}</div><div class="report-stat-label">Passive Income</div></div>
+    </div>
+    <div class="report-stat-grid">
+      <div class="report-stat"><div class="report-stat-val">${fmtCurrency(r.totalAssets, { space: false })}</div><div class="report-stat-label">Total Assets</div></div>
+      <div class="report-stat"><div class="report-stat-val">${fmtCurrency(r.totalLiabilities, { space: false })}</div><div class="report-stat-label">Total Liabilities</div></div>
+      <div class="report-stat"><div class="report-stat-val">${fmtCurrency(r.liquidAssets, { space: false })}</div><div class="report-stat-label">Liquid Assets</div></div>
+      <div class="report-stat"><div class="report-stat-val">${fmtCurrency(r.illiquidAssets, { space: false })}</div><div class="report-stat-label">Illiquid Assets</div></div>
     </div>
     <div class="dash-row">
       <div class="card-panel">
-        <div class="panel-header"><span class="panel-title">Top Asset Activity</span></div>
+        <div class="panel-header"><span class="panel-title">Income Performance Ranking</span></div>
         ${r.topAssets.length ? r.topAssets.map(a=>`<div class="report-list-item"><span>${a.name}</span><span style="color:${a.net>=0?'#22C55E':'#EF4444'}">${fmtCurrency(a.net, { space: false })}</span></div>`).join('') : '<div class="empty-state">No activity</div>'}
       </div>
       <div class="card-panel">
@@ -2903,18 +2886,25 @@ function renderReport(r) {
     <div class="dash-row">
       <div class="card-panel">
         <div class="panel-header"><span class="panel-title">Broker Exposure</span></div>
-        ${r.brokerExposure && r.brokerExposure.length ? r.brokerExposure.map(w=>`<div class="report-list-item"><span>${w.name}</span><span>Cash ${fmtCurrency(w.cashBalance, { space: false })} · Held ${fmtCurrency(w.custodyCurrentValue, { space: false })}</span></div>`).join('') : '<div class="empty-state">No broker or custody exposure yet</div>'}
+        ${r.brokerExposure && r.brokerExposure.length ? r.brokerExposure.map(w=>`<div class="report-list-item"><span>${escapeHTML(w.name)}</span><span>Cash ${fmtCurrency(w.cashBalance, { space: false })} · Held ${fmtCurrency(w.custodyCurrentValue, { space: false })}</span></div>`).join('') : '<div class="empty-state">No broker or custody exposure yet</div>'}
       </div>
       <div class="card-panel">
         <div class="panel-header"><span class="panel-title">Custody Holdings</span></div>
-        ${r.custodyWallets && r.custodyWallets.length ? r.custodyWallets.map(w=>`<div class="report-list-item"><span>${w.name}</span><span>${w.custodyAssetCount} assets · ${fmtCurrency(w.custodyCurrentValue, { space: false })}</span></div>`).join('') : '<div class="empty-state">No custody-linked holdings yet</div>'}
+        ${r.custodyWallets && r.custodyWallets.length ? r.custodyWallets.map(w=>`<div class="report-list-item"><span>${escapeHTML(w.name)}</span><span>${w.custodyAssetCount} assets · ${fmtCurrency(w.custodyCurrentValue, { space: false })}</span></div>`).join('') : '<div class="empty-state">No custody-linked holdings yet</div>'}
       </div>
     </div>
     <div class="card-panel">
       <div class="panel-header"><span class="panel-title">Summary</span></div>
       <div class="report-list-item"><span>Total Transactions</span><span>${r.transactionCount}</span></div>
+      <div class="report-list-item"><span>Canonical Profit</span><span>${fmtCurrency(r.performanceSummary ? r.performanceSummary.rawProfit : 0, { space: false })}</span></div>
+      <div class="report-list-item"><span>Canonical ROI</span><span>${r.performanceSummary && r.performanceSummary.rawROI != null ? Number(r.performanceSummary.rawROI).toFixed(2) + '%' : 'Not Yet Available'}</span></div>
+      <div class="report-list-item"><span>Calculation Version</span><span>${escapeHTML(r.calculationVersion || 'Unavailable')}</span></div>
       <div class="report-list-item"><span>Custody Exceptions</span><span>${r.custodyExceptions ? r.custodyExceptions.length : 0}</span></div>
       ${r.custodyExceptions && r.custodyExceptions.length ? r.custodyExceptions.map(a=>`<div class="report-list-item"><span>${a.name}</span><span>${a.categoryName} · ${fmtCurrency(a.currentValue, { space: false })}</span></div>`).join('') : ''}
+    </div>
+    <div class="card-panel">
+      <div class="panel-header"><span class="panel-title">Net Worth Timeline</span></div>
+      ${r.netWorthTimeline && r.netWorthTimeline.length ? r.netWorthTimeline.slice(-12).map(point=>`<div class="report-list-item"><span>${escapeHTML(point.snapshotDate || point.periodStart || '')}</span><span>${fmtCurrency(point.netWorth, { space: false })}</span></div>`).join('') : '<div class="empty-state">No captured historical snapshots for this period</div>'}
     </div>
   `;
 }
@@ -2995,7 +2985,7 @@ function renderAnalytics(d) {
       data:{labels:expLabels,datasets:[{data:expVals,backgroundColor:colors,borderWidth:0}]},
       options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{color:'#94A3B8',font:{size:11}}}}}
     });
-  } else showChartEmptyState('an-chart-expense', '<i class="fa-solid fa-receipt"></i>' + emptyStateInner('No expense data', 'Expense breakdown appears after withdrawals, purchases, fees, or expense transactions.'));
+  } else showChartEmptyState('an-chart-expense', '<i class="fa-solid fa-receipt"></i>' + emptyStateInner('No expense data', 'Expense breakdown appears after expense or maintenance-fee transactions. Purchases and withdrawals remain Cash Flow activity.'));
 
   // Asset Ranking
   document.getElementById('an-asset-ranking').innerHTML = d.ranking.length
@@ -3012,10 +3002,14 @@ function renderAnalytics(d) {
     ? d.walletRank.map((w,i)=>`
       <div class="rank-item">
         <div class="rank-num">${i+1}</div>
-        <div class="rank-info"><div class="rank-name">${w.name}</div><div class="rank-sub">${w.type}</div></div>
+        <div class="rank-info"><div class="rank-name">${escapeHTML(w.name)}</div><div class="rank-sub">${escapeHTML(w.type)}</div></div>
         <div class="rank-val">৳${fmt(w.balance)}</div>
       </div>`).join('')
     : emptyStateHTML('fa-wallet', 'No wallet ranking yet', 'Create a wallet to see cash and account balances here.', '<button class="btn-secondary btn-sm" onclick="openModal(\'modal-add-wallet\')"><i class="fa-solid fa-plus"></i> Add Wallet</button>');
+
+  document.getElementById('an-income-ranking').innerHTML = d.incomeRanking && d.incomeRanking.length
+    ? d.incomeRanking.map(item => `<div class="rank-item"><div class="rank-num">${item.rank}</div><div class="rank-info"><div class="rank-name">${escapeHTML(item.name)}</div><div class="rank-sub">Income ${fmtCurrency(item.passiveIncome, { space: false })} · Expenses ${fmtCurrency(item.totalExpense, { space: false })}</div></div><div class="rank-val" style="color:${item.netIncome >= 0 ? '#22C55E' : '#EF4444'}">${fmtCurrency(item.netIncome, { space: false })}</div></div>`).join('')
+    : emptyStateHTML('fa-hand-holding-dollar', 'No income performance yet', 'Dividend, interest, profit, and governed asset expenses will appear here.');
 }
 
 function destroyChart(key) {
@@ -3602,7 +3596,7 @@ async function openTxnForm() {
     return;
   }
   if (!_wallets.length) {
-    toast('Create a wallet before recording transactions','info');
+    toast('Create a financial account before recording transactions','info');
     openModal('modal-add-wallet');
     return;
   }
@@ -3659,7 +3653,9 @@ async function loadTransactionsPage() {
 async function loadWalletsPage() {
   document.getElementById('wallets-grid').innerHTML = `<div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Loading...</div>`;
   try {
-    const data = await window.wealthData.getWalletsDetailed();
+    const data = window.wealthFinancialAccounts
+      ? await window.wealthFinancialAccounts.getFinancialAccountsDetailed()
+      : await window.wealthData.getWalletsDetailed();
     if (data.error) { toast(data.error,'error'); return; }
     renderWallets(data);
     loadWalletsForSelects();
@@ -3670,32 +3666,497 @@ async function loadWalletsPage() {
 
 function renderWallets(list) {
   if (!list.length) {
-    document.getElementById('wallets-grid').innerHTML = emptyStateHTML('fa-wallet', 'Create your first wallet', 'Add a bank, cash, MFS, or broker wallet before recording assets and transactions.', '<button class="btn-primary btn-sm" onclick="openModal(\'modal-add-wallet\')"><i class="fa-solid fa-plus"></i> Add Wallet</button>', 'grid-column:1/-1;');
+    document.getElementById('wallets-grid').innerHTML = emptyStateHTML('fa-building-columns', 'Create your first account', 'Add a savings, cash, mobile financial service, or broker account before recording assets and transactions.', '<button class="btn-primary btn-sm" onclick="openModal(\'modal-add-wallet\')"><i class="fa-solid fa-plus"></i> Add Account</button>', 'grid-column:1/-1;');
     return;
   }
   document.getElementById('wallets-grid').innerHTML = list.map(renderWalletSummaryCard).join('');
 }
 
-async function saveWallet() {
+async function saveFinancialAccount() {
   const payload = {
     name: document.getElementById('wallet-name').value.trim(),
-    type: document.getElementById('wallet-type').value,
-    balance: document.getElementById('wallet-balance').value || 0,
+    accountType: document.getElementById('wallet-type').value,
+    openingBalance: document.getElementById('wallet-balance').value || 0,
+    currencyCode: 'BDT',
     notes: document.getElementById('wallet-notes').value
   };
-  if (!payload.name) return toast('Wallet name required','error');
+  if (!window.wealthFinancialAccounts) return toast('Financial Account service is unavailable','error');
+  const validation = window.wealthFinancialAccounts.validateAccountPayload(payload);
+  if (!validation.valid) return toast(validation.errors[0], 'error');
   try {
-    const r = await window.wealthData.addWallet(payload);
+    const r = await window.wealthFinancialAccounts.createFinancialAccount(validation.value);
     if (r.success) {
-      toast('Wallet added','success');
+      toast('Financial account added','success');
       closeModal('modal-add-wallet');
       ['wallet-name','wallet-balance','wallet-notes'].forEach(id=>document.getElementById(id).value='');
       loadWalletsPage();
       _dashData = null;
     } else toast(r.message||'Failed','error');
   } catch (error) {
-    toast(error && error.message ? error.message : 'Failed','error');
+    toast(error && error.message ? error.message : 'Failed to create financial account','error');
   }
+}
+
+// Temporary compatibility alias for legacy inline callers and cached shells.
+async function saveWallet() {
+  return saveFinancialAccount();
+}
+
+/* CONTRACT ENGINE */
+let _contractsData = [];
+let _contractFundingAccounts = [];
+
+function contractStatusLabel(value) {
+  return String(value || 'draft').split('_').map(part => part.charAt(0).toUpperCase() + part.slice(1)).join(' ');
+}
+
+function renderContractCard(contract) {
+  const isDps = contract.contractType === 'dps';
+  const primaryLabel = isDps ? 'Deposited' : 'Carrying Value';
+  const primaryValue = isDps ? contract.currentDepositedAmount : contract.currentCarryingValue;
+  const secondaryLabel = isDps ? 'Remaining' : 'Principal';
+  const secondaryValue = isDps
+    ? (contract.remainingInstallments == null ? 'Unknown' : `${contract.remainingInstallments} installments`)
+    : fmtCurrency(contract.principal || 0);
+  const canManage = contract.dataQualityStatus === 'complete' && contract.status === 'active';
+  return `
+    <article class="contract-card">
+      <div class="contract-card-top">
+        <div>
+          <div class="contract-card-type">${escapeHTML(contract.contractTypeName)}</div>
+          <div class="contract-card-title">${escapeHTML(contract.name)}</div>
+        </div>
+        <span class="contract-status ${escapeHTML(contract.status)}">${escapeHTML(contractStatusLabel(contract.status))}</span>
+      </div>
+      ${contract.dataQualityStatus !== 'complete' ? '<div class="contract-form-note">Legacy contract linked safely. Contractual terms need review before editing.</div>' : ''}
+      <div class="contract-metrics">
+        <div class="contract-metric"><div class="contract-metric-label">${primaryLabel}</div><div class="contract-metric-value">${primaryValue == null ? 'Unavailable' : fmtCurrency(primaryValue)}</div></div>
+        <div class="contract-metric"><div class="contract-metric-label">${secondaryLabel}</div><div class="contract-metric-value">${secondaryValue}</div></div>
+        <div class="contract-metric"><div class="contract-metric-label">Maturity Date</div><div class="contract-metric-value">${contract.maturityDate ? escapeHTML(contract.maturityDate) : 'Needs review'}</div></div>
+        <div class="contract-metric"><div class="contract-metric-label">Expected Maturity</div><div class="contract-metric-value">${contract.expectedMaturityAmount == null ? 'Unavailable' : fmtCurrency(contract.expectedMaturityAmount)}</div></div>
+      </div>
+      <div class="contract-card-type">Projection only · ${contract.expectedProfitRate == null ? 'Rate unavailable' : `${contract.expectedProfitRate}% expected rate`}</div>
+      ${canManage ? `<div class="contract-actions">
+        <button class="btn-secondary btn-sm" onclick="openContractForm('${contract.contractType}','${contract.id}')">Edit</button>
+        <button class="btn-secondary btn-sm" onclick="openContractClosure('${contract.id}')">Close</button>
+      </div>` : ''}
+    </article>`;
+}
+
+function renderContracts() {
+  const target = document.getElementById('contracts-grid');
+  if (!_contractsData.length) {
+    target.innerHTML = emptyStateHTML('fa-file-signature', 'No contracts yet', 'Add a DPS or Fixed Deposit contract. Existing DPS/FDR assets will remain compatible.', '<button class="btn-primary btn-sm" onclick="openContractForm(\'dps\')"><i class="fa-solid fa-plus"></i> Add DPS</button>', 'grid-column:1/-1;');
+    return;
+  }
+  target.innerHTML = _contractsData.map(renderContractCard).join('');
+}
+
+async function loadContractsPage() {
+  const target = document.getElementById('contracts-grid');
+  target.innerHTML = `<div class="empty-state" style="grid-column:1/-1;"><i class="fa-solid fa-spinner fa-spin"></i>Loading contracts...</div>`;
+  try {
+    if (!window.wealthContracts) throw new Error('Contract service is unavailable');
+    _contractsData = await window.wealthContracts.getContracts();
+    renderContracts();
+  } catch (error) {
+    target.innerHTML = emptyStateHTML('fa-circle-exclamation', 'Contracts unavailable', escapeHTML(error && error.message ? error.message : 'Failed to load contracts'), '', 'grid-column:1/-1;');
+  }
+}
+
+async function loadContractFundingAccounts() {
+  if (!window.wealthFinancialAccounts) throw new Error('Financial Account service is unavailable');
+  const rows = await window.wealthFinancialAccounts.getFinancialAccountRows();
+  _contractFundingAccounts = rows.filter(row => row.account_type === 'savings_account' && row.status === 'active' && row.legacy_wallet_id);
+  const select = document.getElementById('contract-funding-account');
+  select.innerHTML = _contractFundingAccounts.length
+    ? _contractFundingAccounts.map(account => `<option value="${account.id}">${escapeHTML(account.name)}</option>`).join('')
+    : '<option value="">Create an active Savings Account first</option>';
+}
+
+function updateContractMaturityPreview() {
+  const startDate = document.getElementById('contract-start-date').value;
+  const tenure = Number(document.getElementById('contract-tenure').value || 0);
+  document.getElementById('contract-maturity-date').value = window.wealthContracts
+    ? window.wealthContracts.calculateMaturityDate(startDate, tenure)
+    : '';
+}
+
+function updateFdrMaturityAmount() {
+  if (document.getElementById('contract-type').value !== 'fixed_deposit') return;
+  const principal = Number(document.getElementById('contract-principal').value || 0);
+  const profit = Number(document.getElementById('contract-expected-profit').value || 0);
+  if (principal > 0 && profit >= 0) document.getElementById('contract-expected-maturity').value = (principal + profit).toFixed(2);
+  if (!document.getElementById('contract-current-carrying').value && principal > 0) {
+    document.getElementById('contract-current-carrying').value = principal.toFixed(2);
+  }
+}
+
+async function openContractForm(contractType, contractId) {
+  try {
+    await loadContractFundingAccounts();
+  } catch (error) {
+    toast(error && error.message ? error.message : 'Unable to load funding accounts', 'error');
+    return;
+  }
+  const contract = contractId ? _contractsData.find(item => item.id === contractId) : null;
+  if (contractId && !contract) return toast('Contract not found', 'error');
+  if (contract && contract.dataQualityStatus !== 'complete') return toast('Legacy contract terms require a dedicated remediation workflow', 'info');
+  const type = contract ? contract.contractType : contractType;
+  const isEdit = !!contract;
+  const isDps = type === 'dps';
+
+  document.getElementById('contract-id').value = contract ? contract.id : '';
+  document.getElementById('contract-type').value = type;
+  document.getElementById('contract-modal-title').textContent = `${isEdit ? 'Edit' : 'Add'} ${isDps ? 'DPS' : 'Fixed Deposit'}`;
+  document.getElementById('contract-name').value = contract ? contract.name : '';
+  document.getElementById('contract-funding-account').value = contract ? contract.fundingAccountId : (_contractFundingAccounts[0] ? _contractFundingAccounts[0].id : '');
+  document.getElementById('contract-start-date').value = contract ? contract.startDate : new Date().toISOString().slice(0, 10);
+  document.getElementById('contract-tenure').value = contract && contract.tenureMonths != null ? contract.tenureMonths : '';
+  document.getElementById('contract-monthly-installment').value = contract && contract.monthlyInstallment != null ? contract.monthlyInstallment : '';
+  document.getElementById('contract-current-deposited').value = contract && contract.currentDepositedAmount != null ? contract.currentDepositedAmount : 0;
+  document.getElementById('contract-principal').value = contract && contract.principal != null ? contract.principal : '';
+  document.getElementById('contract-current-carrying').value = contract && contract.currentCarryingValue != null ? contract.currentCarryingValue : '';
+  document.getElementById('contract-expected-profit').value = contract && contract.expectedProfitAmount != null ? contract.expectedProfitAmount : 0;
+  document.getElementById('contract-profit-rate').value = contract && contract.expectedProfitRate != null ? contract.expectedProfitRate : '';
+  document.getElementById('contract-expected-maturity').value = contract && contract.expectedMaturityAmount != null ? contract.expectedMaturityAmount : '';
+  document.getElementById('contract-notes').value = contract ? contract.notes : '';
+  document.getElementById('contract-dps-fields').style.display = isDps ? 'block' : 'none';
+  document.getElementById('contract-fdr-fields').style.display = isDps ? 'none' : 'block';
+  ['contract-name','contract-funding-account','contract-start-date','contract-tenure','contract-monthly-installment','contract-current-deposited','contract-principal'].forEach(id => {
+    document.getElementById(id).disabled = isEdit;
+  });
+  document.getElementById('contract-form-note').textContent = isEdit
+    ? 'Funded principal, installments, start date, and tenure are accounting-linked and cannot be rewritten. Expected terms and FDR carrying value may be updated.'
+    : 'Expected maturity is contractual input. Wealth OS does not infer an interest formula from the stated rate.';
+  document.getElementById('save-contract-btn').textContent = isEdit ? 'Save Changes' : 'Create Contract';
+  updateContractMaturityPreview();
+  openModal('modal-contract');
+}
+
+function contractFormPayload() {
+  return {
+    id: document.getElementById('contract-id').value,
+    contractType: document.getElementById('contract-type').value,
+    name: document.getElementById('contract-name').value,
+    fundingAccountId: document.getElementById('contract-funding-account').value,
+    startDate: document.getElementById('contract-start-date').value,
+    tenureMonths: document.getElementById('contract-tenure').value,
+    monthlyInstallment: document.getElementById('contract-monthly-installment').value,
+    currentDepositedAmount: document.getElementById('contract-current-deposited').value,
+    principal: document.getElementById('contract-principal').value,
+    currentCarryingValue: document.getElementById('contract-current-carrying').value,
+    expectedProfitAmount: document.getElementById('contract-expected-profit').value,
+    expectedProfitRate: document.getElementById('contract-profit-rate').value,
+    expectedMaturityAmount: document.getElementById('contract-expected-maturity').value,
+    notes: document.getElementById('contract-notes').value
+  };
+}
+
+async function saveContract() {
+  const payload = contractFormPayload();
+  const isEdit = !!payload.id;
+  const validation = window.wealthContracts.validateContractPayload(payload, { isEdit });
+  if (!validation.valid) return toast(validation.errors[0], 'error');
+  const button = document.getElementById('save-contract-btn');
+  button.disabled = true;
+  try {
+    const result = isEdit
+      ? await window.wealthContracts.updateContract(validation.value)
+      : await window.wealthContracts.createContract(validation.value);
+    if (!result.success) return toast(result.message || 'Contract could not be saved', 'error');
+    closeModal('modal-contract');
+    toast(isEdit ? 'Contract updated' : 'Contract created', 'success');
+    _dashData = null;
+    await loadContractsPage();
+  } catch (error) {
+    toast(error && error.message ? error.message : 'Contract could not be saved', 'error');
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function openContractClosure(contractId) {
+  const contract = _contractsData.find(item => item.id === contractId);
+  if (!contract || contract.status !== 'active') return toast('Only active contracts can be closed', 'error');
+  document.getElementById('close-contract-id').value = contract.id;
+  document.getElementById('close-contract-name').textContent = `${contract.name} · Maturity ${contract.maturityDate || 'unavailable'}`;
+  document.getElementById('close-contract-date').value = new Date().toISOString().slice(0, 10);
+  document.getElementById('close-contract-value').value = contract.currentCarryingValue == null ? 0 : contract.currentCarryingValue;
+  document.getElementById('close-contract-reason').value = '';
+  openModal('modal-close-contract');
+}
+
+async function submitContractClosure() {
+  const contractId = document.getElementById('close-contract-id').value;
+  const contract = _contractsData.find(item => item.id === contractId);
+  const payload = {
+    contractId,
+    closureDate: document.getElementById('close-contract-date').value,
+    closureValue: document.getElementById('close-contract-value').value,
+    reason: document.getElementById('close-contract-reason').value
+  };
+  const validation = window.wealthContracts.validateClosurePayload(payload, contract);
+  if (!validation.valid) return toast(validation.errors[0], 'error');
+  const button = document.getElementById('close-contract-btn');
+  button.disabled = true;
+  try {
+    const result = await window.wealthContracts.closeContract(validation.value, contract);
+    if (!result.success) return toast(result.message || 'Contract could not be closed', 'error');
+    closeModal('modal-close-contract');
+    toast('Contract closed. Cash settlement remains pending.', 'success');
+    _dashData = null;
+    await loadContractsPage();
+  } catch (error) {
+    toast(error && error.message ? error.message : 'Contract could not be closed', 'error');
+  } finally {
+    button.disabled = false;
+  }
+}
+
+document.getElementById('contract-start-date') && document.getElementById('contract-start-date').addEventListener('change', updateContractMaturityPreview);
+document.getElementById('contract-tenure') && document.getElementById('contract-tenure').addEventListener('input', updateContractMaturityPreview);
+document.getElementById('contract-principal') && document.getElementById('contract-principal').addEventListener('input', updateFdrMaturityAmount);
+document.getElementById('contract-expected-profit') && document.getElementById('contract-expected-profit').addEventListener('input', updateFdrMaturityAmount);
+
+/* INVESTMENT ENGINE */
+let _positionsData = [];
+let _investmentAccounts = [];
+
+function investmentAccountOptions(rows) {
+  return rows.map(account => `<option value="${account.id}">${escapeHTML(account.name)} (${escapeHTML(account.account_type_name || account.account_type || 'Account')})</option>`).join('');
+}
+
+function renderPositionCard(position) {
+  const canTrade = position.status === 'open' && position.dataQualityStatus === 'complete';
+  const roi = position.currentROI == null ? 'Unavailable' : formatROI(position.currentROI);
+  return `<article class="position-card">
+    <div class="contract-card-top">
+      <div><div class="contract-card-type">${escapeHTML(position.instrumentType.replaceAll('_',' '))} &middot; ${escapeHTML(position.symbol)}</div><div class="contract-card-title">${escapeHTML(position.name)}</div></div>
+      <span class="contract-status ${escapeHTML(position.status)}">${escapeHTML(contractStatusLabel(position.status))}</span>
+    </div>
+    ${position.dataQualityStatus !== 'complete' ? '<div class="contract-form-note">Legacy position linked without invented lot history. Review is required before trading.</div>' : ''}
+    <div class="contract-metrics">
+      <div class="contract-metric"><div class="contract-metric-label">Quantity</div><div class="contract-metric-value">${position.quantity}</div></div>
+      <div class="contract-metric"><div class="contract-metric-label">Average Cost</div><div class="contract-metric-value">${fmtCurrency(position.averageCost)}</div></div>
+      <div class="contract-metric"><div class="contract-metric-label">Market Value</div><div class="contract-metric-value">${fmtCurrency(position.marketValue)}</div></div>
+      <div class="contract-metric"><div class="contract-metric-label">Current Profit</div><div class="contract-metric-value ${position.currentProfit >= 0 ? 'text-success' : 'text-danger'}">${fmtCurrency(position.currentProfit)}</div></div>
+      <div class="contract-metric"><div class="contract-metric-label">Current ROI</div><div class="contract-metric-value">${roi}</div></div>
+      <div class="contract-metric"><div class="contract-metric-label">Allocation</div><div class="contract-metric-value">${position.allocationPercent == null ? 'Unavailable' : position.allocationPercent.toFixed(2) + '%'}</div></div>
+    </div>
+    <div class="contract-card-type">${position.costBasisMethod === 'fifo' ? 'FIFO' : 'Average Cost'} &middot; Realized gain ${fmtCurrency(position.realizedGain)}</div>
+    <div class="contract-actions">
+      <button class="btn-secondary btn-sm" onclick="openPositionDetail('${position.id}')">Lots</button>
+      ${canTrade ? `<button class="btn-secondary btn-sm" onclick="openInvestmentBuy('${position.id}')">Buy More</button><button class="btn-secondary btn-sm" onclick="updateInvestmentPrice('${position.id}')">Update Price</button><button class="btn-primary btn-sm" onclick="openInvestmentSell('${position.id}')">Sell</button>` : ''}
+    </div>
+  </article>`;
+}
+
+function renderPositions() {
+  const grid = document.getElementById('positions-grid');
+  const open = _positionsData.filter(position => position.status === 'open');
+  const marketValue = open.reduce((sum, position) => sum + position.marketValue, 0);
+  const profit = _positionsData.reduce((sum, position) => sum + position.totalProfit, 0);
+  document.getElementById('positions-summary').innerHTML = `<div><span>Open Positions</span><strong>${open.length}</strong></div><div><span>Market Value</span><strong>${fmtCurrency(marketValue)}</strong></div><div><span>Total Position Profit</span><strong>${fmtCurrency(profit)}</strong></div>`;
+  grid.innerHTML = _positionsData.length
+    ? _positionsData.map(renderPositionCard).join('')
+    : emptyStateHTML('fa-chart-simple', 'No positions yet', 'Record the first Stock, Mutual Fund, ETF, or Gold purchase.', '<button class="btn-primary btn-sm" onclick="openInvestmentBuy()">Buy Investment</button>', 'grid-column:1/-1;');
+}
+
+async function loadInvestmentAccounts() {
+  if (!window.wealthFinancialAccounts) throw new Error('Financial Account service is unavailable');
+  const rows = await window.wealthFinancialAccounts.getFinancialAccountRows();
+  _investmentAccounts = rows.filter(row => row.status === 'active' && row.legacy_wallet_id && row.account_type !== 'credit_card');
+  return _investmentAccounts;
+}
+
+async function loadInvestmentsPage() {
+  document.getElementById('positions-grid').innerHTML = '<div class="empty-state" style="grid-column:1/-1;"><i class="fa-solid fa-spinner fa-spin"></i>Loading positions...</div>';
+  try {
+    if (!window.wealthInvestments) throw new Error('Investment service is unavailable');
+    _positionsData = await window.wealthInvestments.getPositions();
+    renderPositions();
+  } catch (error) {
+    document.getElementById('positions-grid').innerHTML = emptyStateHTML('fa-circle-exclamation', 'Positions unavailable', escapeHTML(error && error.message ? error.message : 'Unable to load positions'), '', 'grid-column:1/-1;');
+  }
+}
+
+function updateInvestmentCustodyOptions() {
+  const type = document.getElementById('investment-type').value;
+  const product = window.wealthInvestments && window.wealthInvestments.PRODUCT_TYPES[type];
+  const eligible = product && product.brokerCustody
+    ? _investmentAccounts.filter(account => account.account_type === 'broker_account')
+    : _investmentAccounts;
+  document.getElementById('investment-custody-account').innerHTML = eligible.length ? investmentAccountOptions(eligible) : '<option value="">Create an eligible account first</option>';
+}
+
+function updateInvestmentBuyMode() {
+  document.getElementById('investment-new-position-fields').style.display = document.getElementById('investment-buy-position').value ? 'none' : '';
+}
+
+async function openInvestmentBuy(positionId) {
+  try { await loadInvestmentAccounts(); } catch (error) { return toast(error.message || 'Unable to load accounts', 'error'); }
+  const openPositions = _positionsData.filter(position => position.status === 'open' && position.dataQualityStatus === 'complete');
+  document.getElementById('investment-buy-position').innerHTML = '<option value="">New Position</option>' + openPositions.map(position => `<option value="${position.id}">${escapeHTML(position.symbol)} - ${escapeHTML(position.name)}</option>`).join('');
+  document.getElementById('investment-buy-position').value = positionId || '';
+  document.getElementById('investment-funding-account').innerHTML = _investmentAccounts.length ? investmentAccountOptions(_investmentAccounts) : '<option value="">Create a funded account first</option>';
+  document.getElementById('investment-buy-date').value = new Date().toISOString().slice(0,10);
+  ['investment-name','investment-symbol','investment-exchange','investment-buy-quantity','investment-buy-price','investment-buy-market-price'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('investment-buy-fees').value = 0;
+  document.getElementById('investment-buy-taxes').value = 0;
+  updateInvestmentCustodyOptions();
+  updateInvestmentBuyMode();
+  openModal('modal-investment-buy');
+}
+
+function investmentBuyPayload() {
+  return {
+    positionId: document.getElementById('investment-buy-position').value,
+    instrumentType: document.getElementById('investment-type').value,
+    name: document.getElementById('investment-name').value,
+    symbol: document.getElementById('investment-symbol').value,
+    exchangeCode: document.getElementById('investment-exchange').value,
+    custodyAccountId: document.getElementById('investment-custody-account').value,
+    fundingAccountId: document.getElementById('investment-funding-account').value,
+    costBasisMethod: document.getElementById('investment-cost-method').value,
+    tradeDate: document.getElementById('investment-buy-date').value,
+    quantity: document.getElementById('investment-buy-quantity').value,
+    unitPrice: document.getElementById('investment-buy-price').value,
+    fees: document.getElementById('investment-buy-fees').value,
+    taxes: document.getElementById('investment-buy-taxes').value,
+    marketPrice: document.getElementById('investment-buy-market-price').value || document.getElementById('investment-buy-price').value
+  };
+}
+
+async function submitInvestmentBuy() {
+  const validation = window.wealthInvestments.validateBuyPayload(investmentBuyPayload());
+  if (!validation.valid) return toast(validation.errors[0], 'error');
+  const button = document.getElementById('investment-buy-btn');
+  button.disabled = true;
+  try {
+    const result = await window.wealthInvestments.buyInvestment(validation.value);
+    if (!result.success) return toast(result.message || 'Buy could not be recorded', 'error');
+    closeModal('modal-investment-buy'); toast('Investment buy recorded', 'success'); _dashData = null; await loadInvestmentsPage();
+  } catch (error) { toast(error.message || 'Buy could not be recorded', 'error'); }
+  finally { button.disabled = false; }
+}
+
+async function openInvestmentSell(positionId) {
+  const position = _positionsData.find(item => item.id === positionId);
+  if (!position || position.status !== 'open') return toast('Open position not found', 'error');
+  try { await loadInvestmentAccounts(); } catch (error) { return toast(error.message || 'Unable to load accounts', 'error'); }
+  document.getElementById('investment-sell-position').value = position.id;
+  document.getElementById('investment-sell-name').textContent = `${position.symbol} - ${position.quantity} units available - ${position.costBasisMethod === 'fifo' ? 'FIFO' : 'Average Cost'}`;
+  document.getElementById('investment-sell-account').innerHTML = investmentAccountOptions(_investmentAccounts);
+  document.getElementById('investment-sell-date').value = new Date().toISOString().slice(0,10);
+  document.getElementById('investment-sell-quantity').value = '';
+  document.getElementById('investment-sell-quantity').max = position.quantity;
+  document.getElementById('investment-sell-price').value = position.marketPrice;
+  document.getElementById('investment-sell-fees').value = 0;
+  document.getElementById('investment-sell-taxes').value = 0;
+  openModal('modal-investment-sell');
+}
+
+async function submitInvestmentSell() {
+  const position = _positionsData.find(item => item.id === document.getElementById('investment-sell-position').value);
+  const payload = { positionId: position && position.id, destinationAccountId: document.getElementById('investment-sell-account').value, tradeDate: document.getElementById('investment-sell-date').value, quantity: document.getElementById('investment-sell-quantity').value, unitPrice: document.getElementById('investment-sell-price').value, fees: document.getElementById('investment-sell-fees').value, taxes: document.getElementById('investment-sell-taxes').value };
+  const validation = window.wealthInvestments.validateSellPayload(payload, position);
+  if (!validation.valid) return toast(validation.errors[0], 'error');
+  const button = document.getElementById('investment-sell-btn'); button.disabled = true;
+  try {
+    const result = await window.wealthInvestments.sellInvestment(validation.value, position);
+    if (!result.success) return toast(result.message || 'Sell could not be recorded', 'error');
+    closeModal('modal-investment-sell'); toast('Investment sell recorded', 'success'); _dashData = null; await loadInvestmentsPage();
+  } catch (error) { toast(error.message || 'Sell could not be recorded', 'error'); }
+  finally { button.disabled = false; }
+}
+
+async function updateInvestmentPrice(positionId) {
+  const position = _positionsData.find(item => item.id === positionId);
+  if (!position) return;
+  const value = window.prompt(`Current market price for ${position.symbol}`, position.marketPrice);
+  if (value == null) return;
+  try {
+    const result = await window.wealthInvestments.updateMarketPrice(positionId, value, new Date().toISOString().slice(0,10));
+    if (!result.success) return toast(result.message, 'error');
+    toast('Market price updated', 'success'); _dashData = null; await loadInvestmentsPage();
+  } catch (error) { toast(error.message || 'Market price could not be updated', 'error'); }
+}
+
+async function openPositionDetail(positionId) {
+  document.getElementById('position-detail-body').innerHTML = '<div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Loading lots...</div>';
+  openModal('modal-position-detail');
+  try {
+    const detail = await window.wealthInvestments.getPositionDetail(positionId);
+    if (detail.error) throw new Error(detail.error);
+    document.getElementById('position-detail-title').textContent = `${detail.position.symbol} Lots`;
+    document.getElementById('position-detail-body').innerHTML = `<div class="table-wrap"><table class="data-table"><thead><tr><th>Purchase Date</th><th>Original Qty</th><th>Remaining Qty</th><th>Unit Cost</th><th>Remaining Basis</th><th>Status</th></tr></thead><tbody>${detail.lots.map(lot => `<tr><td>${escapeHTML(lot.purchase_date)}</td><td>${Number(lot.original_quantity)}</td><td>${Number(lot.remaining_quantity)}</td><td>${fmtCurrency(lot.unit_cost)}</td><td>${fmtCurrency(lot.remaining_cost_basis)}</td><td>${escapeHTML(contractStatusLabel(lot.status))}</td></tr>`).join('')}</tbody></table></div>`;
+  } catch (error) { document.getElementById('position-detail-body').innerHTML = emptyStateHTML('fa-circle-exclamation', 'Lots unavailable', escapeHTML(error.message || 'Unable to load lots')); }
+}
+
+let _valuationsData = [];
+let _valuationPortfolio = null;
+
+function renderValuationRows() {
+  const content = document.getElementById('valuation-content');
+  const included = _valuationsData.filter(row => row.subjectType === 'financial_account' ? row.status !== 'archived' : !['archived','sold','closed'].includes(row.status));
+  const portfolio = _valuationPortfolio ? _valuationPortfolio.summary.portfolioValue : 0;
+  const netWorth = _valuationPortfolio ? _valuationPortfolio.summary.netWorth : 0;
+  const missing = _valuationsData.filter(row => row.missingData).length;
+  document.getElementById('valuation-summary').innerHTML = `<div><span>Active Subjects</span><strong>${included.length}</strong></div><div><span>Portfolio Value</span><strong>${fmtCurrency(portfolio)}</strong></div><div><span>Canonical Net Worth</span><strong>${fmtCurrency(netWorth)}</strong></div><div><span>Missing Data</span><strong>${missing}</strong></div>`;
+  content.innerHTML = _valuationsData.length ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>Subject</th><th>Family</th><th>Method</th><th>Current Value</th><th>Source</th><th>Quality</th><th>Effective</th><th>Actions</th></tr></thead><tbody>${_valuationsData.map(row => `<tr><td><strong>${escapeHTML(row.name)}</strong><br><span class="muted">${row.subjectType === 'asset' ? 'Asset' : 'Financial Account'}</span></td><td>${escapeHTML(window.wealthValuations.label(row.family))}</td><td>${escapeHTML(window.wealthValuations.label(row.method))}</td><td>${fmtCurrency(row.currentValue)}</td><td>${escapeHTML(window.wealthValuations.label(row.source))}<br><span class="muted">${row.automated ? 'Automated' : 'Manual'}</span></td><td>${row.missingData ? '<span class="text-danger">Missing</span>' : escapeHTML(window.wealthValuations.label(row.verificationStatus))}<br><span class="muted">${row.confidence == null ? 'Confidence unavailable' : row.confidence + '% confidence'}</span></td><td>${escapeHTML(row.effectiveDate || 'Unavailable')}<br><span class="muted">${escapeHTML(window.wealthValuations.label(row.freshness))}</span></td><td><button class="btn-secondary btn-sm" onclick="openValuationHistory('${row.subjectType}','${row.subjectId}')">History</button>${row.subjectType === 'asset' ? ` <button class="btn-primary btn-sm" onclick="openAssetValuation('${row.subjectId}')">Update</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : emptyStateHTML('fa-scale-balanced', 'No valuations yet', 'Create an asset or financial account first.');
+}
+
+async function loadValuationsPage() {
+  document.getElementById('valuation-content').innerHTML = '<div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Loading canonical valuations...</div>';
+  try {
+    if (!window.wealthValuations) throw new Error('Valuation service is unavailable');
+    const results = await Promise.all([window.wealthValuations.getWealthValuations(), window.wealthPortfolio.getPortfolio()]);
+    _valuationsData = results[0];
+    _valuationPortfolio = results[1];
+    renderValuationRows();
+  } catch (error) {
+    document.getElementById('valuation-content').innerHTML = emptyStateHTML('fa-circle-exclamation', 'Valuations unavailable', escapeHTML(error.message || 'Unable to load valuations'));
+  }
+}
+
+function openAssetValuation(assetId) {
+  const row = _valuationsData.find(item => item.subjectType === 'asset' && item.subjectId === assetId);
+  if (!row) return toast('Asset valuation not found', 'error');
+  document.getElementById('valuation-asset-id').value = row.subjectId;
+  document.getElementById('valuation-asset-name').value = row.name;
+  document.getElementById('valuation-method').innerHTML = window.wealthValuations.METHODS.map(method => `<option value="${method}">${escapeHTML(window.wealthValuations.label(method))}</option>`).join('');
+  document.getElementById('valuation-method').value = row.method;
+  document.getElementById('valuation-value').value = row.currentValue;
+  document.getElementById('valuation-effective-date').value = new Date().toISOString().slice(0,10);
+  document.getElementById('valuation-confidence').value = row.confidence == null ? '' : row.confidence;
+  document.getElementById('valuation-verification').value = 'unverified';
+  document.getElementById('valuation-reason').value = '';
+  openModal('modal-valuation');
+}
+
+async function submitAssetValuation() {
+  const payload = { assetId: document.getElementById('valuation-asset-id').value, valuationMethod: document.getElementById('valuation-method').value, valuationSource: 'manual', value: document.getElementById('valuation-value').value, effectiveDate: document.getElementById('valuation-effective-date').value, confidence: document.getElementById('valuation-confidence').value, verificationStatus: document.getElementById('valuation-verification').value, reason: document.getElementById('valuation-reason').value };
+  const validation = window.wealthValuations.validatePayload(payload);
+  if (!validation.valid) return toast(validation.errors[0], 'error');
+  const button = document.getElementById('valuation-save-btn'); button.disabled = true;
+  try {
+    const result = await window.wealthValuations.recordAssetValuation(validation.value);
+    if (!result.success) return toast(result.message || 'Valuation could not be recorded', 'error');
+    closeModal('modal-valuation'); toast('Valuation recorded', 'success'); _dashData = null; await loadValuationsPage();
+  } catch (error) { toast(error.message || 'Valuation could not be recorded', 'error'); }
+  finally { button.disabled = false; }
+}
+
+async function openValuationHistory(subjectType, subjectId) {
+  const row = _valuationsData.find(item => item.subjectType === subjectType && item.subjectId === subjectId);
+  document.getElementById('valuation-history-title').textContent = `${row ? row.name : 'Subject'} Valuation History`;
+  document.getElementById('valuation-history-body').innerHTML = '<div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Loading history...</div>';
+  openModal('modal-valuation-history');
+  try {
+    const history = await window.wealthValuations.getValuationHistory(subjectType, subjectId);
+    document.getElementById('valuation-history-body').innerHTML = history.length ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>Effective</th><th>Recorded</th><th>Value</th><th>Method</th><th>Source</th><th>Verification</th><th>Reason</th></tr></thead><tbody>${history.map(item => `<tr><td>${escapeHTML(item.effectiveDate)}</td><td>${escapeHTML(item.recordedAt ? new Date(item.recordedAt).toLocaleString() : '')}</td><td>${fmtCurrency(item.value)}</td><td>${escapeHTML(window.wealthValuations.label(item.method))}</td><td>${escapeHTML(window.wealthValuations.label(item.source))}</td><td>${escapeHTML(window.wealthValuations.label(item.verificationStatus))}</td><td>${escapeHTML(item.reason)}</td></tr>`).join('')}</tbody></table></div>` : emptyStateHTML('fa-clock-rotate-left', 'No history', 'No valuation entries were found.');
+  } catch (error) { document.getElementById('valuation-history-body').innerHTML = emptyStateHTML('fa-circle-exclamation', 'History unavailable', escapeHTML(error.message || 'Unable to load history')); }
 }
 
 async function loadGoalsPage() {
@@ -3889,7 +4350,7 @@ async function prepareRuleFormSelects() {
   if (!_categories.length) _categories = await window.wealthData.getCategories();
 
   const walletOptions = _wallets.length
-    ? _wallets.map(w => `<option value="${w.id}">${w.name}</option>`).join('')
+    ? _wallets.map(w => `<option value="${w.id}">${escapeHTML(w.name)}</option>`).join('')
     : '<option value="">Add a wallet first</option>';
   document.getElementById('rule-type').innerHTML = _txnTypes.map(t => `<option value="${t}">${t}</option>`).join('');
   document.getElementById('rule-wallet').innerHTML = walletOptions;

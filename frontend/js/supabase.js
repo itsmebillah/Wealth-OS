@@ -5,7 +5,7 @@
   var client = null;
   var cachedProfile = null;
 
-  var WALLET_TYPE_LABELS = { bank: "Bank", mfs: "MFS", cash: "Cash", broker: "Broker" };
+  var WALLET_TYPE_LABELS = { bank: "Savings Account", mfs: "Mobile Financial Service", cash: "Cash", broker: "Broker Account" };
   var STATUS_LABELS = { active: "Active", archived: "Archived", inactive: "Inactive", matured: "Matured", sold: "Sold", closed: "Closed", completed: "Completed", cancelled: "Cancelled" };
   var PRIORITY_LABELS = { low: "Low", medium: "Medium", high: "High" };
   var RISK_LABELS = { low: "Low", medium: "Medium", high: "High" };
@@ -13,6 +13,7 @@
     stock: ["broker"],
     dividend_stock: ["broker"],
     mutual_fund: ["broker"],
+    etf: ["broker"],
     bond: ["broker", "bank"],
     crypto: ["broker"],
     fixed_deposit: ["bank"]
@@ -21,6 +22,7 @@
     stock: true,
     dividend_stock: true,
     mutual_fund: true,
+    etf: true,
     bond: true,
     crypto: true
   };
@@ -721,10 +723,18 @@
     if (!profile) return [];
     var response = await sb
       .from("transactions")
-      .select("id, wallet_id, to_wallet_id, asset_id, transaction_date, transaction_type, amount, fee, tax, description, created_at")
+      .select("id, wallet_id, to_wallet_id, asset_id, transaction_date, transaction_type, amount, quantity, unit_price, fee, tax, investment_trade_id, description, created_at")
       .eq("user_id", profile.id)
       .order("transaction_date", { ascending: false })
       .order("created_at", { ascending: false });
+    if (response.error && String(response.error.message || "").toLowerCase().indexOf("investment_trade_id") >= 0) {
+      response = await sb
+        .from("transactions")
+        .select("id, wallet_id, to_wallet_id, asset_id, transaction_date, transaction_type, amount, quantity, unit_price, fee, tax, description, created_at")
+        .eq("user_id", profile.id)
+        .order("transaction_date", { ascending: false })
+        .order("created_at", { ascending: false });
+    }
     if (response.error) throw response.error;
     return response.data || [];
   }
@@ -765,15 +775,16 @@
     txnRows.forEach(function (txn) {
       var amount = Number(txn.amount || 0);
       var fee = Number(txn.fee || 0);
+      var governedTax = txn.investment_trade_id ? Number(txn.tax || 0) : 0;
       var type = txn.transaction_type;
       var isRecent = txn.transaction_date && new Date(txn.transaction_date) >= last30;
 
       if (txn.wallet_id && stats[txn.wallet_id]) {
         if (INCOME_TYPES[type]) {
-          stats[txn.wallet_id].balance += amount - fee;
+          stats[txn.wallet_id].balance += amount - fee - governedTax;
           if (isRecent) stats[txn.wallet_id].inFlow += amount;
         } else if (EXPENSE_TYPES[type]) {
-          stats[txn.wallet_id].balance -= amount + fee;
+          stats[txn.wallet_id].balance -= amount + fee + governedTax;
           if (isRecent) stats[txn.wallet_id].outFlow += amount;
         }
       }
@@ -796,8 +807,12 @@
     return status === "active";
   }
 
-  function computeWalletExposure(walletRows, walletStats, assets) {
+  function computeWalletExposure(walletRows, walletStats, assets, canonicalPortfolio) {
     var exposure = {};
+    var canonicalExposure = ((canonicalPortfolio && canonicalPortfolio.accountExposures) || []).reduce(function (map, item) {
+      if (item.legacyWalletId) map[item.legacyWalletId] = item;
+      return map;
+    }, {});
 
     walletRows
       .filter(isActiveWallet)
@@ -838,6 +853,7 @@
         currentValue: currentValue,
         investedAmount: Number(asset.purchaseValue || 0),
         totalCostBasis: costBasis,
+        unrealizedGain: asset.unrealizedGain,
         effectiveExposure: effectiveValue,
         acquisitionMode: asset.acquisitionMode || "imported"
       });
@@ -846,7 +862,16 @@
     return Object.keys(exposure)
       .map(function (walletId) {
         var item = exposure[walletId];
-        item.totalEconomicValue = item.cashBalance + item.custodyEffectiveValue;
+        var canonical = canonicalExposure[walletId];
+        if (canonical) {
+          item.cashBalance = Number(canonical.accountValue || 0);
+          item.custodyAssetCount = Number(canonical.heldAssetCount || 0);
+          item.custodyCurrentValue = Number(canonical.heldAssetValue || 0);
+          item.custodyEffectiveValue = Number(canonical.heldAssetValue || 0);
+          item.totalEconomicValue = Number(canonical.totalExposure || 0);
+        } else {
+          item.totalEconomicValue = item.cashBalance + item.custodyEffectiveValue;
+        }
         return item;
       })
       .sort(function (a, b) {
@@ -878,7 +903,9 @@
   async function getWallets() {
     var walletRows = await getWalletRows();
     var txnRows = await getTransactionRows();
+    var portfolio = await window.wealthPortfolio.getPortfolio();
     var walletStats = computeWalletStats(walletRows, txnRows);
+    var canonicalExposure = portfolio.accountExposures.reduce(function (map, item) { if (item.legacyWalletId) map[item.legacyWalletId] = item; return map; }, {});
     return walletRows
       .filter(isActiveWallet)
       .map(function (row) {
@@ -889,7 +916,7 @@
           type: displayWalletType(row.wallet_type),
           typeKey: row.wallet_type || "",
           walletTypeKey: row.wallet_type || "",
-          balance: Number(stats.balance || 0),
+          balance: canonicalExposure[row.id] ? Number(canonicalExposure[row.id].accountValue || 0) : Number(stats.balance || 0),
           currency: row.currency_code || "BDT"
         };
       });
@@ -899,8 +926,9 @@
     var walletRows = await getWalletRows();
     var txnRows = await getTransactionRows();
     var assets = await getAssets();
+    var portfolio = await window.wealthPortfolio.getPortfolio();
     var walletStats = computeWalletStats(walletRows, txnRows);
-    var walletExposure = computeWalletExposure(walletRows, walletStats, assets);
+    var walletExposure = computeWalletExposure(walletRows, walletStats, assets, portfolio);
     var exposureMap = walletExposure.reduce(function (acc, item) {
       acc[item.id] = item;
       return acc;
@@ -944,8 +972,9 @@
     var walletRows = await getWalletRows();
     var txnRows = await getTransactionRows();
     var assets = await getAssets();
+    var portfolio = await window.wealthPortfolio.getPortfolio();
     var walletStats = computeWalletStats(walletRows, txnRows);
-    var walletExposure = computeWalletExposure(walletRows, walletStats, assets);
+    var walletExposure = computeWalletExposure(walletRows, walletStats, assets, portfolio);
     var walletRow = walletRows.find(function (row) { return row.id === walletId; });
     var exposure = walletExposure.find(function (row) { return row.id === walletId; });
 
@@ -1027,6 +1056,7 @@
           currentValue: Number(asset.currentValue || 0),
           purchaseValue: Number(asset.investedAmount || 0),
           totalCostBasis: Number(asset.totalCostBasis || 0),
+          unrealizedGain: asset.unrealizedGain == null ? null : Number(asset.unrealizedGain),
           effectiveExposure: Number(asset.effectiveExposure || 0),
           acquisitionMode: asset.acquisitionMode || "imported"
         };
@@ -1051,7 +1081,7 @@
         heldAssetCount: Number(safeExposure.custodyAssetCount || heldAssets.length || 0),
         totalInvestedAmount: totalInvestedAmount,
         currentMarketValue: currentMarketValue,
-        unrealizedProfitLoss: currentMarketValue - totalInvestedAmount
+        unrealizedProfitLoss: heldAssets.reduce(function (sum, asset) { return sum + Number(asset.unrealizedGain || 0); }, 0)
       },
       heldAssets: heldAssets,
       fundingActivity: fundingActivity
@@ -1175,117 +1205,59 @@
     return date.toLocaleDateString("en-US", { month: "short" });
   }
 
-  function calculateWeightedPortfolioRoi(totalProfit, totalInvested) {
-    var invested = Number(totalInvested || 0);
-    if (!Number.isFinite(invested) || invested <= 0) return 0;
-    var profit = Number(totalProfit || 0);
-    return (Number.isFinite(profit) ? profit : 0) / invested * 100;
-  }
-
-  function buildDashboard(walletRows, walletStats, assets, txnRows, goals) {
+  function buildDashboard(walletRows, walletStats, assets, txnRows, goals, canonicalAnalytics) {
     function toNumber(value) {
       var num = Number(value || 0);
       return Number.isFinite(num) ? num : 0;
     }
 
-    var totalCash = walletRows.reduce(function (sum, wallet) {
-      var stats = walletStats[wallet.id] || { balance: 0 };
-      return sum + toNumber(stats.balance);
-    }, 0);
-    var totalPortfolio = assets.reduce(function (sum, asset) {
-      return sum + toNumber(asset.currentValue);
-    }, 0);
-    var totalInvested = assets.reduce(function (sum, asset) {
-      return sum + toNumber(asset.purchaseValue);
-    }, 0);
-    var totalProfit = assets.reduce(function (sum, asset) {
-      return sum + toNumber(asset.profit);
-    }, 0);
-    var roi = calculateWeightedPortfolioRoi(totalProfit, totalInvested).toFixed(1);
-    var passiveIncome = txnRows.reduce(function (sum, txn) {
-      if (txn.transaction_type === "dividend" || txn.transaction_type === "interest" || txn.transaction_type === "profit") {
-        return sum + Number(txn.amount || 0);
-      }
-      return sum;
-    }, 0);
-    var totalWithdrawn = txnRows.reduce(function (sum, txn) {
-      if (txn.transaction_type === "withdrawal" || txn.transaction_type === "expense") {
-        return sum + Number(txn.amount || 0);
-      }
-      return sum;
-    }, 0);
-
-    var monthlySeries = [];
+    var canonicalPortfolio = canonicalAnalytics.portfolio;
+    var portfolioPerformance = canonicalAnalytics.performance;
+    var analyticsKpis = canonicalAnalytics.kpis;
+    var portfolioSummary = canonicalPortfolio.summary;
+    var totalCash = Number(portfolioSummary.financialAccountValue || 0);
+    var totalPortfolio = Number(portfolioSummary.assetRecordValue || 0);
+    var totalInvested = Number(portfolioPerformance.totalPurchaseValue || 0);
+    var totalProfit = Number(portfolioPerformance.rawProfit || 0);
+    var roi = portfolioPerformance.rawROI == null ? null : Number(portfolioPerformance.rawROI);
+    var passiveIncome = Number(portfolioPerformance.passiveIncome || 0);
+    var totalWithdrawn = Number(analyticsKpis.totalWithdrawn || 0);
     var today = new Date();
-    for (var i = 5; i >= 0; i--) {
-      monthlySeries.push(new Date(today.getFullYear(), today.getMonth() - i, 1));
-    }
-
-    var netFlowByMonth = {};
-    var incomeByMonth = {};
-    var expenseByMonth = {};
-
-    txnRows.forEach(function (txn) {
-      if (!txn.transaction_date) return;
-      var date = new Date(txn.transaction_date);
-      if (Number.isNaN(date.getTime())) return;
-      var key = monthKey(date);
-      var amount = Number(txn.amount || 0);
-      var fee = Number(txn.fee || 0);
-      if (!netFlowByMonth[key]) netFlowByMonth[key] = 0;
-      if (!incomeByMonth[key]) incomeByMonth[key] = 0;
-      if (!expenseByMonth[key]) expenseByMonth[key] = 0;
-
-      if (txn.transaction_type === "transfer") {
-        netFlowByMonth[key] -= fee;
-        expenseByMonth[key] += fee;
-      } else if (INCOME_TYPES[txn.transaction_type]) {
-        netFlowByMonth[key] += amount - fee;
-        incomeByMonth[key] += amount;
-      } else if (EXPENSE_TYPES[txn.transaction_type]) {
-        netFlowByMonth[key] -= amount + fee;
-        expenseByMonth[key] += amount;
-      }
+    var currentNetWorth = Number(analyticsKpis.currentNetWorth || 0);
+    var trend = canonicalAnalytics.timeSeries.netWorth.map(function (snapshot) {
+      var date = new Date((snapshot.snapshotDate || snapshot.periodStart) + "T00:00:00");
+      return { label: date.toLocaleDateString("en-US", { month: "short", day: "numeric" }), value: Number(snapshot.netWorth || 0) };
     });
+    if (!trend.length) trend.push({ label: monthLabel(today), value: currentNetWorth });
 
-    var currentNetWorth = totalCash + totalPortfolio;
-    var trend = [];
-    var runningNetWorth = currentNetWorth;
-    for (var j = monthlySeries.length - 1; j >= 0; j--) {
-      var currentKey = monthKey(monthlySeries[j]);
-      trend.unshift({
-        label: monthLabel(monthlySeries[j]),
-        value: Math.max(0, runningNetWorth)
-      });
-      runningNetWorth -= Number(netFlowByMonth[currentKey] || 0);
-    }
-
-    var allocation = assets.reduce(function (acc, asset) {
-      acc[asset.categoryName] = (acc[asset.categoryName] || 0) + toNumber(asset.currentValue);
-      return acc;
-    }, {});
+    var allocation = canonicalAnalytics.allocation;
     var assetContributors = assets.map(function (asset) {
-      var invested = toNumber(asset.purchaseValue);
-      var profit = toNumber(asset.profit);
       return {
         id: asset.id,
         name: asset.name,
         categoryName: asset.categoryName,
-        investedAmount: invested,
+        investedAmount: asset.purchaseValue,
         currentValue: toNumber(asset.currentValue),
-        profit: profit,
-        roi: invested > 0 ? calculateWeightedPortfolioRoi(profit, invested) : 0,
-        contributionPct: totalProfit !== 0 ? profit / totalProfit * 100 : 0,
-        directExpense: toNumber(asset.directExpense),
-        allocatedExpense: toNumber(asset.allocatedExpense),
-        totalExpense: toNumber(asset.totalExpense)
+        profit: asset.rawProfit,
+        rawROI: asset.rawROI,
+        roi: asset.rawROI,
+        contributionPct: asset.profitContributionPercent,
+        directExpense: asset.directExpense,
+        allocatedExpense: asset.allocatedExpense,
+        totalExpense: asset.totalExpense,
+        realizedGain: asset.realizedGain,
+        unrealizedGain: asset.unrealizedGain,
+        passiveIncome: asset.passiveIncome,
+        dividendIncome: asset.dividendIncome,
+        capitalGain: asset.capitalGain,
+        totalReturn: asset.totalReturn,
+        incomeYield: asset.incomeYield,
+        annualizedReturn: asset.annualizedReturn,
+        performanceStatus: asset.performanceStatus,
+        calculationVersion: asset.calculationVersion
       };
     });
 
-    var performanceRanking = window.wealthAssetRanking.rankAssets(assets, {
-      topLimit: 3,
-      bottomLimit: 3
-    });
     var recentTxn = txnRows.slice(0, 5).map(function (txn) {
       return {
         id: txn.id,
@@ -1297,11 +1269,9 @@
       };
     });
 
-    var monthlyGrowth = trend.length > 1 && trend[0].value > 0
-      ? (((trend[trend.length - 1].value - trend[0].value) / trend[0].value) * 100).toFixed(1)
-      : "0.0";
+    var monthlyGrowth = analyticsKpis.monthlyGrowth == null ? null : Number(analyticsKpis.monthlyGrowth).toFixed(1);
 
-    var walletExposure = computeWalletExposure(walletRows, walletStats, assets);
+    var walletExposure = computeWalletExposure(walletRows, walletStats, assets, canonicalPortfolio);
     var brokerExposure = walletExposure.filter(function (wallet) {
       return wallet.walletTypeKey === "broker" || wallet.custodyAssetCount > 0;
     });
@@ -1322,12 +1292,40 @@
         totalInvested: totalInvested,
         totalProfit: totalProfit,
         roi: roi,
+        formattedROI: portfolioPerformance.formattedROI,
+        formattedProfit: portfolioPerformance.formattedProfit,
+        realizedGain: portfolioPerformance.realizedGain,
+        unrealizedGain: portfolioPerformance.unrealizedGain,
+        totalReturn: portfolioPerformance.totalReturn,
+        capitalGain: portfolioPerformance.capitalGain,
+        directExpense: portfolioPerformance.directExpense,
+        allocatedExpense: portfolioPerformance.allocatedExpense,
+        totalExpense: portfolioPerformance.totalExpense,
+        positiveProfit: portfolioPerformance.positiveProfit,
+        negativeProfit: portfolioPerformance.negativeProfit,
+        calculationVersion: portfolioPerformance.calculationVersion,
+        calculatedAt: portfolioPerformance.calculatedAt,
+        totalAssets: portfolioSummary.totalAssets,
+        totalLiabilities: portfolioSummary.totalLiabilities,
+        liquidAssets: portfolioSummary.liquidAssets,
+        illiquidAssets: portfolioSummary.illiquidAssets,
+        projectedNetWorth: portfolioSummary.projectedNetWorth,
+        liquidityPercent: portfolioSummary.liquidityPercent,
+        diversificationScore: portfolioSummary.diversificationScore,
+        portfolioCalculationVersion: portfolioSummary.calculationVersion,
+        ytdReturn: analyticsKpis.ytdReturn,
+        incomeGenerated: analyticsKpis.incomeGenerated,
+        expenseRatio: analyticsKpis.expenseRatio,
+        liquidityRatio: analyticsKpis.liquidityRatio,
+        allocationPercent: analyticsKpis.allocationPercent,
+        analyticsCalculationVersion: analyticsKpis.calculationVersion,
         passiveIncome: passiveIncome,
         totalWithdrawn: totalWithdrawn,
         brokerCash: totalBrokerCash,
         custodiedValue: totalCustodiedValue
       },
       allocation: allocation,
+      portfolio: canonicalPortfolio,
       wallets: walletExposure.map(function (wallet) {
         return {
           id: wallet.id,
@@ -1347,17 +1345,17 @@
       brokerExposure: brokerExposure,
       custodyExceptions: custodyExceptions,
       trend: trend,
-      incExpLabels: monthlySeries.map(monthLabel),
-      incData: monthlySeries.map(function (date) { return Number(incomeByMonth[monthKey(date)] || 0); }),
-      expData: monthlySeries.map(function (date) { return Number(expenseByMonth[monthKey(date)] || 0); }),
+      incExpLabels: canonicalAnalytics.timeSeries.cashFlow.map(function (row) { return row.label; }),
+      incData: canonicalAnalytics.timeSeries.cashFlow.map(function (row) { return row.income; }),
+      expData: canonicalAnalytics.timeSeries.cashFlow.map(function (row) { return row.expense; }),
       recentTxn: recentTxn,
       assetContributors: assetContributors,
-      bestAsset: performanceRanking.best,
-      worstAsset: performanceRanking.worst,
-      rankedAssets: performanceRanking.ranked,
-      topAssets: performanceRanking.top,
-      worstAssets: performanceRanking.bottom,
-      eligibleAssetCount: performanceRanking.eligibleCount,
+      bestAsset: analyticsKpis.bestPerformer,
+      worstAsset: analyticsKpis.lowestReturn,
+      rankedAssets: canonicalAnalytics.rankings.ranked,
+      topAssets: canonicalAnalytics.rankings.top,
+      worstAssets: canonicalAnalytics.rankings.bottom,
+      eligibleAssetCount: analyticsKpis.eligibleAssetCount,
       goalsProgress: goals.slice(0, 4).map(function (goal) {
         return {
           name: goal.name,
@@ -1371,13 +1369,17 @@
   }
 
   async function getDashboardData() {
-    var walletRows = await getWalletRows();
-    var txnRows = await getTransactionRows();
-    var assets = await getAssets();
-    var goals = await getGoals();
+    var dashboardInputs = await Promise.all([getWalletRows(),getTransactionRows(),getAssets(),getGoals()]);
+    var walletRows = dashboardInputs[0];
+    var txnRows = dashboardInputs[1];
+    var assets = dashboardInputs[2];
+    var goals = dashboardInputs[3];
     var walletStats = computeWalletStats(walletRows, txnRows);
-    var dashboard = buildDashboard(walletRows, walletStats, assets, txnRows, goals);
-    var notifications = await buildFinancialNotifications();
+    try { await window.wealthPortfolio.captureDailySnapshot(); }
+    catch (snapshotError) { console.error("Daily Portfolio snapshot failed", snapshotError); }
+    var canonicalAnalytics = await window.wealthAnalytics.getDashboard();
+    var dashboard = buildDashboard(walletRows, walletStats, assets, txnRows, goals, canonicalAnalytics);
+    var notifications = await buildFinancialNotifications(canonicalAnalytics.portfolio);
     dashboard.unreadNotif = notifications.filter(function (item) { return item.readStatus === "Unread"; }).length;
     return dashboard;
   }
@@ -1453,13 +1455,16 @@
     });
   }
 
-  async function buildFinancialNotifications() {
+  async function buildFinancialNotifications(portfolioInput) {
     var profile = await getCurrentProfile();
     var walletRows = await getWalletRows();
-    var txnRows = await getTransactionRows();
     var assets = await getAssets();
     var goals = await getGoals();
-    var walletStats = computeWalletStats(walletRows, txnRows);
+    var canonicalPortfolio = portfolioInput || await window.wealthPortfolio.getPortfolio();
+    var canonicalAccounts = canonicalPortfolio.accountExposures.reduce(function (map, item) {
+      if (item.legacyWalletId) map[item.legacyWalletId] = item;
+      return map;
+    }, {});
     var rules = await getRecurringRuleRows();
     var recurringRuns = await getRecurringRuleRunRows(25);
     var monthlyBudgets = [];
@@ -1477,11 +1482,10 @@
     }, {});
     var now = new Date();
     var notifications = [];
-    var totalCash = 0;
+    var totalCash = Number(canonicalPortfolio.summary.financialAccountValue || 0);
 
     walletRows.filter(isActiveWallet).forEach(function (wallet) {
-      var balance = Number((walletStats[wallet.id] || {}).balance || 0);
-      totalCash += balance;
+      var balance = canonicalAccounts[wallet.id] ? Number(canonicalAccounts[wallet.id].accountValue || 0) : 0;
       if (balance < 0) {
         notifications.push(buildNotification(
           "wallet-negative-" + wallet.id,
@@ -2096,124 +2100,42 @@
     return { success: true, id: id };
   }
 
-  async function getReportAssetExpenseChargeRows() {
-    if (window.wealthData && typeof window.wealthData.getAssetExpenseChargeRows === "function") {
-      return window.wealthData.getAssetExpenseChargeRows();
-    }
-    return [];
-  }
-
   async function generateMonthlyReport(year, month) {
-    var walletRows = await getWalletRows();
-    var txnRows = await getTransactionRows();
-    var assets = await getAssets();
-    var goals = await getGoals();
-    var assetExpenseChargeRows = await getReportAssetExpenseChargeRows();
-    var walletStats = computeWalletStats(walletRows, txnRows);
-    var walletExposure = computeWalletExposure(walletRows, walletStats, assets);
-    var brokerExposure = walletExposure.filter(function (wallet) {
-      return wallet.walletTypeKey === "broker" || wallet.custodyAssetCount > 0;
-    });
-    var custodyExceptions = computeCustodyExceptions(assets);
     var reportYear = Number(year || 0);
     var reportMonth = Number(month || 0);
-    var filteredTxnRows = txnRows.filter(function (txn) {
-      if (!reportYear || !reportMonth || !txn.transaction_date) return true;
-      var date = new Date(txn.transaction_date);
-      return !Number.isNaN(date.getTime())
-        && date.getFullYear() === reportYear
-        && (date.getMonth() + 1) === reportMonth;
+    var reportInputs = await Promise.all([getGoals(),window.wealthAnalytics.getReport(reportYear,reportMonth)]);
+    var goals = reportInputs[0];
+    var model = reportInputs[1];
+    var canonicalPortfolio = model.portfolio;
+    var incomeStatement = model.reports.incomeStatement || {};
+    var cashFlowReport = model.reports.cashFlowReport || {};
+    var incomeRanking = model.incomeRanking;
+    var walletExposure = canonicalPortfolio.accountExposures.map(function (account) {
+      return { id:account.legacyWalletId,name:account.name,type:"Financial Account",walletTypeKey:"",
+        cashBalance:account.accountValue,custodyCurrentValue:account.heldAssetValue,
+        custodyEffectiveValue:account.heldAssetValue,custodyAssetCount:account.heldAssetCount,totalEconomicValue:account.totalExposure };
     });
-    var filteredAssetExpenseChargeRows = assetExpenseChargeRows.filter(function (row) {
-      if (!reportYear || !reportMonth || !row.expense_date) return true;
-      var date = new Date(row.expense_date);
-      return !Number.isNaN(date.getTime())
-        && date.getFullYear() === reportYear
-        && (date.getMonth() + 1) === reportMonth;
-    });
-    var totalCash = walletExposure.reduce(function (sum, wallet) {
-      return sum + Number(wallet.cashBalance || 0);
-    }, 0);
-    var totalPortfolio = assets.reduce(function (sum, asset) {
-      return sum + Number(asset.currentValue || 0);
-    }, 0);
-    var periodIncome = filteredTxnRows.reduce(function (sum, txn) {
-      if (txn.transaction_type === "deposit" || txn.transaction_type === "income" || txn.transaction_type === "dividend" || txn.transaction_type === "interest" || txn.transaction_type === "profit" || txn.transaction_type === "asset_sale" || txn.transaction_type === "sell" || txn.transaction_type === "bonus_share") {
-        return sum + Number(txn.amount || 0);
-      }
-      return sum;
-    }, 0);
-    var periodExpense = filteredTxnRows.reduce(function (sum, txn) {
-      if (txn.transaction_type === "transfer") {
-        return sum + Number(txn.fee || 0);
-      }
-      if (txn.transaction_type === "withdrawal" || txn.transaction_type === "expense" || txn.transaction_type === "buy" || txn.transaction_type === "asset_purchase" || txn.transaction_type === "maintenance_fee") {
-        return sum + Number(txn.amount || 0) + Number(txn.fee || 0);
-      }
-      return sum;
-    }, 0);
-    var passiveIncome = filteredTxnRows.reduce(function (sum, txn) {
-      if (txn.transaction_type === "dividend" || txn.transaction_type === "interest" || txn.transaction_type === "profit") {
-        return sum + Number(txn.amount || 0);
-      }
-      return sum;
-    }, 0);
-    var assetActivityById = {};
-    assets.forEach(function (asset) {
-      assetActivityById[asset.id] = {
-        id: asset.id,
-        name: asset.name,
-        status: asset.status,
-        rawROI: null,
-        profit: 0,
-        net: 0
-      };
-    });
-    filteredTxnRows.forEach(function (txn) {
-      if (!txn.asset_id || !assetActivityById[txn.asset_id]) return;
-      var amount = Number(txn.amount || 0);
-      var fee = Number(txn.fee || 0);
-      if (txn.transaction_type === "sell" || txn.transaction_type === "asset_sale") {
-        assetActivityById[txn.asset_id].net += amount - fee;
-      } else if (txn.transaction_type === "dividend" || txn.transaction_type === "interest" || txn.transaction_type === "profit") {
-        assetActivityById[txn.asset_id].net += amount;
-      }
-    });
-    filteredAssetExpenseChargeRows.forEach(function (row) {
-      if (!row.asset_id || !assetActivityById[row.asset_id]) return;
-      assetActivityById[row.asset_id].net -= Number(row.amount || 0);
-    });
-    var reportActivityAssets = Object.keys(assetActivityById)
-      .map(function (assetId) {
-        var asset = assetActivityById[assetId];
-        asset.profit = Number(asset.net || 0);
-        return asset;
-      })
-      .filter(function (asset) { return Number(asset.net || 0) !== 0; });
-    var reportActivityRanking = window.wealthAssetRanking.rankAssets(reportActivityAssets, {
-      topLimit: 5,
-      bottomLimit: 0
-    });
+    var brokerExposure = walletExposure.filter(function (wallet) { return wallet.custodyAssetCount>0; });
+    var passiveIncome = incomeRanking.length ? Number(incomeRanking[0].portfolioPassiveIncome || 0) : 0;
     var periodLabel = reportYear && reportMonth
       ? new Date(reportYear, reportMonth - 1, 1).toLocaleDateString("en-US", { month: "long", year: "numeric" })
-      : "Current";
+      : (reportYear ? String(reportYear) : "Current");
 
     return {
       period: periodLabel,
-      netWorth: totalCash + totalPortfolio,
-      income: periodIncome,
-      expense: periodExpense,
-      profit: periodIncome - periodExpense,
+      netWorth: canonicalPortfolio.summary.netWorth,
+      totalAssets: canonicalPortfolio.summary.totalAssets,
+      totalLiabilities: canonicalPortfolio.summary.totalLiabilities,
+      liquidAssets: canonicalPortfolio.summary.liquidAssets,
+      illiquidAssets: canonicalPortfolio.summary.illiquidAssets,
+      projectedNetWorth: canonicalPortfolio.summary.projectedNetWorth,
+      income: Number(incomeStatement.income || 0),
+      expense: Number(incomeStatement.expense || 0),
+      netCashFlow: Number(cashFlowReport.netCashFlow || 0),
+      profit: Number(incomeStatement.netIncome || 0),
       passiveIncome: passiveIncome,
-      transactionCount: filteredTxnRows.length,
-      topAssets: reportActivityRanking.ranked
-        .slice(0, 5)
-        .map(function (asset) {
-          return {
-            name: asset.name,
-            net: Number(asset.net || 0)
-          };
-        }),
+      transactionCount: Number(cashFlowReport.transactionCount || 0),
+      topAssets: incomeRanking.filter(function (asset) { return asset.netIncome !== 0; }).slice(0,5).map(function (asset) { return { name: asset.name, net: asset.netIncome, rank: asset.rank }; }),
       goals: goals.slice(0, 5).map(function (goal) {
         return {
           name: goal.name,
@@ -2222,9 +2144,16 @@
       }),
       brokerExposure: brokerExposure,
       custodyWallets: walletExposure.filter(function (wallet) { return wallet.custodyAssetCount > 0; }),
-      custodyExceptions: custodyExceptions
+      custodyExceptions: [],
+      performanceSummary: model.performance,
+      incomeStatement: incomeStatement,
+      cashFlowReport: cashFlowReport,
+      netWorthTimeline: model.timeSeries.netWorth,
+      calculationVersion: model.period.calculationVersion
     };
   }
+
+  function generateYearlyReport(year) { return generateMonthlyReport(year,null); }
 
   async function getAccountingDriftAudit() {
     var sb = ensureClient();
@@ -2384,19 +2313,16 @@
     }
 
     if (type === "profitability_summary") {
-      var assetList = await getAssets();
-      var performance = window.wealthAssetRanking.rankAssets(assetList, {
-        topLimit: 3,
-        bottomLimit: 3
-      });
-      var analytics = await getAnalyticsData();
+      var canonicalAnalytics = await window.wealthAnalytics.getWindow(3650,"yearly");
+      var analytics = window.wealthAnalytics.analyticsView(canonicalAnalytics);
       return exportFile("wealth-os-profitability-summary-" + stamp + ".json", JSON.stringify({
         exportedAt: new Date().toISOString(),
+        calculationVersion: canonicalAnalytics.period.calculationVersion,
         profitabilityScore: analytics.health ? analytics.health.profitability : null,
         ranking: analytics.ranking || [],
-        bestAsset: performance.best,
-        worstAsset: performance.worst,
-        assets: performance.ranked.map(function (asset) {
+        bestAsset: canonicalAnalytics.kpis.bestPerformer,
+        worstAsset: canonicalAnalytics.kpis.lowestReturn,
+        assets: canonicalAnalytics.rankings.ranked.map(function (asset) {
           return {
             id: asset.id,
             name: asset.name,
@@ -2406,7 +2332,7 @@
             directExpense: asset.directExpense,
             allocatedExpense: asset.allocatedExpense,
             totalExpense: asset.totalExpense,
-            profit: asset.profit,
+            profit: asset.rawProfit,
             rawROI: asset.rawROI
           };
         })
@@ -2423,6 +2349,7 @@
       var backupDocuments = await getDocuments();
       var backupNotifications = await getNotifications();
       var backupActivity = await getActivityLog();
+      var backupPortfolioHistory = await window.wealthPortfolio.getNetWorthHistory("1900-01-01",new Date().toISOString().slice(0,10));
       return exportFile("wealth-os-full-backup-" + stamp + ".json", JSON.stringify({
         exportedAt: new Date().toISOString(),
         schema: "wealth-os-client-backup-v1",
@@ -2435,151 +2362,17 @@
         budgetLines: backupBudgetRows.lines || [],
         documents: backupDocuments || [],
         notifications: backupNotifications || [],
-        activityLog: backupActivity || []
+        activityLog: backupActivity || [],
+        portfolioHistory: backupPortfolioHistory || []
       }, null, 2), "application/json;charset=utf-8");
     }
 
     throw new Error("Unsupported export type: " + type);
   }
 
-  async function getAnalyticsData() {
-    var walletRows = await getWalletRows();
-    var txnRows = await getTransactionRows();
-    var assets = await getAssets();
-    var walletStats = computeWalletStats(walletRows, txnRows);
-    var walletExposure = computeWalletExposure(walletRows, walletStats, assets);
-    var allocation = assets.reduce(function (acc, asset) {
-      acc[asset.categoryName] = (acc[asset.categoryName] || 0) + Number(asset.currentValue || 0);
-      return acc;
-    }, {});
-
-    var monthlySeries = [];
-    var today = new Date();
-    for (var i = 5; i >= 0; i--) {
-      monthlySeries.push(new Date(today.getFullYear(), today.getMonth() - i, 1));
-    }
-
-    var inflowByMonth = {};
-    var outflowByMonth = {};
-    var incomeBreak = {};
-    var expenseBreak = {};
-
-    txnRows.forEach(function (txn) {
-      var amount = Number(txn.amount || 0);
-      var fee = Number(txn.fee || 0);
-      var typeLabel = displayTransactionType(txn.transaction_type);
-
-      if (txn.transaction_date) {
-        var date = new Date(txn.transaction_date);
-        if (!Number.isNaN(date.getTime())) {
-          var key = monthKey(date);
-          if (!inflowByMonth[key]) inflowByMonth[key] = 0;
-          if (!outflowByMonth[key]) outflowByMonth[key] = 0;
-
-          if (txn.transaction_type === "transfer") {
-            outflowByMonth[key] += fee;
-          } else if (INCOME_TYPES[txn.transaction_type]) {
-            inflowByMonth[key] += amount - fee;
-          } else if (EXPENSE_TYPES[txn.transaction_type]) {
-            outflowByMonth[key] += amount + fee;
-          }
-        }
-      }
-
-      if (txn.transaction_type === "transfer") {
-        if (fee > 0) {
-          expenseBreak[typeLabel] = (expenseBreak[typeLabel] || 0) + fee;
-        }
-      } else if (INCOME_TYPES[txn.transaction_type]) {
-        incomeBreak[typeLabel] = (incomeBreak[typeLabel] || 0) + amount;
-      } else if (EXPENSE_TYPES[txn.transaction_type]) {
-        expenseBreak[typeLabel] = (expenseBreak[typeLabel] || 0) + amount + fee;
-      }
-    });
-
-    var ranking = window.wealthAssetRanking
-      .rankAssets(assets, { topLimit: 10, bottomLimit: 0 })
-      .ranked
-      .slice(0, 10)
-      .map(function (asset) {
-        return {
-          name: asset.name,
-          category: asset.categoryName,
-          value: Number(asset.profit || 0),
-          rawROI: asset.rawROI,
-          roi: asset.rawROI
-        };
-      });
-
-    var walletRank = walletExposure
-      .slice()
-      .sort(function (a, b) { return Number(b.totalEconomicValue || 0) - Number(a.totalEconomicValue || 0); })
-      .slice(0, 10)
-      .map(function (wallet) {
-        return {
-          name: wallet.name,
-          type: wallet.type,
-          balance: Number(wallet.totalEconomicValue || 0)
-        };
-      });
-
-    var totalPortfolio = assets.reduce(function (sum, asset) {
-      return sum + Number(asset.currentValue || 0);
-    }, 0);
-    var totalInvested = assets.reduce(function (sum, asset) {
-      return sum + Number(asset.purchaseValue || 0);
-    }, 0);
-    var totalProfit = assets.reduce(function (sum, asset) {
-      return sum + Number(asset.profit || 0);
-    }, 0);
-    var totalCash = walletExposure.reduce(function (sum, wallet) {
-      return sum + Number(wallet.cashBalance || 0);
-    }, 0);
-    var portfolioRoi = calculateWeightedPortfolioRoi(totalProfit, totalInvested);
-    var diversification = Math.min(100, Object.keys(allocation).length * 20);
-    var liquidity = (totalCash + totalPortfolio) > 0
-      ? Math.min(100, Math.round((totalCash / (totalCash + totalPortfolio)) * 100))
-      : 0;
-    var cashReserve = liquidity;
-    var profitability = Math.max(0, Math.min(100, Math.round(portfolioRoi + 50)));
-    var growthTrend = monthlySeries.length > 1
-      ? (
-        (Number(inflowByMonth[monthKey(monthlySeries[monthlySeries.length - 1])] || 0) - Number(outflowByMonth[monthKey(monthlySeries[monthlySeries.length - 1])] || 0))
-        >=
-        (Number(inflowByMonth[monthKey(monthlySeries[0])] || 0) - Number(outflowByMonth[monthKey(monthlySeries[0])] || 0))
-      ? 60 : 40)
-      : 50;
-    var score = Math.round((diversification + liquidity + cashReserve + profitability + growthTrend) / 5);
-    var recommendations = [];
-    if (liquidity < 20) recommendations.push("Increase available cash reserves to improve liquidity.");
-    if (profitability < 50) recommendations.push("Review low-performing assets and expense-heavy positions.");
-    if (diversification < 40) recommendations.push("Consider diversifying across more asset categories.");
-    if (!recommendations.length) recommendations.push("Portfolio health looks stable based on current profitability and liquidity.");
-
-    return {
-      health: {
-        score: score,
-        diversification: diversification,
-        liquidity: liquidity,
-        cashReserve: cashReserve,
-        profitability: profitability,
-        growthTrend: growthTrend,
-        recommendations: recommendations
-      },
-      allocation: allocation,
-      cashFlow: monthlySeries.map(function (date) {
-        var key = monthKey(date);
-        return {
-          label: monthLabel(date),
-          inflow: Number(inflowByMonth[key] || 0),
-          outflow: Number(outflowByMonth[key] || 0)
-        };
-      }),
-      incomeBreak: incomeBreak,
-      expenseBreak: expenseBreak,
-      ranking: ranking,
-      walletRank: walletRank
-    };
+  async function getAnalyticsData(days) {
+    var model = await window.wealthAnalytics.getWindow(days || 180,"monthly");
+    return window.wealthAnalytics.analyticsView(model);
   }
 
   function callWealthDataService(name, args) {
@@ -2670,6 +2463,7 @@
     getDocumentUrl: getDocumentUrl,
     deleteDocument: deleteDocument,
     generateMonthlyReport: generateMonthlyReport,
+    generateYearlyReport: generateYearlyReport,
     exportData: exportData,
     exportFullBackupJSON: exportFullBackupJSON,
     exportTransactionsCSV: exportTransactionsCSV,

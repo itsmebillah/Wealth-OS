@@ -93,6 +93,11 @@ for (const count of [2, 3, 4, 5, 10]) {
 }
 
 {
+  const result = rankAssets([asset('eligible', 10, 10), asset('missing-performance', 99, 99, { rankingEligible: false })]);
+  assert.deepEqual(ids(result.ranked), ['eligible']);
+}
+
+{
   const original = [asset('B', 1, 1), asset('A', 2, 2)];
   const firstObject = original[0];
   const result = rankAssets(original);

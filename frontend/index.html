@@ -90,19 +90,31 @@
         <span class="nav-icon"><i class="fa-solid fa-coins"></i></span>
         <span class="nav-label">Assets</span>
       </a>
+      <a class="nav-item" onclick="showPage('investments')">
+        <span class="nav-icon"><i class="fa-solid fa-chart-simple"></i></span>
+        <span class="nav-label">Investments</span>
+      </a>
       <a class="nav-item" onclick="showPage('transactions')">
         <span class="nav-icon"><i class="fa-solid fa-right-left"></i></span>
         <span class="nav-label">Transactions</span>
       </a>
       <a class="nav-item" onclick="showPage('wallets')">
-        <span class="nav-icon"><i class="fa-solid fa-wallet"></i></span>
-        <span class="nav-label">Wallets</span>
+        <span class="nav-icon"><i class="fa-solid fa-building-columns"></i></span>
+        <span class="nav-label">Accounts</span>
+      </a>
+      <a class="nav-item" onclick="showPage('contracts')">
+        <span class="nav-icon"><i class="fa-solid fa-file-signature"></i></span>
+        <span class="nav-label">Contracts</span>
       </a>
 
       <div class="nav-section-label">Insights</div>
       <a class="nav-item" onclick="showPage('analytics')">
         <span class="nav-icon"><i class="fa-solid fa-chart-line"></i></span>
         <span class="nav-label">Analytics</span>
+      </a>
+      <a class="nav-item" onclick="showPage('valuations')">
+        <span class="nav-icon"><i class="fa-solid fa-scale-balanced"></i></span>
+        <span class="nav-label">Valuations</span>
       </a>
       <a class="nav-item" onclick="showPage('goals')">
         <span class="nav-icon"><i class="fa-solid fa-bullseye"></i></span>
@@ -218,7 +230,7 @@
     </div>
   </div>
   <div class="dash-col card-panel">
-    <div class="panel-header"><span class="panel-title">Wallets</span></div>
+    <div class="panel-header"><span class="panel-title">Financial Accounts</span></div>
     <div id="wallet-list"></div>
   </div>
 </div>
@@ -324,10 +336,36 @@
 
 <div class="page" id="page-wallets">
   <div class="page-header-row">
-    <h2 class="page-title">Wallets</h2>
-    <button class="btn-primary btn-sm" onclick="openModal('modal-add-wallet')"><i class="fa-solid fa-plus"></i> Add Wallet</button>
+    <h2 class="page-title">Financial Accounts</h2>
+    <button class="btn-primary btn-sm" onclick="openModal('modal-add-wallet')"><i class="fa-solid fa-plus"></i> Add Account</button>
   </div>
   <div id="wallets-grid" class="wallets-grid"></div>
+</div>
+
+<div class="page" id="page-investments">
+  <div class="page-header-row">
+    <h2 class="page-title">Investment Positions</h2>
+    <button class="btn-primary btn-sm" onclick="openInvestmentBuy()"><i class="fa-solid fa-plus"></i> Buy Investment</button>
+  </div>
+  <div class="contract-foundation-note">
+    Positions and lots are the canonical source for new investments. Crypto and Business Investments are foundation-only in Sprint 3.
+  </div>
+  <div id="positions-summary" class="investment-summary"></div>
+  <div id="positions-grid" class="positions-grid"></div>
+</div>
+
+<div class="page" id="page-contracts">
+  <div class="page-header-row">
+    <h2 class="page-title">Contracts</h2>
+    <div class="page-actions">
+      <button class="btn-secondary btn-sm" onclick="openContractForm('fixed_deposit')"><i class="fa-solid fa-building-columns"></i> Add FDR</button>
+      <button class="btn-primary btn-sm" onclick="openContractForm('dps')"><i class="fa-solid fa-calendar-check"></i> Add DPS</button>
+    </div>
+  </div>
+  <div class="contract-foundation-note">
+    Contract schedules are projections only. Sprint 2 does not execute installments, reminders, notifications, or cash settlement automatically.
+  </div>
+  <div id="contracts-grid" class="contracts-grid"></div>
 </div>
 
 <div class="page" id="page-analytics">
@@ -382,8 +420,23 @@
       <div id="an-wallet-ranking"></div>
     </div>
   </div>
+  <div class="card-panel" style="margin-bottom:20px;">
+    <div class="panel-header"><span class="panel-title">Income Performance Ranking</span></div>
+    <div id="an-income-ranking"></div>
+  </div>
 </div>
       
+<div class="page" id="page-valuations">
+  <div class="page-header-row">
+    <div>
+      <h2 class="page-title">Valuations</h2>
+      <div class="contract-foundation-note">Canonical current values and immutable history. Financial account balances are system generated and read-only.</div>
+    </div>
+  </div>
+  <div id="valuation-summary" class="investment-summary"></div>
+  <div id="valuation-content"></div>
+</div>
+
 <div class="page" id="page-goals">
   <div class="page-header-row">
     <h2 class="page-title">Goals</h2>
@@ -494,6 +547,28 @@
 </div>
 
 <div id="toast-container"></div>
+
+<div class="modal-overlay" id="modal-valuation">
+  <div class="modal">
+    <div class="modal-header"><h3>Record Asset Valuation</h3><button class="modal-close" onclick="closeModal('modal-valuation')">&times;</button></div>
+    <div class="modal-body">
+      <input type="hidden" id="valuation-asset-id">
+      <div class="form-group"><label>Asset</label><input class="form-input" id="valuation-asset-name" disabled></div>
+      <div class="form-grid"><div class="form-group"><label>Method</label><select class="form-input" id="valuation-method"></select></div><div class="form-group"><label>Source</label><input class="form-input" value="Manual" disabled></div></div>
+      <div class="form-grid"><div class="form-group"><label>Value</label><input type="number" min="0" step="0.01" class="form-input" id="valuation-value"></div><div class="form-group"><label>Effective Date</label><input type="date" class="form-input" id="valuation-effective-date"></div></div>
+      <div class="form-grid"><div class="form-group"><label>Confidence (0-100)</label><input type="number" min="0" max="100" step="0.01" class="form-input" id="valuation-confidence"></div><div class="form-group"><label>Verification</label><select class="form-input" id="valuation-verification"><option value="unverified">Unverified</option><option value="pending">Pending</option><option value="verified">Verified</option></select></div></div>
+      <div class="form-group"><label>Reason</label><textarea class="form-input" id="valuation-reason" maxlength="500" rows="3"></textarea></div>
+    </div>
+    <div class="modal-footer"><button class="btn-secondary" onclick="closeModal('modal-valuation')">Cancel</button><button class="btn-primary" id="valuation-save-btn" onclick="submitAssetValuation()">Record Valuation</button></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-valuation-history">
+  <div class="modal modal-lg">
+    <div class="modal-header"><h3 id="valuation-history-title">Valuation History</h3><button class="modal-close" onclick="closeModal('modal-valuation-history')">&times;</button></div>
+    <div class="modal-body" id="valuation-history-body"></div>
+  </div>
+</div>
 
 <div class="pwa-install-banner" id="pwa-install-banner" aria-live="polite" hidden>
   <div class="pwa-install-icon">W</div>
@@ -775,38 +850,256 @@
 <div class="modal-overlay" id="modal-add-wallet">
   <div class="modal">
     <div class="modal-header">
-      <h3>Configure New Wallet</h3>
+      <h3>Add Financial Account</h3>
       <button class="modal-close" onclick="closeModal('modal-add-wallet')">&times;</button>
     </div>
     <div class="modal-body">
       <div class="form-group">
-        <label>Wallet / Institution Name</label>
-        <input type="text" class="form-input" id="wallet-name" placeholder="e.g., City Bank, bKash Personal">
+        <label>Account / Institution Name</label>
+        <input type="text" class="form-input" id="wallet-name" placeholder="e.g., City Bank, bKash Personal" maxlength="120">
       </div>
       <div class="form-grid">
         <div class="form-group">
-          <label>Wallet Type</label>
+          <label>Account Type</label>
           <select class="form-input" id="wallet-type">
-            <option value="Bank">Bank Account</option>
-            <option value="MFS">Mobile Financial Service (MFS)</option>
-            <option value="Cash">Cash Layer</option>
-            <option value="Broker">Broker Account</option>
+            <option value="savings_account">Savings Account</option>
+            <option value="mobile_financial_service">Mobile Financial Service</option>
+            <option value="cash">Cash</option>
+            <option value="broker_account">Broker Account</option>
+            <option value="credit_card" disabled>Credit Card (foundation only)</option>
           </select>
         </div>
         <div class="form-group">
           <label>Starting Balance (BDT)</label>
-          <input type="number" class="form-input" id="wallet-balance" placeholder="0.00">
+          <input type="number" class="form-input" id="wallet-balance" placeholder="0.00" min="0" step="0.01">
         </div>
       </div>
       <div class="form-group">
         <label>Notes</label>
-        <input type="text" class="form-input" id="wallet-notes" placeholder="Wallet remarks...">
+        <input type="text" class="form-input" id="wallet-notes" placeholder="Account notes..." maxlength="2000">
       </div>
     </div>
     <div class="modal-footer">
       <button class="filter-btn" style="padding: 10px 20px;" onclick="closeModal('modal-add-wallet')">Cancel</button>
-      <button class="btn-primary" style="width: auto; padding: 10px 24px;" onclick="saveWallet()">Create Wallet</button>
+      <button class="btn-primary" style="width: auto; padding: 10px 24px;" onclick="saveFinancialAccount()">Create Account</button>
     </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-contract">
+  <div class="modal" style="max-width:760px;">
+    <div class="modal-header">
+      <h3 id="contract-modal-title">Add Contract</h3>
+      <button class="modal-close" onclick="closeModal('modal-contract')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="contract-id">
+      <input type="hidden" id="contract-type">
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Contract Name</label>
+          <input class="form-input" id="contract-name" maxlength="120" placeholder="e.g., Monthly DPS 2026">
+        </div>
+        <div class="form-group">
+          <label>Funding Savings Account</label>
+          <select class="form-input" id="contract-funding-account"></select>
+        </div>
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Start Date</label>
+          <input class="form-input" type="date" id="contract-start-date">
+        </div>
+        <div class="form-group">
+          <label>Tenure (Months)</label>
+          <input class="form-input" type="number" id="contract-tenure" min="1" max="1200" step="1">
+        </div>
+      </div>
+      <div id="contract-dps-fields">
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Monthly Installment (BDT)</label>
+            <input class="form-input" type="number" id="contract-monthly-installment" min="0.01" step="0.01">
+          </div>
+          <div class="form-group">
+            <label>Current Deposited Amount (BDT)</label>
+            <input class="form-input" type="number" id="contract-current-deposited" min="0" step="0.01" value="0">
+          </div>
+        </div>
+      </div>
+      <div id="contract-fdr-fields" style="display:none;">
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Principal (BDT)</label>
+            <input class="form-input" type="number" id="contract-principal" min="0.01" step="0.01">
+          </div>
+          <div class="form-group">
+            <label>Current Carrying Value (BDT)</label>
+            <input class="form-input" type="number" id="contract-current-carrying" min="0" step="0.01">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Expected Profit (BDT)</label>
+          <input class="form-input" type="number" id="contract-expected-profit" min="0" step="0.01" value="0">
+        </div>
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Expected Profit Rate (%)</label>
+          <input class="form-input" type="number" id="contract-profit-rate" min="0" step="0.0001">
+        </div>
+        <div class="form-group">
+          <label>Expected Maturity Amount (BDT)</label>
+          <input class="form-input" type="number" id="contract-expected-maturity" min="0.01" step="0.01">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Calculated Maturity Date</label>
+        <input class="form-input" id="contract-maturity-date" disabled>
+      </div>
+      <div class="form-group">
+        <label>Notes</label>
+        <input class="form-input" id="contract-notes" maxlength="2000" placeholder="Optional contract notes">
+      </div>
+      <div class="contract-form-note" id="contract-form-note"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" onclick="closeModal('modal-contract')">Cancel</button>
+      <button class="btn-primary" id="save-contract-btn" onclick="saveContract()">Save Contract</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-close-contract">
+  <div class="modal" style="max-width:560px;">
+    <div class="modal-header">
+      <h3>Close Contract</h3>
+      <button class="modal-close" onclick="closeModal('modal-close-contract')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="close-contract-id">
+      <div class="contract-form-note" id="close-contract-name"></div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Closure Date</label>
+          <input class="form-input" type="date" id="close-contract-date">
+        </div>
+        <div class="form-group">
+          <label>Closure Carrying Value (BDT)</label>
+          <input class="form-input" type="number" id="close-contract-value" min="0" step="0.01">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Reason</label>
+        <input class="form-input" id="close-contract-reason" maxlength="500" placeholder="Required closure reason">
+      </div>
+      <div class="contract-form-note">Closing records lifecycle and valuation only. Cash settlement is not automated in Sprint 2.</div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" onclick="closeModal('modal-close-contract')">Cancel</button>
+      <button class="btn-primary" id="close-contract-btn" onclick="submitContractClosure()">Close Contract</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-investment-buy">
+  <div class="modal" style="max-width:820px;">
+    <div class="modal-header">
+      <h3>Buy Investment</h3>
+      <button class="modal-close" onclick="closeModal('modal-investment-buy')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label>Add To Position</label>
+        <select class="form-input" id="investment-buy-position" onchange="updateInvestmentBuyMode()"></select>
+      </div>
+      <div id="investment-new-position-fields">
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Product</label>
+            <select class="form-input" id="investment-type" onchange="updateInvestmentCustodyOptions()">
+              <option value="stock">Stock</option>
+              <option value="mutual_fund">Mutual Fund</option>
+              <option value="etf">ETF</option>
+              <option value="gold">Gold</option>
+              <option value="crypto" disabled>Crypto (foundation only)</option>
+              <option value="business_investment" disabled>Business Investment (foundation only)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Cost Basis Method</label>
+            <select class="form-input" id="investment-cost-method">
+              <option value="fifo">FIFO</option>
+              <option value="average_cost">Average Cost</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-grid">
+          <div class="form-group"><label>Instrument Name</label><input class="form-input" id="investment-name" maxlength="160" placeholder="e.g., ABC Limited"></div>
+          <div class="form-group"><label>Symbol</label><input class="form-input" id="investment-symbol" maxlength="40" placeholder="e.g., ABC"></div>
+        </div>
+        <div class="form-grid">
+          <div class="form-group"><label>Exchange</label><input class="form-input" id="investment-exchange" maxlength="40" placeholder="Optional"></div>
+          <div class="form-group"><label>Custody Account</label><select class="form-input" id="investment-custody-account"></select></div>
+        </div>
+      </div>
+      <div class="form-grid">
+        <div class="form-group"><label>Funding Account</label><select class="form-input" id="investment-funding-account"></select></div>
+        <div class="form-group"><label>Trade Date</label><input class="form-input" type="date" id="investment-buy-date"></div>
+      </div>
+      <div class="form-grid">
+        <div class="form-group"><label>Quantity</label><input class="form-input" type="number" min="0" step="any" id="investment-buy-quantity"></div>
+        <div class="form-group"><label>Unit Price (BDT)</label><input class="form-input" type="number" min="0" step="any" id="investment-buy-price"></div>
+      </div>
+      <div class="form-grid">
+        <div class="form-group"><label>Fees (BDT)</label><input class="form-input" type="number" min="0" step="0.01" value="0" id="investment-buy-fees"></div>
+        <div class="form-group"><label>Taxes (BDT)</label><input class="form-input" type="number" min="0" step="0.01" value="0" id="investment-buy-taxes"></div>
+      </div>
+      <div class="form-group"><label>Current Market Price (BDT)</label><input class="form-input" type="number" min="0" step="any" id="investment-buy-market-price"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" onclick="closeModal('modal-investment-buy')">Cancel</button>
+      <button class="btn-primary" id="investment-buy-btn" onclick="submitInvestmentBuy()">Record Buy</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-investment-sell">
+  <div class="modal" style="max-width:640px;">
+    <div class="modal-header">
+      <h3>Sell Investment</h3>
+      <button class="modal-close" onclick="closeModal('modal-investment-sell')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="investment-sell-position">
+      <div class="contract-form-note" id="investment-sell-name"></div>
+      <div class="form-grid">
+        <div class="form-group"><label>Destination Account</label><select class="form-input" id="investment-sell-account"></select></div>
+        <div class="form-group"><label>Trade Date</label><input class="form-input" type="date" id="investment-sell-date"></div>
+      </div>
+      <div class="form-grid">
+        <div class="form-group"><label>Quantity</label><input class="form-input" type="number" min="0" step="any" id="investment-sell-quantity"></div>
+        <div class="form-group"><label>Unit Price (BDT)</label><input class="form-input" type="number" min="0" step="any" id="investment-sell-price"></div>
+      </div>
+      <div class="form-grid">
+        <div class="form-group"><label>Fees (BDT)</label><input class="form-input" type="number" min="0" step="0.01" value="0" id="investment-sell-fees"></div>
+        <div class="form-group"><label>Taxes (BDT)</label><input class="form-input" type="number" min="0" step="0.01" value="0" id="investment-sell-taxes"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" onclick="closeModal('modal-investment-sell')">Cancel</button>
+      <button class="btn-primary" id="investment-sell-btn" onclick="submitInvestmentSell()">Record Sell</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-position-detail">
+  <div class="modal" style="max-width:840px;">
+    <div class="modal-header">
+      <h3 id="position-detail-title">Position Detail</h3>
+      <button class="modal-close" onclick="closeModal('modal-position-detail')">&times;</button>
+    </div>
+    <div class="modal-body" id="position-detail-body"></div>
   </div>
 </div>
 
@@ -1289,6 +1582,13 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="js/asset-ranking.js"></script>
 <script src="js/supabase.js"></script>
+<script src="js/financial-accounts.service.js"></script>
+<script src="js/contracts.service.js"></script>
+<script src="js/investments.service.js"></script>
+<script src="js/valuations.service.js"></script>
+<script src="js/performance.service.js"></script>
+<script src="js/portfolio.service.js"></script>
+<script src="js/analytics.service.js"></script>
 <script src="js/assets.service.js"></script>
 <script src="js/transactions.service.js"></script>
 <script src="js/recurring.service.js"></script>

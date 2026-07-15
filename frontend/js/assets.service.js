@@ -17,13 +17,9 @@
   var getAssetRows = ctx.getAssetRows;
   var getTransactionRows = ctx.getTransactionRows;
   var computeWalletStats = ctx.computeWalletStats;
-  async function getAssetProfitabilityRows() {
-    var sb = ensureClient();
-    var profile = await getCurrentProfile();
-    if (!profile) return [];
-    var response = await sb.rpc("asset_profitability_snapshot");
-    if (response.error) throw response.error;
-    return response.data || [];
+  async function getAssetPerformanceRows() {
+    if (!window.wealthPerformance) throw new Error("Canonical Performance service is unavailable.");
+    return window.wealthPerformance.getAssetPerformance();
   }
 
   async function getAssetExpenseChargeRows() {
@@ -35,52 +31,27 @@
     return response.data || [];
   }
 
-  function mergeAssetProfitability(asset, profitabilityRow) {
-    if (!profitabilityRow) {
-      asset.returnedCapital = Number(asset.returnedCapital || 0);
-      asset.passiveIncome = Number(asset.passiveIncome || 0);
-      asset.directExpense = Number(asset.directExpense || 0);
-      asset.allocatedExpense = Number(asset.allocatedExpense || 0);
-      asset.totalExpense = Number(asset.totalExpense || 0);
-      asset.profit = Number(asset.profit || 0);
-      asset.rawROI = window.wealthAssetRanking.finiteNumberOrNull(asset.rawROI);
-      asset.roi = asset.rawROI;
-      return asset;
-    }
-
-    asset.purchaseValue = Number(profitabilityRow.purchase_value || 0);
-    asset.currentValue = Number(profitabilityRow.current_value || 0);
-    asset.totalCostBasis = asset.purchaseValue;
-    asset.returnedCapital = Number(profitabilityRow.returned_capital || 0);
-    asset.passiveIncome = Number(profitabilityRow.passive_income || 0);
-    asset.directExpense = Number(profitabilityRow.direct_expense || 0);
-    asset.allocatedExpense = Number(profitabilityRow.allocated_expense || 0);
-    asset.totalExpense = Number(profitabilityRow.total_expense || 0);
-    asset.profit = Number(profitabilityRow.profit || 0);
-    asset.rawROI = asset.purchaseValue > 0 && profitabilityRow.roi != null
-      ? window.wealthAssetRanking.finiteNumberOrNull(profitabilityRow.roi)
-      : null;
-    asset.roi = asset.rawROI;
-    return asset;
+  function mergeAssetPerformance(asset, performanceRow) {
+    return window.wealthPerformance.applyPerformanceToAsset(asset, performanceRow || null);
   }
 
   async function getAssets() {
     var categories = await getCategories();
     var txnRows = await getTransactionRows();
-    var profitabilityRows = await getAssetProfitabilityRows();
+    var performanceRows = await getAssetPerformanceRows();
     var categoryMap = categories.reduce(function (acc, row) {
       acc[row.id] = row;
       return acc;
     }, {});
-    var profitabilityMap = profitabilityRows.reduce(function (acc, row) {
-      acc[row.asset_id] = row;
+    var performanceMap = performanceRows.reduce(function (acc, row) {
+      acc[row.assetId] = row;
       return acc;
     }, {});
 
     return (await getAssetRows()).map(function (assetRow) {
-      return mergeAssetProfitability(
+      return mergeAssetPerformance(
         computeAssetMetrics(assetRow, txnRows, categoryMap),
-        profitabilityMap[assetRow.id]
+        performanceMap[assetRow.id]
       );
     });
   }
@@ -254,12 +225,6 @@
       return { error: "Asset not found" };
     }
 
-    asset.directExpense = Number(asset.directExpense || 0);
-    asset.allocatedExpense = Number(asset.allocatedExpense || 0);
-    asset.totalExpense = Number(asset.totalExpense || 0);
-    asset.profit = Number(asset.profit || 0);
-    asset.rawROI = window.wealthAssetRanking.finiteNumberOrNull(asset.rawROI);
-    asset.roi = asset.rawROI;
     asset.fundingWalletName = asset.fundingWalletId ? (walletMap[asset.fundingWalletId] || "") : "";
     asset.custodyWalletName = asset.custodyWalletId ? (walletMap[asset.custodyWalletId] || "") : "";
     var transactions = txnRows
@@ -284,10 +249,6 @@
   }
 
   function computeAssetMetrics(assetRow, txnRows, categoryMap) {
-    var invested = 0;
-    var returned = 0;
-    var income = 0;
-    var expense = 0;
     var purchaseTxns = txnRows
       .filter(function (txn) {
         return txn.asset_id === assetRow.id
@@ -307,26 +268,6 @@
         return String(a.id || "").localeCompare(String(b.id || ""));
       });
 
-    txnRows
-      .filter(function (txn) { return txn.asset_id === assetRow.id; })
-      .forEach(function (txn) {
-        var amount = Number(txn.amount || 0);
-        var fee = Number(txn.fee || 0);
-
-        if (txn.transaction_type === "buy" || txn.transaction_type === "asset_purchase") {
-          invested += amount + fee;
-        }
-        if (txn.transaction_type === "sell" || txn.transaction_type === "asset_sale") {
-          returned += amount - fee;
-        }
-        if (txn.transaction_type === "dividend" || txn.transaction_type === "interest" || txn.transaction_type === "profit") {
-          income += amount;
-        }
-        if (txn.transaction_type === "expense" || txn.transaction_type === "maintenance_fee") {
-          expense += amount;
-        }
-      });
-
     var classificationId = assetRow.asset_type_id || assetRow.category_id || "";
     var category = categoryMap[classificationId] || { name: "Other", icon: "Package", code: "" };
     var isMarket = isMarketAssetType(category);
@@ -337,10 +278,7 @@
     var currentValue = isMarket ? derivedValues.currentValue : Number(assetRow.current_value || 0);
     var purchaseValue = isMarket
       ? derivedValues.purchaseValue
-      : (invested || Number(assetRow.total_cost_basis || assetRow.purchase_value || 0));
-    var profit = (currentValue + returned + income) - (purchaseValue + expense);
-    var roi = purchaseValue > 0 ? (profit / purchaseValue) * 100 : 0;
-    var rawROI = purchaseValue > 0 ? roi : null;
+      : Number(assetRow.total_cost_basis || assetRow.purchase_value || 0);
     var initialFundingWalletId = purchaseTxns.length ? (purchaseTxns[0].wallet_id || "") : "";
 
     return {
@@ -370,14 +308,16 @@
       notes: assetRow.notes || "",
       tags: parseTags(assetRow.tags).join(", "),
       favorite: !!assetRow.is_favorite,
-      returnedCapital: returned,
-      passiveIncome: income,
-      directExpense: expense,
-      allocatedExpense: 0,
-      totalExpense: expense,
-      profit: profit,
-      rawROI: rawROI,
-      roi: rawROI
+      returnedCapital: null,
+      passiveIncome: null,
+      directExpense: null,
+      allocatedExpense: null,
+      totalExpense: null,
+      profit: null,
+      rawProfit: null,
+      rawROI: null,
+      roi: null,
+      performanceStatus: "unavailable"
     };
   }
 

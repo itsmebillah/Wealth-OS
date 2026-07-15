@@ -1,0 +1,101 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+globalThis.wealthPortfolio = require('../frontend/js/portfolio.service.js');
+globalThis.wealthPerformance = require('../frontend/js/performance.service.js');
+const analytics = require('../frontend/js/analytics.service.js');
+
+function test(name,fn){try{fn();console.log('PASS',name);}catch(error){console.error('FAIL',name);throw error;}}
+
+const rankRow = (id,roi,profit,rank) => ({ subject_type:'asset',subject_id:id,asset_id:id,subject_name:id.toUpperCase(),
+  product_type:'stock',subject_status:'active',ranking_eligible:true,purchase_value:'1000',current_value:String(1000+profit),
+  raw_profit:String(profit),raw_roi:roi==null?null:String(roi),performance_rank:rank,ranking_reason:roi==null?'Profit fallback':'ROI',calculation_version:'performance-v1' });
+const portfolio = {
+  summary:{asOfDate:'2026-07-15',portfolioValue:'17000',totalAssets:'17000',totalLiabilities:'3000',netWorth:'14000',
+    liquidAssets:'9000',illiquidAssets:'8000',projectedNetWorth:'17500',liquidityPercent:'52.9412',diversificationScore:'77.1626',
+    largestHolding:{subject_type:'asset',subject_id:'a',asset_id:'a',subject_name:'A',allocation_value:'7000'}},
+  holdings:[],allocations:{assetClass:[{bucket:'Equity',value:'9000',percentage:'52.9412',holdingCount:2},{bucket:'Fixed Income',value:'8000',percentage:'47.0588',holdingCount:2}],institution:[],currency:[],risk:[],liquidity:[],investmentType:[],sector:[]},
+  accountExposures:[{financial_account_id:'cash',legacy_wallet_id:'wallet',subject_name:'Cash',account_value:'5000',held_asset_value:'4000',total_exposure:'9000',held_asset_count:1}]
+};
+const payload = {
+  period:{fromDate:'2026-01-01',toDate:'2026-07-15',grain:'monthly',calculationVersion:'analytics-v1'},
+  kpis:{currentNetWorth:'14000',monthlyGrowth:'4.25',ytdReturn:null,bestPerformer:rankRow('a',12,120,1),lowestReturn:rankRow('c',null,500,3),largestHolding:portfolio.summary.largestHolding,incomeGenerated:'500',expenseRatio:'20',liquidityRatio:'52.9412',allocationPercent:'100',totalWithdrawn:'300',eligibleAssetCount:3,calculationVersion:'analytics-v1'},
+  portfolio,performance:{total_purchase_value:'10000',total_current_value:'12000',raw_profit:'2000',raw_roi:'20',passive_income:'500',total_expense:'100'},
+  analytics:{income:{ranking:[{subject_id:'a',asset_id:'a',subject_name:'A',passive_income:'500',total_expense:'100',net_income:'400',portfolio_passive_income:'500',income_rank:1}]}},
+  rankings:{ranked:[rankRow('a',12,120,1),rankRow('b',2,20,2),rankRow('c',null,500,3)],top:[rankRow('a',12,120,1),rankRow('b',2,20,2),rankRow('c',null,500,3)],bottom:[]},
+  timeSeries:{cashFlow:[{periodStart:'2026-07-01',periodEnd:'2026-07-15',label:'Jul 2026',income:'500',expense:'100',inflow:'700',outflow:'250',netCashFlow:'450',transactionCount:4}],netWorth:[{periodStart:'2026-07-01',snapshotDate:'2026-07-15',netWorth:'14000',totalAssets:'17000',totalLiabilities:'3000',portfolioValue:'17000'}]},
+  breakdowns:{income:[{bucket:'dividend',value:'500',transactionCount:1}],expense:[{bucket:'expense',value:'100',transactionCount:1}]},
+  comparisons:{previousMonthNetWorth:13000,monthlyGrowth:4.25,historyAvailable:true},
+  visualizations:{pie:{},line:{},bar:{},area:{},treemap:{}},reports:{incomeStatement:{income:500,expense:100,netIncome:400},cashFlowReport:{inflow:700,outflow:250,netCashFlow:450}}
+};
+
+test('maps canonical KPIs without replacing unavailable YTD Return with zero',()=>{
+  const model=analytics.mapPayload(payload);
+  assert.equal(model.kpis.currentNetWorth,14000);
+  assert.equal(model.kpis.monthlyGrowth,4.25);
+  assert.equal(model.kpis.ytdReturn,null);
+  assert.equal(model.kpis.bestPerformer.id,'a');
+  assert.equal(model.kpis.lowestReturn.id,'c');
+  assert.equal(model.kpis.expenseRatio,20);
+});
+
+test('maps normalized time series, allocation, exposure, and report data',()=>{
+  const model=analytics.mapPayload(payload);
+  assert.deepEqual(model.allocation,{Equity:9000,'Fixed Income':8000});
+  assert.equal(model.timeSeries.cashFlow[0].netCashFlow,450);
+  assert.equal(model.timeSeries.netWorth[0].netWorth,14000);
+  assert.equal(model.portfolio.accountExposures[0].totalExposure,9000);
+  assert.equal(model.reports.incomeStatement.netIncome,400);
+  assert.equal(model.comparisons.previousMonthNetWorth,13000);
+});
+
+test('keeps one deterministic ranked list and distinct best and lowest',()=>{
+  const model=analytics.mapPayload(payload);
+  assert.deepEqual(model.rankings.ranked.map(row=>row.id),['a','b','c']);
+  assert.notEqual(model.kpis.bestPerformer.id,model.kpis.lowestReturn.id);
+  assert.equal(model.rankings.ranked[2].rankingReason,'Profit fallback');
+});
+
+test('builds the existing Analytics UI contract only from canonical output',()=>{
+  const view=analytics.analyticsView(analytics.mapPayload(payload));
+  assert.deepEqual(view.allocation,{Equity:9000,'Fixed Income':8000});
+  assert.deepEqual(view.incomeBreak,{Dividend:500});
+  assert.equal(view.cashFlow[0].inflow,700);
+  assert.equal(view.ranking[0].name,'A');
+  assert.equal(view.walletRank[0].balance,9000);
+});
+
+test('accepts exactly the five approved time grains',()=>{
+  ['daily','weekly','monthly','quarterly','yearly'].forEach(grain=>assert.equal(analytics.validateGrain(grain),grain));
+  assert.throws(()=>analytics.validateGrain('hourly'),/Unsupported analytics grain/);
+});
+
+test('migration defines every module, KPI, report, time grain, and visualization',()=>{
+  const sql=fs.readFileSync(path.join(__dirname,'..','supabase','047_analytics_reporting_engine.sql'),'utf8').toLowerCase();
+  ['canonical_transaction_analytics','canonical_analytics_engine','portfolio','performance','income','expense','cashflow','allocation','diversification','liquidity','institution','risk'].forEach(value=>assert.ok(sql.includes(value),value));
+  ['currentnetworth','monthlygrowth','ytdreturn','bestperformer','lowestreturn','largestholding','incomegenerated','expenseratio','liquidityratio','allocationpercent'].forEach(value=>assert.ok(sql.includes(value),value));
+  ['portfoliosummary','performancesummary','assetsummary','incomestatement','cashflowreport','networthtimeline'].forEach(value=>assert.ok(sql.includes(value),value));
+  ['daily','weekly','monthly','quarterly','yearly','pie','line','bar','area','treemap'].forEach(value=>assert.ok(sql.includes("'"+value+"'"),value));
+  assert.ok(sql.includes("'analytics-v1'"));
+  assert.ok(!sql.includes('drop table public.assets'));
+});
+
+test('dashboard, reports, Analytics, and profitability export consume the shared service',()=>{
+  const data=fs.readFileSync(path.join(__dirname,'..','frontend','js','supabase.js'),'utf8');
+  assert.ok(data.includes('window.wealthAnalytics.getDashboard()'));
+  assert.ok(data.includes('window.wealthAnalytics.getReport(reportYear,reportMonth)'));
+  assert.ok(data.includes('window.wealthAnalytics.getWindow(days || 180,"monthly")'));
+  assert.ok(data.includes('window.wealthAnalytics.getWindow(3650,"yearly")'));
+  assert.ok(!data.includes('var inflowByMonth = {}'));
+  assert.ok(!data.includes('var periodIncome = filteredTxnRows.reduce'));
+});
+
+test('frontend loads Analytics after its dependencies and before consumers',()=>{
+  const html=fs.readFileSync(path.join(__dirname,'..','frontend','index.html'),'utf8');
+  assert.ok(html.indexOf('js/performance.service.js')<html.indexOf('js/analytics.service.js'));
+  assert.ok(html.indexOf('js/portfolio.service.js')<html.indexOf('js/analytics.service.js'));
+  assert.ok(html.indexOf('js/analytics.service.js')<html.indexOf('js/assets.service.js'));
+  assert.ok(html.indexOf('js/analytics.service.js')<html.indexOf('js/app.js'));
+});
+
+console.log('Analytics and Reporting Engine tests passed.');

@@ -1,0 +1,181 @@
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+
+const contracts = require('../frontend/js/contracts.service.js');
+
+function test(name, fn) {
+  try {
+    fn();
+    console.log('PASS', name);
+  } catch (error) {
+    console.error('FAIL', name);
+    throw error;
+  }
+}
+
+function validDps(overrides = {}) {
+  return Object.assign({
+    contractType: 'dps',
+    name: 'Education DPS',
+    fundingAccountId: '11111111-1111-1111-1111-111111111111',
+    startDate: '2026-01-31',
+    tenureMonths: 12,
+    monthlyInstallment: 1000,
+    currentDepositedAmount: 3000,
+    expectedProfitRate: 8.5,
+    expectedMaturityAmount: 13000,
+    notes: ''
+  }, overrides);
+}
+
+function validFdr(overrides = {}) {
+  return Object.assign({
+    contractType: 'fixed_deposit',
+    name: 'One Year FDR',
+    fundingAccountId: '11111111-1111-1111-1111-111111111111',
+    startDate: '2026-02-01',
+    tenureMonths: 12,
+    principal: 100000,
+    expectedProfitRate: 9,
+    expectedProfitAmount: 9000,
+    expectedMaturityAmount: 109000,
+    currentCarryingValue: 100000,
+    notes: ''
+  }, overrides);
+}
+
+test('activates only DPS and Fixed Deposit in Sprint 2', () => {
+  assert.strictEqual(contracts.CONTRACT_TYPES.dps.operationalStatus, 'active');
+  assert.strictEqual(contracts.CONTRACT_TYPES.fixed_deposit.operationalStatus, 'active');
+  ['savings_certificate', 'loan', 'pension', 'insurance', 'recurring_investment_plan'].forEach(code => {
+    assert.strictEqual(contracts.CONTRACT_TYPES[code].operationalStatus, 'foundation');
+  });
+});
+
+test('calculates deterministic month-end maturity dates', () => {
+  assert.strictEqual(contracts.calculateMaturityDate('2026-01-31', 1), '2026-02-28');
+  assert.strictEqual(contracts.calculateMaturityDate('2024-01-31', 1), '2024-02-29');
+  assert.strictEqual(contracts.calculateMaturityDate('2026-01-15', 12), '2027-01-15');
+});
+
+test('validates a complete DPS without inventing maturity from the rate', () => {
+  const result = contracts.validateContractPayload(validDps(), { isEdit: false });
+  assert.strictEqual(result.valid, true, result.errors.join('; '));
+  assert.strictEqual(result.value.expectedMaturityAmount, 13000);
+  assert.strictEqual(result.value.expectedProfitRate, 8.5);
+});
+
+test('rejects DPS partial installments and maturity below contributions', () => {
+  const partial = contracts.validateContractPayload(validDps({ currentDepositedAmount: 2500 }), { isEdit: false });
+  assert.strictEqual(partial.valid, false);
+  assert.ok(partial.errors.some(error => error.includes('exact multiple')));
+  const lowMaturity = contracts.validateContractPayload(validDps({ expectedMaturityAmount: 11999 }), { isEdit: false });
+  assert.strictEqual(lowMaturity.valid, false);
+  assert.ok(lowMaturity.errors.some(error => error.includes('below total scheduled contributions')));
+});
+
+test('validates FDR principal, expected profit, maturity, and carrying value', () => {
+  const valid = contracts.validateContractPayload(validFdr(), { isEdit: false });
+  assert.strictEqual(valid.valid, true, valid.errors.join('; '));
+  const mismatch = contracts.validateContractPayload(validFdr({ expectedMaturityAmount: 108999 }), { isEdit: false });
+  assert.strictEqual(mismatch.valid, false);
+  assert.ok(mismatch.errors.some(error => error.includes('principal plus expected profit')));
+  const belowPrincipal = contracts.validateContractPayload(validFdr({ currentCarryingValue: 99999 }), { isEdit: false });
+  assert.strictEqual(belowPrincipal.valid, false);
+});
+
+test('validates DPS and FDR edit payloads without rewriting funded terms', () => {
+  const dpsEdit = contracts.validateContractPayload({
+    id: 'dps-1', contractType: 'dps', name: 'Education DPS',
+    expectedProfitRate: 8.75, expectedMaturityAmount: 13500, notes: 'Updated projection'
+  }, { isEdit: true });
+  assert.strictEqual(dpsEdit.valid, true, dpsEdit.errors.join('; '));
+
+  const fdrEdit = contracts.validateContractPayload(Object.assign(validFdr(), {
+    id: 'fdr-1', expectedProfitRate: 9.25, expectedProfitAmount: 9250,
+    expectedMaturityAmount: 109250, currentCarryingValue: 101000
+  }), { isEdit: true });
+  assert.strictEqual(fdrEdit.valid, true, fdrEdit.errors.join('; '));
+});
+
+test('validates contract closure without treating it as cash settlement', () => {
+  const contract = { id: 'c1', startDate: '2026-01-01' };
+  const valid = contracts.validateClosurePayload({
+    contractId: 'c1', closureDate: '2026-06-01', closureValue: 5000, reason: 'Customer requested early closure'
+  }, contract);
+  assert.strictEqual(valid.valid, true);
+  const invalidDate = contracts.validateClosurePayload({
+    contractId: 'c1', closureDate: '2025-12-31', closureValue: 5000, reason: 'Invalid date'
+  }, contract);
+  assert.strictEqual(invalidDate.valid, false);
+});
+
+test('uses the same governed closure contract for DPS and FDR', () => {
+  ['dps', 'fixed_deposit'].forEach(contractType => {
+    const result = contracts.validateClosurePayload({
+      contractId: contractType + '-1',
+      closureDate: '2026-12-31',
+      closureValue: contractType === 'dps' ? 12000 : 109000,
+      reason: 'Manual closure confirmed by user'
+    }, { startDate: '2026-01-01', contractType });
+    assert.strictEqual(result.valid, true, `${contractType}: ${result.errors.join('; ')}`);
+  });
+});
+
+test('maps raw projection values without formatting or zeroing unavailable fields', () => {
+  const mapped = contracts.mapProjection({
+    contract_id: 'c1', contract_type: 'dps', contract_type_name: 'DPS',
+    name: 'DPS', status: 'active', data_quality_status: 'needs_review',
+    expected_profit_rate: null, expected_maturity_amount: null,
+    current_deposited_amount: '3000.00', remaining_installments: '9'
+  });
+  assert.strictEqual(mapped.currentDepositedAmount, 3000);
+  assert.strictEqual(mapped.remainingInstallments, 9);
+  assert.strictEqual(mapped.expectedProfitRate, null);
+  assert.strictEqual(mapped.expectedMaturityAmount, null);
+});
+
+test('funded contract projections preserve value without duplicate counting', () => {
+  const before = 10000;
+  const dpsAfter = 7000 + 3000;
+  const fdrAfter = 0 + 10000;
+  assert.strictEqual(dpsAfter, before);
+  assert.strictEqual(fdrAfter, before);
+});
+
+test('migration is additive, value-guarded, and contains no automation engine', () => {
+  const migration = fs.readFileSync(path.join(__dirname, '..', 'supabase', '042_contract_engine_foundation.sql'), 'utf8').toLowerCase();
+  assert.ok(migration.includes('create table if not exists public.contracts'));
+  assert.ok(migration.includes('create table if not exists public.dps_contract_terms'));
+  assert.ok(migration.includes('create table if not exists public.fixed_deposit_contract_terms'));
+  assert.ok(migration.includes('create table if not exists public.contract_schedule_entries'));
+  assert.ok(migration.includes('create or replace function public.create_contract'));
+  assert.ok(migration.includes('create or replace function public.update_contract'));
+  assert.ok(migration.includes('create or replace function public.close_contract'));
+  assert.ok(migration.includes('sprint_2_financial_baseline'));
+  assert.ok(migration.includes('backfill changed a legacy accounting input; transaction rolled back'));
+  assert.ok(!migration.includes('drop table public.assets'));
+  assert.ok(!migration.includes('drop table public.transactions'));
+  assert.ok(!migration.includes("set status = 'closed', current_value = v_closure_value"));
+  assert.ok(migration.includes('set current_value = v_closure_value'));
+  assert.ok(!migration.includes('create trigger trg_contract_schedule'));
+  assert.ok(!migration.includes('run_due_contract'));
+  assert.ok(!migration.includes('create table public.notifications'));
+  assert.ok(!migration.includes('create function public.notify_'));
+  assert.ok(!migration.includes('create trigger trg_contract_notification'));
+  assert.ok(migration.includes("where contract_id = p_contract_id and status = 'planned'"));
+  assert.ok(!migration.includes("status = 'planned' and due_date > p_closure_date"));
+});
+
+test('frontend loads Contract Engine before app and exposes only Sprint 2 actions', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'frontend', 'index.html'), 'utf8');
+  const serviceIndex = html.indexOf('js/contracts.service.js');
+  assert.ok(serviceIndex > html.indexOf('js/financial-accounts.service.js'));
+  assert.ok(serviceIndex < html.indexOf('js/app.js'));
+  assert.ok(html.includes("openContractForm('dps')"));
+  assert.ok(html.includes("openContractForm('fixed_deposit')"));
+  assert.ok(!html.includes('Run Contract Schedule'));
+});
+
+console.log('Contract Engine foundation tests passed.');

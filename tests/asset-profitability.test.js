@@ -2,21 +2,9 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const ranking = require('../frontend/js/asset-ranking.js');
+const performance = require('../frontend/js/performance.service.js');
 
-const profitabilityRow = {
-  asset_id: 'asset-1',
-  asset_name: 'Position Asset',
-  asset_type_id: 'stock-type',
-  purchase_value: '1000.00',
-  current_value: '1300.00',
-  returned_capital: '100.00',
-  passive_income: '50.00',
-  direct_expense: '20.00',
-  allocated_expense: '30.00',
-  total_expense: '50.00',
-  profit: '400.00',
-  roi: '40.00'
-};
+const performanceRow = performance.mapPerformance({ subject_type: 'asset', subject_id: 'asset-1', asset_id: 'asset-1', subject_name: 'Position Asset', product_type: 'stock', subject_status: 'active', ranking_eligible: true, purchase_value: '1000.00', current_value: '1300.00', returned_capital: '100.00', passive_income: '50.00', dividend_income: '50.00', direct_expense: '20.00', allocated_expense: '30.00', total_expense: '50.00', raw_profit: '400.00', raw_loss: '0', raw_roi: '40.00', performance_status: 'positive', calculation_version: 'performance-v1' });
 
 const assetRow = {
   id: 'asset-1',
@@ -44,14 +32,10 @@ const transactions = [
 const context = {
   console,
   wealthAssetRanking: ranking,
+  wealthPerformance: Object.assign({}, performance, { getAssetPerformance: async () => [performanceRow] }),
   wealthData: {},
   wealthServiceContext: {
-    ensureClient: () => ({
-      rpc: async name => {
-        assert.equal(name, 'asset_profitability_snapshot');
-        return { data: [profitabilityRow], error: null };
-      }
-    }),
+    ensureClient: () => ({}),
     toIsoDate: value => value,
     formatDisplayDate: value => value,
     parseTags: value => Array.isArray(value) ? value : [],
@@ -96,6 +80,7 @@ vm.runInNewContext(
   assert.equal(asset.profit, 400);
   assert.equal(asset.rawROI, 40);
   assert.equal(asset.roi, 40);
+  assert.equal(asset.calculationVersion, 'performance-v1');
 
   const expectedProfit = asset.currentValue
     + asset.returnedCapital

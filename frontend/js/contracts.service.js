@@ -1,0 +1,275 @@
+(function (root, factory) {
+  var api = factory();
+  if (typeof module === "object" && module.exports) module.exports = api;
+  if (root) {
+    root.wealthContracts = api;
+    if (root.wealthData) {
+      root.wealthData.getContracts = api.getContracts;
+      root.wealthData.getContractDetail = api.getContractDetail;
+      root.wealthData.createContract = api.createContract;
+      root.wealthData.updateContract = api.updateContract;
+      root.wealthData.closeContract = api.closeContract;
+    }
+  }
+})(typeof window !== "undefined" ? window : globalThis, function () {
+  "use strict";
+
+  var CONTRACT_TYPES = Object.freeze({
+    dps: Object.freeze({ code: "dps", name: "DPS", operationalStatus: "active" }),
+    fixed_deposit: Object.freeze({ code: "fixed_deposit", name: "Fixed Deposit", operationalStatus: "active" }),
+    savings_certificate: Object.freeze({ code: "savings_certificate", name: "Savings Certificate", operationalStatus: "foundation" }),
+    loan: Object.freeze({ code: "loan", name: "Loan", operationalStatus: "foundation" }),
+    pension: Object.freeze({ code: "pension", name: "Pension", operationalStatus: "foundation" }),
+    insurance: Object.freeze({ code: "insurance", name: "Insurance", operationalStatus: "foundation" }),
+    recurring_investment_plan: Object.freeze({ code: "recurring_investment_plan", name: "Recurring Investment Plan", operationalStatus: "foundation" })
+  });
+
+  var TERMINAL_STATES = Object.freeze({ closed: true, closed_early: true, cancelled: true, archived: true });
+
+  function normalizeText(value) {
+    return String(value == null ? "" : value).trim();
+  }
+
+  function normalizeNumber(value) {
+    if (value === "" || value == null) return null;
+    var number = Number(value);
+    return Number.isFinite(number) ? number : null;
+  }
+
+  function moneyIsValid(value, allowZero) {
+    var number = normalizeNumber(value);
+    if (number == null || Math.abs(Math.round(number * 100) - number * 100) > 1e-8) return false;
+    return allowZero ? number >= 0 : number > 0;
+  }
+
+  function rateIsValid(value) {
+    var number = normalizeNumber(value);
+    return number != null && number >= 0 && Math.abs(Math.round(number * 10000) - number * 10000) <= 1e-8;
+  }
+
+  function normalizeContractPayload(payload) {
+    var source = payload || {};
+    return {
+      id: normalizeText(source.id),
+      contractType: normalizeText(source.contractType).toLowerCase(),
+      name: normalizeText(source.name),
+      fundingAccountId: normalizeText(source.fundingAccountId),
+      startDate: normalizeText(source.startDate),
+      tenureMonths: normalizeNumber(source.tenureMonths),
+      expectedProfitRate: normalizeNumber(source.expectedProfitRate),
+      expectedMaturityAmount: normalizeNumber(source.expectedMaturityAmount),
+      monthlyInstallment: normalizeNumber(source.monthlyInstallment),
+      currentDepositedAmount: normalizeNumber(source.currentDepositedAmount),
+      principal: normalizeNumber(source.principal),
+      expectedProfitAmount: normalizeNumber(source.expectedProfitAmount),
+      currentCarryingValue: normalizeNumber(source.currentCarryingValue),
+      notes: normalizeText(source.notes)
+    };
+  }
+
+  function validateContractPayload(payload, options) {
+    var value = normalizeContractPayload(payload);
+    var type = CONTRACT_TYPES[value.contractType];
+    var isEdit = !!(options && options.isEdit);
+    var errors = [];
+
+    if (!type || type.operationalStatus !== "active") errors.push("Select a supported contract type.");
+    if (!value.name) errors.push("Contract name is required.");
+    if (value.name.length > 120) errors.push("Contract name cannot exceed 120 characters.");
+    if (!isEdit && !value.fundingAccountId) errors.push("Funding Savings Account is required.");
+    if (!isEdit && !/^\d{4}-\d{2}-\d{2}$/.test(value.startDate)) errors.push("Start date is required.");
+    if (!isEdit && (!Number.isInteger(value.tenureMonths) || value.tenureMonths < 1 || value.tenureMonths > 1200)) {
+      errors.push("Tenure must be between 1 and 1200 whole months.");
+    }
+    if (!rateIsValid(value.expectedProfitRate)) errors.push("Expected profit rate must be a non-negative percentage with at most four decimals.");
+    if (!moneyIsValid(value.expectedMaturityAmount, false)) errors.push("Expected maturity amount must be greater than zero with at most two decimals.");
+    if (value.notes.length > 2000) errors.push("Notes cannot exceed 2000 characters.");
+
+    if (value.contractType === "dps") {
+      if (!isEdit && !moneyIsValid(value.monthlyInstallment, false)) errors.push("Monthly installment must be greater than zero.");
+      if (!isEdit && !moneyIsValid(value.currentDepositedAmount, true)) errors.push("Current deposited amount must be zero or greater.");
+      if (!isEdit && moneyIsValid(value.monthlyInstallment, false) && moneyIsValid(value.currentDepositedAmount, true)) {
+        var installmentCents = Math.round(value.monthlyInstallment * 100);
+        var depositedCents = Math.round(value.currentDepositedAmount * 100);
+        if (depositedCents % installmentCents !== 0) errors.push("Current deposited amount must be an exact multiple of the monthly installment.");
+        if (Number.isInteger(value.tenureMonths) && depositedCents / installmentCents > value.tenureMonths) {
+          errors.push("Current deposited amount exceeds the contract tenure.");
+        }
+        if (Number.isInteger(value.tenureMonths) && moneyIsValid(value.expectedMaturityAmount, false)
+          && value.expectedMaturityAmount < value.monthlyInstallment * value.tenureMonths) {
+          errors.push("Expected maturity amount cannot be below total scheduled contributions.");
+        }
+      }
+    }
+
+    if (value.contractType === "fixed_deposit") {
+      if (!isEdit && !moneyIsValid(value.principal, false)) errors.push("Principal must be greater than zero.");
+      if (!moneyIsValid(value.expectedProfitAmount, true)) errors.push("Expected profit must be zero or greater.");
+      if (!moneyIsValid(value.currentCarryingValue, true)) errors.push("Current carrying value must be zero or greater.");
+      if (moneyIsValid(value.principal, false) && moneyIsValid(value.expectedProfitAmount, true)
+        && moneyIsValid(value.expectedMaturityAmount, false)
+        && Math.round(value.expectedMaturityAmount * 100) !== Math.round((value.principal + value.expectedProfitAmount) * 100)) {
+        errors.push("Expected maturity amount must equal principal plus expected profit.");
+      }
+      if (moneyIsValid(value.principal, false) && moneyIsValid(value.currentCarryingValue, true)
+        && value.currentCarryingValue < value.principal) {
+        errors.push("Current carrying value cannot be below principal while the contract is active.");
+      }
+    }
+
+    return { valid: errors.length === 0, errors: errors, value: value };
+  }
+
+  function validateClosurePayload(payload, contract) {
+    var source = payload || {};
+    var value = {
+      contractId: normalizeText(source.contractId),
+      closureDate: normalizeText(source.closureDate),
+      closureValue: normalizeNumber(source.closureValue),
+      reason: normalizeText(source.reason)
+    };
+    var errors = [];
+    if (!value.contractId) errors.push("Contract is required.");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value.closureDate)) errors.push("Closure date is required.");
+    if (!moneyIsValid(value.closureValue, true)) errors.push("Closure value must be zero or greater.");
+    if (!value.reason || value.reason.length > 500) errors.push("Closure reason must contain between 1 and 500 characters.");
+    if (contract && contract.startDate && value.closureDate < contract.startDate) errors.push("Closure date cannot precede the start date.");
+    return { valid: errors.length === 0, errors: errors, value: value };
+  }
+
+  function calculateMaturityDate(startDate, tenureMonths) {
+    if (!startDate || !Number.isInteger(Number(tenureMonths))) return "";
+    var parts = String(startDate).split("-").map(Number);
+    if (parts.length !== 3 || parts.some(function (part) { return !Number.isFinite(part); })) return "";
+    var date = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+    var originalDay = date.getUTCDate();
+    date.setUTCDate(1);
+    date.setUTCMonth(date.getUTCMonth() + Number(tenureMonths));
+    var lastDay = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
+    date.setUTCDate(Math.min(originalDay, lastDay));
+    return date.toISOString().slice(0, 10);
+  }
+
+  function ensureRuntime() {
+    if (typeof window === "undefined" || !window.wealthSupabase || !window.wealthSupabase.client) {
+      throw new Error("Contract service requires the authenticated Supabase application runtime.");
+    }
+    return window.wealthSupabase;
+  }
+
+  function isMissingFoundation(error) {
+    var code = error && error.code ? String(error.code) : "";
+    var message = error && error.message ? String(error.message).toLowerCase() : "";
+    return code === "42P01" || code === "PGRST202" || code === "PGRST205" || message.indexOf("contract_") >= 0;
+  }
+
+  function mapProjection(row) {
+    return {
+      id: row.contract_id,
+      contractType: row.contract_type,
+      contractTypeName: row.contract_type_name,
+      legacyAssetId: row.legacy_asset_id || "",
+      fundingAccountId: row.servicing_financial_account_id || "",
+      name: row.name || "",
+      currencyCode: row.currency_code || "BDT",
+      startDate: row.start_date || "",
+      maturityDate: row.maturity_date || "",
+      status: row.status || "draft",
+      dataQualityStatus: row.data_quality_status || "needs_review",
+      earlyClosureAllowed: !!row.early_closure_allowed,
+      closedOn: row.closed_on || "",
+      closureReason: row.closure_reason || "",
+      monthlyInstallment: row.monthly_installment == null ? null : Number(row.monthly_installment),
+      tenureMonths: row.tenure_months == null ? null : Number(row.tenure_months),
+      expectedProfitRate: row.expected_profit_rate == null ? null : Number(row.expected_profit_rate),
+      principal: row.principal == null ? null : Number(row.principal),
+      currentDepositedAmount: row.current_deposited_amount == null ? null : Number(row.current_deposited_amount),
+      remainingInstallments: row.remaining_installments == null ? null : Number(row.remaining_installments),
+      expectedProfitAmount: row.expected_profit_amount == null ? null : Number(row.expected_profit_amount),
+      expectedMaturityAmount: row.expected_maturity_amount == null ? null : Number(row.expected_maturity_amount),
+      currentCarryingValue: row.current_carrying_value == null ? null : Number(row.current_carrying_value),
+      notes: row.notes || "",
+      terminal: !!TERMINAL_STATES[row.status]
+    };
+  }
+
+  async function getContracts() {
+    var runtime = ensureRuntime();
+    var profile = await runtime.getCurrentProfile();
+    if (!profile) return [];
+    var response = await runtime.client
+      .from("contract_projection_snapshot")
+      .select("*")
+      .eq("user_id", profile.id)
+      .order("created_at", { ascending: false });
+    if (response.error) {
+      if (isMissingFoundation(response.error)) return [];
+      throw response.error;
+    }
+    return (response.data || []).map(mapProjection);
+  }
+
+  async function getContractDetail(contractId) {
+    var runtime = ensureRuntime();
+    var rows = await getContracts();
+    var contract = rows.find(function (row) { return row.id === contractId; });
+    if (!contract) return { error: "Contract not found" };
+    var results = await Promise.all([
+      runtime.client.from("contract_schedule_entries").select("id, sequence_number, due_date, cash_flow_type, direction, planned_amount, status, settled_amount, settled_on").eq("contract_id", contractId).order("sequence_number"),
+      runtime.client.from("contract_state_history").select("id, from_status, to_status, effective_date, reason, created_at").eq("contract_id", contractId).order("effective_date", { ascending: false }),
+      runtime.client.from("contract_valuations").select("id, valuation_date, carrying_value, valuation_type, source, notes, created_at").eq("contract_id", contractId).order("valuation_date", { ascending: false })
+    ]);
+    results.forEach(function (result) { if (result.error) throw result.error; });
+    return { contract: contract, schedule: results[0].data || [], history: results[1].data || [], valuations: results[2].data || [] };
+  }
+
+  async function rpc(name, args) {
+    var runtime = ensureRuntime();
+    var response = await runtime.client.rpc(name, args);
+    if (response.error) {
+      if (isMissingFoundation(response.error)) throw new Error("Contract Engine migration 042 has not been deployed.");
+      throw response.error;
+    }
+    return response.data;
+  }
+
+  async function createContract(payload) {
+    var validation = validateContractPayload(payload, { isEdit: false });
+    if (!validation.valid) return { success: false, message: validation.errors[0], errors: validation.errors };
+    var id = await rpc("create_contract", { p_contract: validation.value });
+    return { success: true, id: id };
+  }
+
+  async function updateContract(payload) {
+    var validation = validateContractPayload(payload, { isEdit: true });
+    if (!validation.valid) return { success: false, message: validation.errors[0], errors: validation.errors };
+    var id = await rpc("update_contract", { p_contract_id: validation.value.id, p_patch: validation.value });
+    return { success: true, id: id };
+  }
+
+  async function closeContract(payload, contract) {
+    var validation = validateClosurePayload(payload, contract);
+    if (!validation.valid) return { success: false, message: validation.errors[0], errors: validation.errors };
+    var id = await rpc("close_contract", {
+      p_contract_id: validation.value.contractId,
+      p_closure_date: validation.value.closureDate,
+      p_closure_value: validation.value.closureValue,
+      p_reason: validation.value.reason
+    });
+    return { success: true, id: id };
+  }
+
+  return Object.freeze({
+    CONTRACT_TYPES: CONTRACT_TYPES,
+    normalizeContractPayload: normalizeContractPayload,
+    validateContractPayload: validateContractPayload,
+    validateClosurePayload: validateClosurePayload,
+    calculateMaturityDate: calculateMaturityDate,
+    mapProjection: mapProjection,
+    getContracts: getContracts,
+    getContractDetail: getContractDetail,
+    createContract: createContract,
+    updateContract: updateContract,
+    closeContract: closeContract
+  });
+});
