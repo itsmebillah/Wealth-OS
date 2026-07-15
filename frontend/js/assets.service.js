@@ -41,7 +41,8 @@
       asset.allocatedExpense = Number(asset.allocatedExpense || 0);
       asset.totalExpense = Number(asset.totalExpense || 0);
       asset.profit = Number(asset.profit || 0);
-      asset.roi = typeof asset.roi === "string" ? asset.roi : Number(asset.roi || 0).toFixed(1);
+      asset.rawROI = window.wealthAssetRanking.finiteNumberOrNull(asset.rawROI);
+      asset.roi = asset.rawROI;
       return asset;
     }
 
@@ -49,7 +50,10 @@
     asset.allocatedExpense = Number(profitabilityRow.allocated_expense || 0);
     asset.totalExpense = Number(profitabilityRow.total_expense || 0);
     asset.profit = Number(profitabilityRow.profit || 0);
-    asset.roi = Number(profitabilityRow.roi || 0).toFixed(1);
+    asset.rawROI = Number(asset.purchaseValue || 0) > 0 && profitabilityRow.roi != null
+      ? window.wealthAssetRanking.finiteNumberOrNull(profitabilityRow.roi)
+      : null;
+    asset.roi = asset.rawROI;
     return asset;
   }
 
@@ -247,7 +251,8 @@
     asset.allocatedExpense = Number(asset.allocatedExpense || 0);
     asset.totalExpense = Number(asset.totalExpense || 0);
     asset.profit = Number(asset.profit || 0);
-    asset.roi = Number(asset.roi || 0).toFixed(1);
+    asset.rawROI = window.wealthAssetRanking.finiteNumberOrNull(asset.rawROI);
+    asset.roi = asset.rawROI;
     asset.fundingWalletName = asset.fundingWalletId ? (walletMap[asset.fundingWalletId] || "") : "";
     asset.custodyWalletName = asset.custodyWalletId ? (walletMap[asset.custodyWalletId] || "") : "";
     var transactions = txnRows
@@ -328,6 +333,7 @@
       : (invested || Number(assetRow.total_cost_basis || assetRow.purchase_value || 0));
     var profit = (currentValue + returned + income) - (purchaseValue + expense);
     var roi = purchaseValue > 0 ? (profit / purchaseValue) * 100 : 0;
+    var rawROI = purchaseValue > 0 ? roi : null;
     var initialFundingWalletId = purchaseTxns.length ? (purchaseTxns[0].wallet_id || "") : "";
 
     return {
@@ -358,7 +364,8 @@
       tags: parseTags(assetRow.tags).join(", "),
       favorite: !!assetRow.is_favorite,
       profit: profit,
-      roi: roi.toFixed(1)
+      rawROI: rawROI,
+      roi: rawROI
     };
   }
 

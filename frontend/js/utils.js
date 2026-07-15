@@ -31,6 +31,15 @@ function fmt(n) {
   return num.toFixed(0);
 }
 
+function formatROI(value, options = {}) {
+  if (value === null || value === undefined || value === '') return options.unavailable || 'N/A';
+  const number = Number(value);
+  if (!Number.isFinite(number)) return options.unavailable || 'N/A';
+  const digits = Number.isInteger(options.digits) ? options.digits : 1;
+  const sign = options.signed && number > 0 ? '+' : '';
+  return `${sign}${number.toFixed(digits)}%`;
+}
+
 var CURRENCY_SYMBOL = String.fromCharCode(2547);
 var W_ICONS = {
   Cash: String.fromCodePoint(0x1F4B5),

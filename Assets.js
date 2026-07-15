@@ -33,7 +33,7 @@ function getAssets() {
         currentValue: curr,
         status: a[6], riskLevel: a[7], notes: a[8],
         tags: a[9], favorite: a[10] === true || a[10] === "TRUE",
-        profit: profit, roi: roi.toFixed(1)
+        profit: profit, rawROI: roi, roi: roi
       };
     });
   } catch(e) { return { error: e.toString() }; }

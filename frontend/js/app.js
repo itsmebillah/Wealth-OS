@@ -1006,8 +1006,8 @@ function renderDashboard(d) {
   const mg = parseFloat(kpi.monthlyGrowth);
   document.getElementById('hero-growth').innerHTML =
     `<span style="color:${mg>=0?'#86EFAC':'#FCA5A5'}">${mg>=0?'▲':'▼'} ${Math.abs(mg)}%</span> vs last month`;
-  document.getElementById('hero-best').textContent  = d.topAssets[0]   ? d.topAssets[0].name   : 'N/A';
-  document.getElementById('hero-worst').textContent = d.worstAssets[0] ? d.worstAssets[0].name : 'N/A';
+  document.getElementById('hero-best').textContent = d.bestAsset ? d.bestAsset.name : 'Not enough assets';
+  document.getElementById('hero-worst').textContent = d.worstAsset ? d.worstAsset.name : 'Not enough assets';
   document.getElementById('hero-cash').textContent  = '৳ ' + fmt(kpi.totalCash);
 
   // ── KPI CARDS ──
@@ -1181,8 +1181,8 @@ function renderDashboard(d) {
     : emptyStateHTML('fa-receipt', 'No transactions yet', 'Record deposits, transfers, purchases, and income once a wallet exists.', '<button class="btn-secondary btn-sm" onclick="openTxnForm()"><i class="fa-solid fa-plus"></i> Add Transaction</button>');
 
   // ── TOP / WORST ──
-  function assetPerfHTML(list) {
-    if (!list.length) return emptyStateHTML('fa-chart-bar', 'No performance data yet', 'Asset performance appears after you add assets and transactions.', '<button class="btn-secondary btn-sm" onclick="openAssetForm(\'\')"><i class="fa-solid fa-plus"></i> Add Asset</button>');
+  function assetPerfHTML(list, emptyTitle) {
+    if (!list.length) return emptyStateHTML('fa-chart-bar', emptyTitle || 'No performance data yet', 'More distinct eligible assets are required for a non-overlapping performance list.', '<button class="btn-secondary btn-sm" onclick="openAssetForm(\'\')"><i class="fa-solid fa-plus"></i> Add Asset</button>');
     return list.map((a, i) => `
       <div class="asset-perf-item">
         <div class="asset-rank">${i+1}</div>
@@ -1190,11 +1190,11 @@ function renderDashboard(d) {
           <div class="asset-perf-name">${a.name}</div>
           <div class="asset-perf-val">Profit: ৳ ${fmt(a.profit)}</div>
         </div>
-        <div class="asset-perf-roi" style="color:${a.roi>=0?'#22C55E':'#EF4444'}">${a.roi>=0?'+':''}${parseFloat(a.roi).toFixed(1)}%</div>
+        <div class="asset-perf-roi" style="color:${a.rawROI == null ? '#94A3B8' : (a.rawROI >= 0 ? '#22C55E' : '#EF4444')}">${formatROI(a.rawROI, { signed: true })}</div>
       </div>`).join('');
   }
   document.getElementById('top-assets-list').innerHTML   = assetPerfHTML(d.topAssets);
-  document.getElementById('worst-assets-list').innerHTML = assetPerfHTML(d.worstAssets);
+  document.getElementById('worst-assets-list').innerHTML = assetPerfHTML(d.worstAssets, d.eligibleAssetCount < 2 ? 'Not enough assets' : 'No distinct bottom assets');
 
   // ── GOALS ──
   document.getElementById('goals-list').innerHTML = d.goalsProgress.length
@@ -1267,7 +1267,7 @@ function renderContributorRows(list, emptyTitle) {
     <button class="kpi-contributor-row" onclick="openKpiAssetContributor('${asset.id}')">
       <div>
         <strong>${escapeHTML(asset.name || 'Unnamed Asset')}</strong>
-        <span>${escapeHTML(asset.categoryName || 'Asset')} · ${Number(asset.roi || 0).toFixed(1)}% ROI</span>
+        <span>${escapeHTML(asset.categoryName || 'Asset')} · ${formatROI(asset.rawROI)} ROI</span>
       </div>
       <div class="kpi-contributor-values">
         <em>${contributorShare(asset.profit)}</em>
@@ -1761,7 +1761,10 @@ function filterAssetCat(catId, el) {
   renderAssets();
 }
 function renderAssets() {
-  let list = _assetsData.filter(a => a.status !== 'Archived');
+  let list = window.wealthAssetRanking.rankAssets(_assetsData, {
+    topLimit: 0,
+    bottomLimit: 0
+  }).ranked;
   if (_activeAssetCat) list = list.filter(a => a.categoryId === _activeAssetCat);
   if (!list.length) {
     document.getElementById('assets-grid').innerHTML = emptyStateHTML('fa-coins', 'Add your first asset', 'Assets are the investments and holdings that make up your portfolio.', '<button class="btn-primary btn-sm" onclick="openAssetForm(\'\')"><i class="fa-solid fa-plus"></i> Add Asset</button><button class="btn-secondary btn-sm" onclick="openModal(\'modal-add-wallet\')"><i class="fa-solid fa-wallet"></i> Add Wallet</button>', 'grid-column:1/-1;');
@@ -1780,8 +1783,8 @@ function renderAssets() {
       </div>
       <div class="asset-card-name">${a.name}</div>
       <div class="asset-card-value">৳ ${fmt(a.currentValue)}</div>
-      <div class="asset-card-roi" style="color:${a.roi>=0?'#22C55E':'#EF4444'}">
-        ${a.roi>=0?'▲':'▼'} ${Math.abs(a.roi)}% &nbsp; ৳${fmt(a.profit)}
+      <div class="asset-card-roi" style="color:${a.rawROI == null ? '#94A3B8' : (a.rawROI >= 0 ? '#22C55E' : '#EF4444')}">
+        ${a.rawROI == null ? '—' : (a.rawROI >= 0 ? '▲' : '▼')} ${formatROI(a.rawROI)} &nbsp; ৳${fmt(a.profit)}
       </div>
       <span class="asset-status-badge status-${a.status}">${a.status}</span>
     </div>`).join('');
@@ -2760,7 +2763,7 @@ function renderAssetDetail(d) {
   const allocatedExpense = Number(a.allocatedExpense || 0);
   const totalExpense = Number(a.totalExpense || 0);
   const profit = Number(a.profit || 0);
-  const roi = Number(a.roi || 0);
+  const roi = a.rawROI == null ? null : Number(a.rawROI);
   const positionRows = a.isMarketAsset ? `
       <div class="report-list-item"><span>Quantity</span><span>${a.quantity}</span></div>
       <div class="report-list-item"><span>Unit Cost</span><span>BDT ${fmt(a.unitCost || 0)}</span></div>
@@ -2773,7 +2776,7 @@ function renderAssetDetail(d) {
       <div class="ad-stat"><div class="ad-stat-val">BDT ${fmt(a.purchaseValue)}</div><div class="ad-stat-label">Purchase Value</div></div>
       <div class="ad-stat"><div class="ad-stat-val">BDT ${fmt(totalExpense)}</div><div class="ad-stat-label">Total Expense</div></div>
       <div class="ad-stat"><div class="ad-stat-val" style="color:${profit >= 0 ? '#22C55E' : '#EF4444'}">BDT ${fmt(profit)}</div><div class="ad-stat-label">Profit</div></div>
-      <div class="ad-stat"><div class="ad-stat-val" style="color:${roi >= 0 ? '#22C55E' : '#EF4444'}">${roi.toFixed(1)}%</div><div class="ad-stat-label">ROI</div></div>
+      <div class="ad-stat"><div class="ad-stat-val" style="color:${roi == null ? '#94A3B8' : (roi >= 0 ? '#22C55E' : '#EF4444')}">${formatROI(roi)}</div><div class="ad-stat-label">ROI</div></div>
     </div>
     <div class="card-panel" style="margin-bottom:16px;padding:16px;">
       <div class="report-list-item"><span>Acquisition Mode</span><span>${a.acquisitionMode || 'imported'}</span></div>
@@ -2786,7 +2789,7 @@ function renderAssetDetail(d) {
       <div class="report-list-item"><span>Purchase Value</span><span>BDT ${fmt(a.purchaseValue)}</span></div>
       <div class="report-list-item"><span>Current Value</span><span>BDT ${fmt(a.currentValue)}</span></div>
       <div class="report-list-item"><span>Profit</span><span style="color:${profit >= 0 ? '#22C55E' : '#EF4444'}">BDT ${fmt(profit)}</span></div>
-      <div class="report-list-item"><span>ROI</span><span style="color:${roi >= 0 ? '#22C55E' : '#EF4444'}">${roi.toFixed(1)}%</span></div>
+      <div class="report-list-item"><span>ROI</span><span style="color:${roi == null ? '#94A3B8' : (roi >= 0 ? '#22C55E' : '#EF4444')}">${formatROI(roi)}</span></div>
     </div>
     <div class="ad-tabs">
       <div class="ad-tab active" onclick="adTab(this,'transactions')">Transactions</div>
@@ -2964,7 +2967,7 @@ function renderAnalytics(d) {
       <div class="rank-item">
         <div class="rank-num">${i+1}</div>
         <div class="rank-info"><div class="rank-name">${a.name}</div><div class="rank-sub">${a.category} · Profit ৳${fmt(a.value)}</div></div>
-        <div class="rank-val" style="color:${a.roi>=0?'#22C55E':'#EF4444'}">${a.roi>=0?'+':''}${a.roi}%</div>
+        <div class="rank-val" style="color:${a.rawROI == null ? '#94A3B8' : (a.rawROI >= 0 ? '#22C55E' : '#EF4444')}">${formatROI(a.rawROI, { signed: true })}</div>
       </div>`).join('')
     : emptyStateHTML('fa-chart-bar', 'No asset ranking yet', 'Add assets to compare performance here.', '<button class="btn-secondary btn-sm" onclick="openAssetForm(\'\')"><i class="fa-solid fa-plus"></i> Add Asset</button>');
 

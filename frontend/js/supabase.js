@@ -1188,18 +1188,6 @@
       return Number.isFinite(num) ? num : 0;
     }
 
-    function compareAssetPerformanceDesc(a, b) {
-      var roiDiff = toNumber(b.roi) - toNumber(a.roi);
-      if (roiDiff !== 0) return roiDiff;
-      return toNumber(b.profit) - toNumber(a.profit);
-    }
-
-    function compareAssetPerformanceAsc(a, b) {
-      var roiDiff = toNumber(a.roi) - toNumber(b.roi);
-      if (roiDiff !== 0) return roiDiff;
-      return toNumber(a.profit) - toNumber(b.profit);
-    }
-
     var totalCash = walletRows.reduce(function (sum, wallet) {
       var stats = walletStats[wallet.id] || { balance: 0 };
       return sum + toNumber(stats.balance);
@@ -1294,8 +1282,10 @@
       };
     });
 
-    var topAssets = assets.slice().sort(compareAssetPerformanceDesc).slice(0, 3);
-    var worstAssets = assets.slice().sort(compareAssetPerformanceAsc).slice(0, 3);
+    var performanceRanking = window.wealthAssetRanking.rankAssets(assets, {
+      topLimit: 3,
+      bottomLimit: 3
+    });
     var recentTxn = txnRows.slice(0, 5).map(function (txn) {
       return {
         id: txn.id,
@@ -1362,8 +1352,11 @@
       expData: monthlySeries.map(function (date) { return Number(expenseByMonth[monthKey(date)] || 0); }),
       recentTxn: recentTxn,
       assetContributors: assetContributors,
-      topAssets: topAssets,
-      worstAssets: worstAssets,
+      bestAsset: performanceRanking.best,
+      worstAsset: performanceRanking.worst,
+      topAssets: performanceRanking.top,
+      worstAssets: performanceRanking.bottom,
+      eligibleAssetCount: performanceRanking.eligibleCount,
       goalsProgress: goals.slice(0, 4).map(function (goal) {
         return {
           name: goal.name,
@@ -2167,7 +2160,11 @@
     var assetActivityById = {};
     assets.forEach(function (asset) {
       assetActivityById[asset.id] = {
+        id: asset.id,
         name: asset.name,
+        status: asset.status,
+        rawROI: null,
+        profit: 0,
         net: 0
       };
     });
@@ -2185,6 +2182,17 @@
       if (!row.asset_id || !assetActivityById[row.asset_id]) return;
       assetActivityById[row.asset_id].net -= Number(row.amount || 0);
     });
+    var reportActivityAssets = Object.keys(assetActivityById)
+      .map(function (assetId) {
+        var asset = assetActivityById[assetId];
+        asset.profit = Number(asset.net || 0);
+        return asset;
+      })
+      .filter(function (asset) { return Number(asset.net || 0) !== 0; });
+    var reportActivityRanking = window.wealthAssetRanking.rankAssets(reportActivityAssets, {
+      topLimit: 5,
+      bottomLimit: 0
+    });
     var periodLabel = reportYear && reportMonth
       ? new Date(reportYear, reportMonth - 1, 1).toLocaleDateString("en-US", { month: "long", year: "numeric" })
       : "Current";
@@ -2197,10 +2205,7 @@
       profit: periodIncome - periodExpense,
       passiveIncome: passiveIncome,
       transactionCount: filteredTxnRows.length,
-      topAssets: Object.keys(assetActivityById)
-        .map(function (assetId) { return assetActivityById[assetId]; })
-        .filter(function (asset) { return Number(asset.net || 0) !== 0; })
-        .sort(function (a, b) { return Number(b.net || 0) - Number(a.net || 0); })
+      topAssets: reportActivityRanking.ranked
         .slice(0, 5)
         .map(function (asset) {
           return {
@@ -2379,12 +2384,18 @@
 
     if (type === "profitability_summary") {
       var assetList = await getAssets();
+      var performance = window.wealthAssetRanking.rankAssets(assetList, {
+        topLimit: 3,
+        bottomLimit: 3
+      });
       var analytics = await getAnalyticsData();
       return exportFile("wealth-os-profitability-summary-" + stamp + ".json", JSON.stringify({
         exportedAt: new Date().toISOString(),
         profitabilityScore: analytics.health ? analytics.health.profitability : null,
         ranking: analytics.ranking || [],
-        assets: assetList.map(function (asset) {
+        bestAsset: performance.best,
+        worstAsset: performance.worst,
+        assets: performance.ranked.map(function (asset) {
           return {
             id: asset.id,
             name: asset.name,
@@ -2395,7 +2406,7 @@
             allocatedExpense: asset.allocatedExpense,
             totalExpense: asset.totalExpense,
             profit: asset.profit,
-            roi: asset.roi
+            rawROI: asset.rawROI
           };
         })
       }, null, 2), "application/json;charset=utf-8");
@@ -2485,20 +2496,17 @@
       }
     });
 
-    var ranking = assets
-      .slice()
-      .sort(function (a, b) {
-        var roiDiff = Number(b.roi || 0) - Number(a.roi || 0);
-        if (roiDiff !== 0) return roiDiff;
-        return Number(b.profit || 0) - Number(a.profit || 0);
-      })
+    var ranking = window.wealthAssetRanking
+      .rankAssets(assets, { topLimit: 10, bottomLimit: 0 })
+      .ranked
       .slice(0, 10)
       .map(function (asset) {
         return {
           name: asset.name,
           category: asset.categoryName,
           value: Number(asset.profit || 0),
-          roi: Number(asset.roi || 0).toFixed(1)
+          rawROI: asset.rawROI,
+          roi: asset.rawROI
         };
       });
 

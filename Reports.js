@@ -8,7 +8,7 @@ function generateMonthlyReport(year, month) {
     const assetData = ss.getSheetByName("Assets").getDataRange().getValues().slice(1);
     const goalData = ss.getSheetByName("Goals").getDataRange().getValues().slice(1);
     const catData = ss.getSheetByName("AssetCategories").getDataRange().getValues().slice(1);
-    const assetMap = {}; assetData.forEach(a=>assetMap[a[0]]={name:a[1], cat:a[2], curr:parseFloat(a[5])||0});
+    const assetMap = {}; assetData.forEach(a=>assetMap[a[0]]={name:a[1], cat:a[2], curr:parseFloat(a[5])||0, status:a[6]});
     const catMap = {}; catData.forEach(c=>catMap[c[0]]=c[1]);
 
     const periodTxns = txnData.filter(t => {
@@ -45,9 +45,17 @@ function generateMonthlyReport(year, month) {
       if(expTypes.includes(t[4])) assetActivity[t[2]].expense += amt;
     });
     const assetSummary = Object.entries(assetActivity).map(([aid,v])=>({
+      id: aid,
       name: assetMap[aid]?assetMap[aid].name:aid,
+      status: assetMap[aid]?assetMap[aid].status:'',
+      rawROI: null,
+      profit: v.income - v.expense,
       net: v.income - v.expense
-    })).sort((a,b)=>b.net-a.net);
+    }));
+    const activityRanking = wealthAssetRanking.rankAssets(assetSummary, {
+      topLimit: 5,
+      bottomLimit: 5
+    });
 
     // Goal progress
     const goals = goalData.map(g=>({
@@ -58,8 +66,8 @@ function generateMonthlyReport(year, month) {
     return {
       period: Utilities.formatDate(from, Session.getScriptTimeZone(), "MMMM yyyy"),
       netWorth, income, expense, profit, passiveIncome,
-      topAssets: assetSummary.slice(0,5),
-      worstAssets: assetSummary.slice(-5).reverse(),
+      topAssets: activityRanking.top,
+      worstAssets: activityRanking.bottom,
       goals,
       transactionCount: periodTxns.length
     };

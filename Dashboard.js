@@ -117,9 +117,12 @@ const roi = totalInvested > 0
       const inv  = pnl.invested || parseFloat(a[4]) || 1;
       const profit = (curr + pnl.returned + pnl.income) - (inv + pnl.expense);
       const roi    = inv > 0 ? ((profit / inv) * 100) : 0;
-      return { id: a[0], name: a[1], currentValue: curr, profit, roi };
-    }).filter(a => a.currentValue > 0);
-    assetPerf.sort((a, b) => b.roi - a.roi);
+      return { id: a[0], name: a[1], currentValue: curr, profit, rawROI: roi, roi, status: a[6] };
+    });
+    const performanceRanking = wealthAssetRanking.rankAssets(assetPerf, {
+      topLimit: 5,
+      bottomLimit: 5
+    });
 
     // ── ALLOCATION ──
     const allocMap = {};
@@ -196,8 +199,11 @@ totalProfit,
 roi: roi.toFixed(1),
         passiveIncome, totalWithdrawn, monthlyGrowth
       },
-      topAssets:   assetPerf.slice(0, 5),
-      worstAssets: assetPerf.slice(-5).reverse(),
+      bestAsset: performanceRanking.best,
+      worstAsset: performanceRanking.worst,
+      topAssets: performanceRanking.top,
+      worstAssets: performanceRanking.bottom,
+      eligibleAssetCount: performanceRanking.eligibleCount,
       allocation:  allocMap,
       trend, incExpLabels, incData, expData,
       recentTxn, goalsProgress, wallets,

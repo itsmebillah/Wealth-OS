@@ -1814,8 +1814,8 @@ function renderDashboard(d) {
   const mg = parseFloat(kpi.monthlyGrowth);
   document.getElementById('hero-growth').innerHTML =
     `<span style="color:${mg>=0?'#86EFAC':'#FCA5A5'}">${mg>=0?'▲':'▼'} ${Math.abs(mg)}%</span> vs last month`;
-  document.getElementById('hero-best').textContent  = d.topAssets[0]   ? d.topAssets[0].name   : 'N/A';
-  document.getElementById('hero-worst').textContent = d.worstAssets[0] ? d.worstAssets[0].name : 'N/A';
+  document.getElementById('hero-best').textContent = d.bestAsset ? d.bestAsset.name : 'Not enough assets';
+  document.getElementById('hero-worst').textContent = d.worstAsset ? d.worstAsset.name : 'Not enough assets';
   document.getElementById('hero-cash').textContent  = '৳ ' + fmt(kpi.totalCash);
 
   // ── KPI CARDS ──
@@ -1937,8 +1937,8 @@ function renderDashboard(d) {
     : '<div class="empty-state"><i class="fa-solid fa-receipt"></i>No transactions yet</div>';
 
   // ── TOP / WORST ──
-  function assetPerfHTML(list) {
-    if (!list.length) return '<div class="empty-state"><i class="fa-solid fa-chart-bar"></i>No data</div>';
+  function assetPerfHTML(list, emptyLabel) {
+    if (!list.length) return `<div class="empty-state"><i class="fa-solid fa-chart-bar"></i>${emptyLabel || 'No data'}</div>`;
     return list.map((a, i) => `
       <div class="asset-perf-item">
         <div class="asset-rank">${i+1}</div>
@@ -1946,11 +1946,11 @@ function renderDashboard(d) {
           <div class="asset-perf-name">${a.name}</div>
           <div class="asset-perf-val">৳ ${fmt(a.currentValue)}</div>
         </div>
-        <div class="asset-perf-roi" style="color:${a.roi>=0?'#22C55E':'#EF4444'}">${a.roi>=0?'+':''}${parseFloat(a.roi).toFixed(1)}%</div>
+        <div class="asset-perf-roi" style="color:${a.rawROI == null ? '#94A3B8' : (a.rawROI >= 0 ? '#22C55E' : '#EF4444')}">${formatROI(a.rawROI, true)}</div>
       </div>`).join('');
   }
   document.getElementById('top-assets-list').innerHTML   = assetPerfHTML(d.topAssets);
-  document.getElementById('worst-assets-list').innerHTML = assetPerfHTML(d.worstAssets);
+  document.getElementById('worst-assets-list').innerHTML = assetPerfHTML(d.worstAssets, d.eligibleAssetCount < 2 ? 'Not enough assets' : 'No distinct bottom assets');
 
   // ── GOALS ──
   document.getElementById('goals-list').innerHTML = d.goalsProgress.length
@@ -1985,6 +1985,13 @@ function fmt(n) {
   if (num >= 100000)   return (num/100000).toFixed(2)   + 'L';
   if (num >= 1000)     return (num/1000).toFixed(1)     + 'K';
   return num.toFixed(0);
+}
+
+function formatROI(value, signed) {
+  if (value === null || value === undefined || value === '') return 'N/A';
+  const number = Number(value);
+  if (!Number.isFinite(number)) return 'N/A';
+  return `${signed && number > 0 ? '+' : ''}${number.toFixed(1)}%`;
 }
 
 /* ════ INIT ════ */
@@ -2036,7 +2043,10 @@ function loadAssetsList() {
 }
 
 function renderAssets() {
-  let list = _assetsData.filter(a => a.status !== 'Archived');
+  let list = wealthAssetRanking.rankAssets(_assetsData, {
+    topLimit: 0,
+    bottomLimit: 0
+  }).ranked;
   if (_activeAssetCat) list = list.filter(a => a.categoryId === _activeAssetCat);
   if (!list.length) {
     document.getElementById('assets-grid').innerHTML = `<div class="empty-state" style="grid-column:1/-1;"><i class="fa-solid fa-coins"></i>No assets yet. Click "Add Asset" to get started.</div>`;
@@ -2055,8 +2065,8 @@ function renderAssets() {
       </div>
       <div class="asset-card-name">${a.name}</div>
       <div class="asset-card-value">৳ ${fmt(a.currentValue)}</div>
-      <div class="asset-card-roi" style="color:${a.roi>=0?'#22C55E':'#EF4444'}">
-        ${a.roi>=0?'▲':'▼'} ${Math.abs(a.roi)}% &nbsp; ৳${fmt(a.profit)}
+      <div class="asset-card-roi" style="color:${a.rawROI == null ? '#94A3B8' : (a.rawROI >= 0 ? '#22C55E' : '#EF4444')}">
+        ${a.rawROI == null ? '—' : (a.rawROI >= 0 ? '▲' : '▼')} ${formatROI(a.rawROI)} &nbsp; ৳${fmt(a.profit)}
       </div>
       <span class="asset-status-badge status-${a.status}">${a.status}</span>
     </div>`).join('');
@@ -2854,7 +2864,7 @@ function renderAnalytics(d) {
       <div class="rank-item">
         <div class="rank-num">${i+1}</div>
         <div class="rank-info"><div class="rank-name">${a.name}</div><div class="rank-sub">${a.category} · ৳${fmt(a.value)}</div></div>
-        <div class="rank-val" style="color:${a.roi>=0?'#22C55E':'#EF4444'}">${a.roi>=0?'+':''}${a.roi}%</div>
+        <div class="rank-val" style="color:${a.rawROI == null ? '#94A3B8' : (a.rawROI >= 0 ? '#22C55E' : '#EF4444')}">${formatROI(a.rawROI, true)}</div>
       </div>`).join('')
     : '<div class="empty-state"><i class="fa-solid fa-chart-bar"></i>No assets</div>';
 

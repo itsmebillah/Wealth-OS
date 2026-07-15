@@ -65,14 +65,18 @@ function getAnalyticsData(rangeDays) {
       if(['Dividend','Interest','Profit'].includes(t[4])) assetPnl[aid].income+=amt;
       if(['Expense','Maintenance Fee'].includes(t[4])) assetPnl[aid].expense+=amt;
     });
-    const ranking = assetData.filter(a=>a[6]!=='Archived').map(a=>{
+    const performanceAssets = assetData.map(a=>{
       const pnl = assetPnl[a[0]]||{invested:0,returned:0,income:0,expense:0};
       const curr = parseFloat(a[5])||0;
       const inv = pnl.invested || parseFloat(a[4]) || 1;
       const profit = (curr+pnl.returned+pnl.income)-(inv+pnl.expense);
       const roi = inv>0 ? (profit/inv*100) : 0;
-      return { name:a[1], category: catMap[a[2]]||"Other", value:curr, profit, roi: roi.toFixed(1) };
-    }).sort((a,b)=>b.roi-a.roi);
+      return { id:a[0], name:a[1], category: catMap[a[2]]||"Other", value:curr, profit, rawROI:roi, roi, status:a[6] };
+    });
+    const ranking = wealthAssetRanking.rankAssets(performanceAssets, {
+      topLimit: 10,
+      bottomLimit: 0
+    }).ranked;
 
     // ── WALLET RANKING ──
     const walletRank = walletData.filter(w=>w[7]==='Active').map(w=>({
