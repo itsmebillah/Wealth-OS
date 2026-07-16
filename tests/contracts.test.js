@@ -257,6 +257,17 @@ test('partial deposits accumulate and closures append reality events', () => {
   assert.ok(!migration.includes('update public.financial_product_projection_snapshots'));
 });
 
+test('actual projections incorporate interest changes, deductions, misses, and closure values', () => {
+  const migration = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '20260717000052_052_actual_projection_event_adjustments.sql'), 'utf8').toLowerCase();
+  assert.ok(migration.includes("event_type='interest_change'"));
+  assert.ok(migration.includes("event_type in ('penalty','tax','fee')"));
+  assert.ok(migration.includes("event_type='deposit_missed'"));
+  assert.ok(migration.includes("event_type='early_closure'"));
+  assert.ok(migration.includes("'actualinterestrate'"));
+  assert.ok(migration.includes("'actualprofit'"));
+  assert.ok(!migration.includes('update public.financial_product_projection_snapshots'));
+});
+
 test('frontend loads Contract Engine before app and exposes only Sprint 2 actions', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'frontend', 'index.html'), 'utf8');
   const serviceIndex = html.indexOf('js/contracts.service.js');
