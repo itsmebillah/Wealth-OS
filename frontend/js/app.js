@@ -3673,6 +3673,8 @@ async function saveFinancialAccount() {
 /* CONTRACT ENGINE */
 let _contractsData = [];
 let _contractFundingAccounts = [];
+let _contractWizardStep = 1;
+let _productHistoryId = '';
 
 function contractStatusLabel(value) {
   return String(value || 'draft').split('_').map(part => part.charAt(0).toUpperCase() + part.slice(1)).join(' ');
@@ -3718,6 +3720,7 @@ function renderContractCard(contract) {
       <div class="contract-card-type">Projection only · ${contract.expectedProfitRate == null ? 'Rate unavailable' : `${contract.expectedProfitRate}% expected rate`}</div>
       ${comparison}
       ${reality ? `<div class="contract-actions"><button class="btn-secondary btn-sm" onclick="openProductWhatIf('${contract.id}')">What-if Simulator</button></div>` : ''}
+      <div class="contract-actions">${contract.status === 'draft' ? `<button class="btn-primary btn-sm" onclick="resumeContractDraft('${contract.id}')">Resume draft</button>` : ''}<button class="btn-secondary btn-sm" onclick="openProductHistory('${contract.id}')">Timeline</button>${contract.status !== 'draft' && contract.dataQualityStatus === 'complete' ? `<button class="btn-secondary btn-sm" onclick="duplicateContract('${contract.id}')">Duplicate</button>` : ''}${contract.status !== 'archived' ? `<button class="btn-secondary btn-sm" onclick="archiveContract('${contract.id}')">Archive</button>` : ''}</div>
       ${canManage ? `<div class="contract-actions">
         <button class="btn-secondary btn-sm" onclick="openContractForm('${contract.contractType}','${contract.id}')">Edit</button>
         <button class="btn-secondary btn-sm" onclick="openContractClosure('${contract.id}')">Close</button>
@@ -3811,10 +3814,17 @@ async function openContractForm(contractType, contractId) {
   const isEdit = !!contract;
   const isDps = type === 'dps';
 
+  _contractWizardStep = 1;
+
   document.getElementById('contract-id').value = contract ? contract.id : '';
   document.getElementById('contract-type').value = type;
+  document.getElementById('contract-draft-id').value = contract && contract.status === 'draft' ? contract.id : '';
+  document.getElementById('contract-duplicate-source').value = '';
   document.getElementById('contract-modal-title').textContent = `${isEdit ? 'Edit' : 'Add'} ${isDps ? 'DPS' : 'Fixed Deposit'}`;
   document.getElementById('contract-name').value = contract ? contract.name : '';
+  document.getElementById('contract-institution').value = contract ? (contract.institutionName || '') : '';
+  document.getElementById('contract-branch').value = '';
+  document.getElementById('contract-account-number').value = '';
   document.getElementById('contract-funding-account').value = contract ? contract.fundingAccountId : (_contractFundingAccounts[0] ? _contractFundingAccounts[0].id : '');
   document.getElementById('contract-start-date').value = contract ? contract.startDate : new Date().toISOString().slice(0, 10);
   document.getElementById('contract-tenure').value = contract && contract.tenureMonths != null ? contract.tenureMonths : '';
@@ -3826,6 +3836,8 @@ async function openContractForm(contractType, contractId) {
   document.getElementById('contract-profit-rate').value = contract && contract.expectedProfitRate != null ? contract.expectedProfitRate : '';
   document.getElementById('contract-expected-maturity').value = contract && contract.expectedMaturityAmount != null ? contract.expectedMaturityAmount : '';
   document.getElementById('contract-notes').value = contract ? contract.notes : '';
+  document.getElementById('contract-deposit-day').value = contract && contract.startDate ? Number(contract.startDate.slice(-2)) : 1;
+  ['contract-tax-rate','contract-excise-duty','contract-processing-fee','contract-grace-days'].forEach(id => document.getElementById(id).value = 0);
   document.getElementById('contract-dps-fields').style.display = isDps ? 'block' : 'none';
   document.getElementById('contract-fdr-fields').style.display = isDps ? 'none' : 'block';
   ['contract-name','contract-funding-account','contract-start-date','contract-tenure','contract-monthly-installment','contract-current-deposited','contract-principal'].forEach(id => {
@@ -3836,14 +3848,32 @@ async function openContractForm(contractType, contractId) {
     : 'Expected maturity is contractual input. Wealth OS does not infer an interest formula from the stated rate.';
   document.getElementById('save-contract-btn').textContent = isEdit ? 'Save Changes' : 'Create Contract';
   updateContractMaturityPreview();
+  showContractWizardStep();
   openModal('modal-contract');
 }
+
+function showContractWizardStep() {
+  document.querySelectorAll('.contract-wizard-step').forEach(section => section.style.display = Number(section.dataset.step) === _contractWizardStep ? 'block' : 'none');
+  document.querySelectorAll('.wizard-steps span').forEach((step,index) => step.classList.toggle('active', index + 1 === _contractWizardStep));
+  document.getElementById('contract-back-btn').style.display = _contractWizardStep > 1 ? '' : 'none';
+  document.getElementById('contract-next-btn').style.display = _contractWizardStep < 5 ? '' : 'none';
+  document.getElementById('save-contract-btn').style.display = _contractWizardStep === 5 ? '' : 'none';
+  if (_contractWizardStep === 5) {
+    const p = contractFormPayload();
+    document.getElementById('contract-review').innerHTML = `<div><span>Institution</span><strong>${escapeHTML(p.institutionName || '—')}</strong></div><div><span>Product</span><strong>${escapeHTML(p.name || 'Untitled')}</strong></div><div><span>Start</span><strong>${escapeHTML(p.startDate || '—')}</strong></div><div><span>Maturity</span><strong>${escapeHTML(document.getElementById('contract-maturity-date').value || '—')}</strong></div><div><span>Expected maturity value</span><strong>${fmtCurrency(Number(p.expectedMaturityAmount || 0))}</strong></div>`;
+  }
+}
+
+function moveContractWizard(direction) { _contractWizardStep = Math.max(1, Math.min(5, _contractWizardStep + direction)); showContractWizardStep(); }
 
 function contractFormPayload() {
   return {
     id: document.getElementById('contract-id').value,
     contractType: document.getElementById('contract-type').value,
     name: document.getElementById('contract-name').value,
+    institutionName: document.getElementById('contract-institution').value,
+    branchName: document.getElementById('contract-branch').value,
+    accountNumber: document.getElementById('contract-account-number').value,
     fundingAccountId: document.getElementById('contract-funding-account').value,
     startDate: document.getElementById('contract-start-date').value,
     tenureMonths: document.getElementById('contract-tenure').value,
@@ -3854,9 +3884,40 @@ function contractFormPayload() {
     expectedProfitAmount: document.getElementById('contract-expected-profit').value,
     expectedProfitRate: document.getElementById('contract-profit-rate').value,
     expectedMaturityAmount: document.getElementById('contract-expected-maturity').value,
+    depositDay: document.getElementById('contract-deposit-day').value,
+    interestType: document.getElementById('contract-interest-type').value,
+    compoundingFrequency: document.getElementById('contract-compounding').value,
+    taxRate: document.getElementById('contract-tax-rate').value,
+    exciseDuty: document.getElementById('contract-excise-duty').value,
+    processingFee: document.getElementById('contract-processing-fee').value,
+    depositMode: document.getElementById('contract-deposit-mode').value,
+    gracePeriodDays: document.getElementById('contract-grace-days').value,
+    draftContractId: document.getElementById('contract-draft-id').value,
+    duplicateSourceId: document.getElementById('contract-duplicate-source').value,
     notes: document.getElementById('contract-notes').value
   };
 }
+
+async function saveContractDraft() {
+  try { const payload=contractFormPayload(); const result=await window.wealthContracts.saveDraft(payload, payload.draftContractId, _contractWizardStep); document.getElementById('contract-draft-id').value=result.id; toast('Draft saved','success'); await loadContractsPage(); }
+  catch(error){ toast(error.message || 'Draft could not be saved','error'); }
+}
+
+async function duplicateContract(contractId) {
+  const contract=_contractsData.find(item=>item.id===contractId); if(!contract) return;
+  await openContractForm(contract.contractType);
+  document.getElementById('contract-duplicate-source').value=contractId;
+  document.getElementById('contract-name').value=`Copy of ${contract.name}`;
+  document.getElementById('contract-funding-account').value=contract.fundingAccountId||''; document.getElementById('contract-start-date').value=contract.startDate||''; document.getElementById('contract-tenure').value=contract.tenureMonths||''; document.getElementById('contract-monthly-installment').value=contract.monthlyInstallment||''; document.getElementById('contract-principal').value=contract.principal||''; document.getElementById('contract-current-carrying').value=contract.principal||''; document.getElementById('contract-expected-profit').value=contract.expectedProfitAmount||0; document.getElementById('contract-profit-rate').value=contract.expectedProfitRate||0; document.getElementById('contract-expected-maturity').value=contract.expectedMaturityAmount||''; updateContractMaturityPreview();
+}
+
+async function resumeContractDraft(contractId) { try { const detail=await window.wealthContracts.getPremiumDetail(contractId); const p=detail.draft_payload||{}; await openContractForm(p.contractType||'dps'); const ids={name:'contract-name',institutionName:'contract-institution',branchName:'contract-branch',accountNumber:'contract-account-number',fundingAccountId:'contract-funding-account',startDate:'contract-start-date',tenureMonths:'contract-tenure',monthlyInstallment:'contract-monthly-installment',currentDepositedAmount:'contract-current-deposited',principal:'contract-principal',currentCarryingValue:'contract-current-carrying',expectedProfitAmount:'contract-expected-profit',expectedProfitRate:'contract-profit-rate',expectedMaturityAmount:'contract-expected-maturity',notes:'contract-notes',depositDay:'contract-deposit-day',taxRate:'contract-tax-rate',exciseDuty:'contract-excise-duty',processingFee:'contract-processing-fee',depositMode:'contract-deposit-mode',gracePeriodDays:'contract-grace-days',interestType:'contract-interest-type',compoundingFrequency:'contract-compounding'}; Object.keys(ids).forEach(key=>{if(p[key]!=null)document.getElementById(ids[key]).value=p[key];}); document.getElementById('contract-draft-id').value=contractId; _contractWizardStep=Number(detail.wizard_step||1); updateContractMaturityPreview(); showContractWizardStep(); } catch(error){toast(error.message||'Draft could not be opened','error');} }
+
+async function archiveContract(contractId) { if(!confirm('Archive this product? Historical accounting will be preserved.')) return; try { await window.wealthContracts.archiveProduct(contractId,'Archived by user'); toast('Product archived','success'); await loadContractsPage(); } catch(error){toast(error.message||'Archive failed','error');} }
+
+async function openProductHistory(contractId) { try { _productHistoryId=contractId; const detail=await window.wealthContracts.getPremiumDetail(contractId); const contract=_contractsData.find(x=>x.id===contractId); document.getElementById('product-history-title').textContent=`${contract?contract.name:'Product'} activity`; document.getElementById('product-timeline').innerHTML=(detail.timeline||[]).map(x=>`<div class="product-history-item"><strong>${escapeHTML(x.title)}</strong><small>${escapeHTML(new Date(x.effective_at).toLocaleString())}</small></div>`).join('')||'No activity yet.'; document.getElementById('product-attachments').innerHTML=(detail.attachments||[]).map(x=>`<div class="product-history-item"><strong>${escapeHTML(x.title||x.fileName||'Document')}</strong><small>${escapeHTML(x.documentType)}</small></div>`).join('')||'No attachments.'; document.getElementById('product-audit-log').innerHTML=(detail.audit_log||[]).map(x=>`<div class="product-history-item"><strong>${escapeHTML(contractStatusLabel(x.action))}</strong><small>${escapeHTML(new Date(x.occurred_at).toLocaleString())} · ${escapeHTML((x.changed_fields||[]).join(', ')||'record')}</small></div>`).join('')||'No audit entries.'; openModal('modal-product-history'); } catch(error){toast(error.message||'Activity could not be loaded','error');} }
+
+async function uploadProductAttachment() { const file=document.getElementById('product-document-file').files[0]; if(!file)return toast('Choose a PDF or image','error'); const type=document.getElementById('product-document-type').value; try { const uploaded=await window.wealthData.uploadDocument(file,{title:file.name,category:type,linkedEntityType:'general'}); await window.wealthContracts.attachProductDocument(_productHistoryId,uploaded.id,type); toast('Attachment added','success'); await openProductHistory(_productHistoryId); } catch(error){toast(error.message||'Upload failed','error');} }
 
 async function saveContract() {
   const payload = contractFormPayload();

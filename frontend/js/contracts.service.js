@@ -57,6 +57,9 @@
       id: normalizeText(source.id),
       contractType: normalizeText(source.contractType).toLowerCase(),
       name: normalizeText(source.name),
+      institutionName: normalizeText(source.institutionName),
+      branchName: normalizeText(source.branchName),
+      accountNumber: normalizeText(source.accountNumber),
       fundingAccountId: normalizeText(source.fundingAccountId),
       startDate: normalizeText(source.startDate),
       tenureMonths: normalizeNumber(source.tenureMonths),
@@ -67,6 +70,17 @@
       principal: normalizeNumber(source.principal),
       expectedProfitAmount: normalizeNumber(source.expectedProfitAmount),
       currentCarryingValue: normalizeNumber(source.currentCarryingValue),
+      depositDay: normalizeNumber(source.depositDay),
+      interestType: normalizeText(source.interestType) || "compound",
+      compoundingFrequency: normalizeText(source.compoundingFrequency) || "monthly",
+      interestFrequency: normalizeText(source.interestFrequency) || "at_maturity",
+      taxRate: normalizeNumber(source.taxRate) || 0,
+      exciseDuty: normalizeNumber(source.exciseDuty) || 0,
+      processingFee: normalizeNumber(source.processingFee) || 0,
+      depositMode: normalizeText(source.depositMode) || "manual",
+      gracePeriodDays: normalizeNumber(source.gracePeriodDays) || 0,
+      draftContractId: normalizeText(source.draftContractId),
+      duplicateSourceId: normalizeText(source.duplicateSourceId),
       notes: normalizeText(source.notes)
     };
   }
@@ -373,6 +387,28 @@
     return (response.data || []).map(mapRealityProjection);
   }
 
+  async function getPremiumDetail(contractId) {
+    var runtime = ensureRuntime();
+    var response = await runtime.client.from("financial_product_premium_detail").select("*").eq("contract_id", contractId).single();
+    if (response.error) throw response.error;
+    return response.data;
+  }
+
+  async function saveDraft(payload, contractId, wizardStep) {
+    var id = await rpc("save_financial_product_draft", { p_product: payload || {}, p_contract_id: contractId || null, p_wizard_step: Number(wizardStep || 1) });
+    return { success: true, id: id };
+  }
+
+  async function archiveProduct(contractId, reason) {
+    var id = await rpc("archive_financial_product", { p_contract_id: contractId, p_reason: normalizeText(reason) });
+    return { success: true, id: id };
+  }
+
+  async function attachProductDocument(contractId, documentId, documentType) {
+    var id = await rpc("attach_financial_product_document", { p_contract_id: contractId, p_document_id: documentId, p_document_type: documentType });
+    return { success: true, id: id };
+  }
+
   async function recordProductEvent(payload) {
     if (!payload || !payload.contractId || !payload.eventType || !payload.effectiveDate) return { success: false, message: "Product, event type, and effective date are required." };
     var id = await rpc("record_financial_product_event", { p_event: payload });
@@ -412,31 +448,28 @@
     if (value.contractType === "dps") {
       var dps = calculateDpsProjection({
         monthlyDepositAmount: value.monthlyInstallment,
-        depositDay: Number(String(value.startDate).slice(-2)),
+        depositDay: value.depositDay || Number(String(value.startDate).slice(-2)),
         startDate: value.startDate,
         tenure: value.tenureMonths,
         tenureUnit: "months",
         expectedInterestRate: value.expectedProfitRate,
-        interestType: "compound",
-        compoundingFrequency: "monthly",
-        depositMode: "manual"
+        interestType: value.interestType,
+        compoundingFrequency: value.compoundingFrequency,
+        taxRate: value.taxRate, exciseDuty: value.exciseDuty, processingFee: value.processingFee,
+        depositMode: value.depositMode
       });
       if (!dps.valid) return { success: false, message: dps.error, errors: [dps.error] };
       product = Object.assign({}, value, {
-        institutionName: value.name,
+        institutionName: value.institutionName || value.name,
         maturityDate: dps.maturityDate,
         monthlyDepositAmount: value.monthlyInstallment,
-        depositDay: Number(String(value.startDate).slice(-2)),
+        depositDay: value.depositDay || Number(String(value.startDate).slice(-2)),
         tenureMonths: value.tenureMonths,
         tenureUnit: "months",
         expectedInterestRate: value.expectedProfitRate,
-        interestType: "compound",
-        compoundingFrequency: "monthly",
-        taxRate: 0,
-        exciseDuty: 0,
-        processingFee: 0,
-        depositMode: "manual",
-        gracePeriodDays: 0,
+        interestType: value.interestType, compoundingFrequency: value.compoundingFrequency,
+        taxRate: value.taxRate, exciseDuty: value.exciseDuty, processingFee: value.processingFee,
+        depositMode: value.depositMode, gracePeriodDays: value.gracePeriodDays,
         currentValue: value.currentDepositedAmount,
         expectedProfitAmount: dps.expectedProfit,
         expectedMaturityAmount: dps.expectedMaturityAmount,
@@ -453,23 +486,25 @@
       }, value.startDate);
       if (!fdr.valid) return { success: false, message: fdr.error, errors: [fdr.error] };
       product = Object.assign({}, value, {
-        institutionName: value.name,
+        institutionName: value.institutionName || value.name,
         maturityDate: maturityDate,
         tenureMonths: value.tenureMonths,
         expectedInterestRate: value.expectedProfitRate,
-        interestType: "simple",
-        compoundingFrequency: "yearly",
-        interestFrequency: "at_maturity",
-        taxRate: 0,
-        exciseDuty: 0,
-        processingFee: 0,
+        interestType: value.interestType, compoundingFrequency: value.compoundingFrequency,
+        interestFrequency: value.interestFrequency, taxRate: value.taxRate,
+        exciseDuty: value.exciseDuty, processingFee: value.processingFee,
         currentValue: value.principal,
         expectedProfitAmount: fdr.expectedProfit,
         expectedMaturityAmount: fdr.expectedMaturityValue,
         schedule: [{ sequence: 1, dueDate: maturityDate, deposit: fdr.expectedMaturityValue, interest: fdr.expectedProfit, runningBalance: fdr.expectedMaturityValue, status: "pending" }]
       });
     }
-    var id = await rpc("create_financial_product", { p_product: product });
+    product.branchName = value.branchName; product.accountNumber = value.accountNumber;
+    var id = value.draftContractId
+      ? await rpc("finalize_financial_product_draft", { p_contract_id: value.draftContractId, p_product: product })
+      : value.duplicateSourceId
+        ? await rpc("duplicate_financial_product", { p_source_id: value.duplicateSourceId, p_product: product })
+        : await rpc("create_financial_product", { p_product: product });
     return { success: true, id: id };
   }
 
@@ -522,6 +557,10 @@
     getContracts: getContracts,
     getContractDetail: getContractDetail,
     getProjectionHistory: getProjectionHistory,
+    getPremiumDetail: getPremiumDetail,
+    saveDraft: saveDraft,
+    archiveProduct: archiveProduct,
+    attachProductDocument: attachProductDocument,
     recordProductEvent: recordProductEvent,
     createContract: createContract,
     recordDpsDeposit: recordDpsDeposit,

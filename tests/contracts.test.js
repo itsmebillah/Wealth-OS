@@ -268,6 +268,28 @@ test('actual projections incorporate interest changes, deductions, misses, and c
   assert.ok(!migration.includes('update public.financial_product_projection_snapshots'));
 });
 
+test('premium CRUD persistence is additive, auditable, and preserves accounting', () => {
+  const migration = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '20260717000053_053_financial_products_premium_crud.sql'), 'utf8').toLowerCase();
+  ['financial_product_drafts','financial_product_timeline','financial_product_audit_log','financial_product_premium_detail'].forEach(name => assert.ok(migration.includes(name), name));
+  ['save_financial_product_draft','finalize_financial_product_draft','duplicate_financial_product','archive_financial_product','attach_financial_product_document'].forEach(name => assert.ok(migration.includes(name), name));
+  ['pdf','image','certificate','nominee_document','receipt'].forEach(type => assert.ok(migration.includes(type), type));
+  assert.ok(migration.includes("set status='archived'"));
+  assert.ok(migration.includes('before update or delete'));
+  assert.ok(!migration.includes('delete from public.contracts'));
+  assert.ok(!migration.includes('delete from public.transactions'));
+  assert.ok(!migration.includes('update public.transactions'));
+  assert.ok(!migration.includes('insert into public.assets'));
+});
+
+test('premium product UI provides one five-step wizard and lifecycle tools', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'frontend', 'index.html'), 'utf8');
+  const app = fs.readFileSync(path.join(__dirname, '..', 'frontend', 'js', 'app.js'), 'utf8');
+  ['1 Institution','2 Financial Details','3 Schedule','4 Interest','5 Review'].forEach(label => assert.ok(html.includes(label), label));
+  assert.strictEqual((html.match(/id="modal-contract"/g) || []).length, 1);
+  ['saveContractDraft','resumeContractDraft','duplicateContract','archiveContract','openProductHistory','uploadProductAttachment'].forEach(name => assert.ok(app.includes(`function ${name}`), name));
+  ['PDF','Image','Certificate','Nominee document','Receipt'].forEach(label => assert.ok(html.includes(label), label));
+});
+
 test('frontend loads Contract Engine before app and exposes only Sprint 2 actions', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'frontend', 'index.html'), 'utf8');
   const serviceIndex = html.indexOf('js/contracts.service.js');

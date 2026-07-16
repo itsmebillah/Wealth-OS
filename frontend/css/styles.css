@@ -2226,3 +2226,5 @@ html,body{height:100%;font-family:'Inter',sans-serif;background:var(--bg);color:
     flex:1;
   }
 }
+/* Financial Products premium CRUD */
+.wizard-steps{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:24px}.wizard-steps span{padding:10px 6px;border-bottom:3px solid var(--border);color:var(--text-muted);font-size:12px;text-align:center}.wizard-steps span.active{border-color:var(--primary);color:var(--primary);font-weight:700}.product-history-item{display:flex;flex-direction:column;gap:3px;padding:10px 0;border-bottom:1px solid var(--border)}.product-history-item small{color:var(--text-muted)}@media(max-width:640px){.wizard-steps{grid-template-columns:1fr}.wizard-steps span{display:none}.wizard-steps span.active{display:block}.contract-wizard .form-grid{grid-template-columns:1fr}}
