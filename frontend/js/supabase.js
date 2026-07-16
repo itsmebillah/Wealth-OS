@@ -1376,7 +1376,7 @@
     var goals = dashboardInputs[3];
     var walletStats = computeWalletStats(walletRows, txnRows);
     try { await window.wealthPortfolio.captureDailySnapshot(); }
-    catch (snapshotError) { console.error("Daily Portfolio snapshot failed", snapshotError); }
+    catch (snapshotError) { console.warn("Daily Portfolio snapshot failed", snapshotError); }
     var canonicalAnalytics = await window.wealthAnalytics.getDashboard();
     var dashboard = buildDashboard(walletRows, walletStats, assets, txnRows, goals, canonicalAnalytics);
     var notifications = await buildFinancialNotifications(canonicalAnalytics.portfolio);
