@@ -3687,6 +3687,18 @@ function renderContractCard(contract) {
     ? (contract.remainingInstallments == null ? 'Unknown' : `${contract.remainingInstallments} installments`)
     : fmtCurrency(contract.principal || 0);
   const canManage = contract.dataQualityStatus === 'complete' && contract.status === 'active';
+  const reality = contract.reality;
+  const comparison = reality ? `<div class="contract-metrics">
+    <div class="contract-metric"><div class="contract-metric-label">Expected Maturity</div><div class="contract-metric-value">${fmtCurrency(reality.expectedMaturityValue)}</div></div>
+    <div class="contract-metric"><div class="contract-metric-label">Current Projection</div><div class="contract-metric-value">${fmtCurrency(reality.currentProjection)}</div></div>
+    <div class="contract-metric"><div class="contract-metric-label">Actual Projection</div><div class="contract-metric-value">${fmtCurrency(reality.actualProjection)}</div></div>
+    <div class="contract-metric"><div class="contract-metric-label">Difference</div><div class="contract-metric-value">${fmtCurrency(reality.difference)}</div></div>
+    <div class="contract-metric"><div class="contract-metric-label">Projection Accuracy</div><div class="contract-metric-value">${reality.projectionAccuracy.toFixed(1)}%</div></div>
+    <div class="contract-metric"><div class="contract-metric-label">Deposit Health</div><div class="contract-metric-value">${reality.depositHealthScore.toFixed(1)}%</div></div>
+    <div class="contract-metric"><div class="contract-metric-label">Missed Deposits</div><div class="contract-metric-value">${reality.missedDepositCount}</div></div>
+    <div class="contract-metric"><div class="contract-metric-label">Early Closure Impact</div><div class="contract-metric-value">${fmtCurrency(reality.earlyClosureImpact)}</div></div>
+    <div class="contract-metric"><div class="contract-metric-label">Future Wealth Impact</div><div class="contract-metric-value">${fmtCurrency(reality.futureWealthImpact)}</div></div>
+  </div>` : '<div class="contract-form-note">Projection comparison will appear after the v1.1 engine is deployed.</div>';
   return `
     <article class="contract-card">
       <div class="contract-card-top">
@@ -3704,11 +3716,36 @@ function renderContractCard(contract) {
         <div class="contract-metric"><div class="contract-metric-label">Expected Maturity</div><div class="contract-metric-value">${contract.expectedMaturityAmount == null ? 'Unavailable' : fmtCurrency(contract.expectedMaturityAmount)}</div></div>
       </div>
       <div class="contract-card-type">Projection only · ${contract.expectedProfitRate == null ? 'Rate unavailable' : `${contract.expectedProfitRate}% expected rate`}</div>
+      ${comparison}
+      ${reality ? `<div class="contract-actions"><button class="btn-secondary btn-sm" onclick="openProductWhatIf('${contract.id}')">What-if Simulator</button></div>` : ''}
       ${canManage ? `<div class="contract-actions">
         <button class="btn-secondary btn-sm" onclick="openContractForm('${contract.contractType}','${contract.id}')">Edit</button>
         <button class="btn-secondary btn-sm" onclick="openContractClosure('${contract.id}')">Close</button>
       </div>` : ''}
     </article>`;
+}
+
+function openProductWhatIf(contractId) {
+  const contract = _contractsData.find(item => item.id === contractId);
+  if (!contract || !contract.reality) return toast('Projection comparison is unavailable', 'info');
+  document.getElementById('what-if-contract-id').value = contractId;
+  ['what-if-missed','what-if-rate','what-if-penalty'].forEach(id => document.getElementById(id).value = 0);
+  document.getElementById('what-if-closure').value = '';
+  updateProductWhatIf();
+  openModal('modal-product-what-if');
+}
+
+function updateProductWhatIf() {
+  const contract = _contractsData.find(item => item.id === document.getElementById('what-if-contract-id').value);
+  if (!contract || !contract.reality) return;
+  const result = window.wealthContracts.simulateProjectionWhatIf(contract.reality, {
+    remainingDeposits: contract.remainingInstallments || 0, monthlyDeposit: contract.monthlyInstallment || 0,
+    missedFutureDeposits: document.getElementById('what-if-missed').value,
+    interestRateChange: document.getElementById('what-if-rate').value,
+    additionalPenalty: document.getElementById('what-if-penalty').value,
+    earlyClosureValue: document.getElementById('what-if-closure').value
+  });
+  document.getElementById('what-if-results').innerHTML = `<div><span>Expected</span><strong>${fmtCurrency(result.expectedMaturityValue)}</strong></div><div><span>Simulated Actual</span><strong>${fmtCurrency(result.actualProjection)}</strong></div><div><span>Difference</span><strong>${fmtCurrency(result.difference)}</strong></div><div><span>Accuracy</span><strong>${result.projectionAccuracy.toFixed(1)}%</strong></div><div><span>Future Wealth Impact</span><strong>${fmtCurrency(result.futureWealthImpact)}</strong></div>`;
 }
 
 function renderContracts() {

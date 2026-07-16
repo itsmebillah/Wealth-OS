@@ -102,6 +102,15 @@ test('calculates FDR accrued value, maturity value, progress, and ROI', () => {
   assert.ok(projection.currentValue > 104000 && projection.currentValue < 105000);
 });
 
+test('what-if simulation compares actual projection without mutating its baseline', () => {
+  const baseline = { expectedMaturityValue: 15000, actualProjection: 14500, projectedComponents: { expectedProfit: 3000 }, actualComponents: { currentValue: 5000 } };
+  const result = contracts.simulateProjectionWhatIf(baseline, { remainingDeposits: 10, monthlyDeposit: 1000, missedFutureDeposits: 2, interestRateChange: -1, additionalPenalty: 200 });
+  assert.strictEqual(result.actualProjection, 12270);
+  assert.strictEqual(result.difference, -2730);
+  assert.strictEqual(result.futureWealthImpact, 7270);
+  assert.strictEqual(baseline.actualProjection, 14500);
+});
+
 test('validates a complete DPS without inventing maturity from the rate', () => {
   const result = contracts.validateContractPayload(validDps(), { isEdit: false });
   assert.strictEqual(result.valid, true, result.errors.join('; '));
@@ -256,6 +265,18 @@ test('canonical frontend creation uses the product-native RPC and never legacy A
   assert.ok(!createBody.includes('create_contract'));
   assert.ok(service.includes('async function recordDpsDeposit'));
   assert.ok(service.includes('record_dps_deposit'));
+});
+
+test('frontend exposes current comparison, immutable history, events, and what-if UI', () => {
+  const service = fs.readFileSync(path.join(__dirname, '..', 'frontend', 'js', 'contracts.service.js'), 'utf8');
+  const app = fs.readFileSync(path.join(__dirname, '..', 'frontend', 'js', 'app.js'), 'utf8');
+  const html = fs.readFileSync(path.join(__dirname, '..', 'frontend', 'index.html'), 'utf8');
+  assert.ok(service.includes('current_financial_product_projection'));
+  assert.ok(service.includes('financial_product_projection_snapshots'));
+  assert.ok(service.includes('record_financial_product_event'));
+  assert.ok(service.includes('simulateProjectionWhatIf'));
+  ['Expected Maturity','Current Projection','Actual Projection','Projection Accuracy','Deposit Health','Future Wealth Impact'].forEach(label => assert.ok(app.includes(label), label));
+  assert.ok(html.includes('modal-product-what-if'));
 });
 
 console.log('Contract Engine foundation tests passed.');

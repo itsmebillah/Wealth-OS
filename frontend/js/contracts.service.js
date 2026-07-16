@@ -309,6 +309,39 @@
     };
   }
 
+  function mapRealityProjection(row) {
+    if (!row) return null;
+    return {
+      id: row.id, contractId: row.contract_id, calculatedAt: row.calculated_at, asOfDate: row.as_of_date,
+      expectedMaturityValue: Number(row.expected_maturity_value || 0),
+      currentProjection: Number(row.current_projection || 0), actualProjection: Number(row.actual_projection || 0),
+      difference: Number(row.difference_amount || 0), projectionAccuracy: Number(row.projection_accuracy || 0),
+      depositHealthScore: Number(row.deposit_health_score || 0), missedDepositCount: Number(row.missed_deposit_count || 0),
+      earlyClosureImpact: Number(row.early_closure_impact || 0), futureWealthImpact: Number(row.future_wealth_impact || 0),
+      projectedComponents: row.projected_components || {}, actualComponents: row.actual_components || {}
+    };
+  }
+
+  function simulateProjectionWhatIf(baseline, scenario) {
+    var current = baseline || {}; var input = scenario || {};
+    var expected = Number(current.expectedMaturityValue || 0); var actual = Number(current.actualProjection || expected);
+    var remaining = Math.max(0, Number(input.remainingDeposits || 0));
+    var monthly = Math.max(0, Number(input.monthlyDeposit || 0));
+    var missed = Math.min(remaining, Math.max(0, Number(input.missedFutureDeposits || 0)));
+    var penalty = Math.max(0, Number(input.additionalPenalty || 0));
+    var rateImpact = Number((current.projectedComponents || {}).expectedProfit || 0) * Number(input.interestRateChange || 0) / 100;
+    var closure = input.earlyClosureValue === "" || input.earlyClosureValue == null ? null : Math.max(0, Number(input.earlyClosureValue));
+    var simulated = closure == null ? Math.max(0, actual - missed * monthly - penalty + rateImpact) : closure;
+    var difference = simulated - expected;
+    return {
+      expectedMaturityValue: roundMoney(expected), actualProjection: roundMoney(simulated), difference: roundMoney(difference),
+      projectionAccuracy: roundMoney(expected > 0 ? Math.max(0, Math.min(100, 100 - Math.abs(difference) / expected * 100)) : 100),
+      futureWealthImpact: roundMoney(simulated - Number((current.actualComponents || {}).currentValue || 0)),
+      missedDepositImpact: roundMoney(-missed * monthly), interestChangeImpact: roundMoney(rateImpact), penaltyImpact: roundMoney(-penalty),
+      earlyClosureImpact: closure == null ? 0 : roundMoney(closure - expected)
+    };
+  }
+
   async function getContracts() {
     var runtime = ensureRuntime();
     var profile = await runtime.getCurrentProfile();
@@ -322,7 +355,28 @@
       if (isMissingFoundation(response.error)) return [];
       throw response.error;
     }
-    return (response.data || []).map(mapProjection);
+    var contracts = (response.data || []).map(mapProjection);
+    var reality = await runtime.client.from("current_financial_product_projection").select("*").eq("user_id", profile.id);
+    if (reality.error && !isMissingFoundation(reality.error)) throw reality.error;
+    var comparisons = (reality.data || []).map(mapRealityProjection);
+    return contracts.map(function (contract) {
+      contract.reality = comparisons.find(function (comparison) { return comparison.contractId === contract.id; }) || null;
+      return contract;
+    });
+  }
+
+  async function getProjectionHistory(contractId) {
+    var runtime = ensureRuntime();
+    var response = await runtime.client.from("financial_product_projection_snapshots").select("*")
+      .eq("contract_id", contractId).order("calculated_at", { ascending: false });
+    if (response.error) throw response.error;
+    return (response.data || []).map(mapRealityProjection);
+  }
+
+  async function recordProductEvent(payload) {
+    if (!payload || !payload.contractId || !payload.eventType || !payload.effectiveDate) return { success: false, message: "Product, event type, and effective date are required." };
+    var id = await rpc("record_financial_product_event", { p_event: payload });
+    return { success: true, id: id };
   }
 
   async function getContractDetail(contractId) {
@@ -462,9 +516,13 @@
     normalizeTenure: normalizeTenure,
     calculateDpsProjection: calculateDpsProjection,
     calculateFdrProjection: calculateFdrProjection,
+    mapRealityProjection: mapRealityProjection,
+    simulateProjectionWhatIf: simulateProjectionWhatIf,
     mapProjection: mapProjection,
     getContracts: getContracts,
     getContractDetail: getContractDetail,
+    getProjectionHistory: getProjectionHistory,
+    recordProductEvent: recordProductEvent,
     createContract: createContract,
     recordDpsDeposit: recordDpsDeposit,
     updateContract: updateContract,
