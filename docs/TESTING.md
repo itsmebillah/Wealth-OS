@@ -1,0 +1,29 @@
+# Testing Strategy
+
+> **Purpose:** Define automated, SQL, regression, and production verification  
+> **Last Updated:** 2026-07-17  
+> **Status:** Current  
+> **Related Documents:** [Deployment](DEPLOYMENT.md) · [Accounting](ACCOUNTING.md) · [Developer Guide](DEVELOPER_GUIDE.md)
+
+## Table of Contents
+
+- [Automated Tests](#automated-tests)
+- [Database Verification](#database-verification)
+- [Manual Regression](#manual-regression)
+- [Production Verification](#production-verification)
+
+## Automated Tests
+
+Run `npm test`. The package script executes Node tests sequentially for asset ranking, profitability, financial accounts, contracts, investments, valuations, performance, portfolio, analytics, and release hardening. These tests validate service mappings, pure rules, error states, engine contracts, compatibility projections, and cross-module invariants. There is no configured browser E2E runner, coverage tool, lint command, or unit-test framework dependency; those are **Not Yet Implemented**.
+
+## Database Verification
+
+Migration phases include `supabase/*_verification.sql`. Execute the file paired with each migration in the correct authenticated/admin context. Verification should cover object existence/signatures, constraints, indexes, RLS/policies/grants, source-to-output totals, orphan/drift audits, idempotency, and forbidden mutations. Verification SQL is release evidence, not a replacement for backups.
+
+## Manual Regression
+
+Test authentication/recovery/logout; desktop/mobile routing; dashboard totals; CRUD and validation for all active pages; canonical valuation/performance/portfolio/analytics agreement; exports; documents/storage; theme/preferences; account deletion in an isolated test user; and error, loading, empty, null/unavailable states. Check console and network errors.
+
+## Production Verification
+
+Before rollout record cash, asset value, liabilities, net worth, profit, ROI, allocation totals, and row counts. Apply migrations, run verification, deploy compatible frontend, then compare baselines and sample user-owned records. Monitor logs and client telemetry. Never use destructive deletion tests on a real user. Document variances and rollback/forward-fix decisions.
