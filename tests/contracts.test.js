@@ -235,4 +235,15 @@ test('frontend loads Contract Engine before app and exposes only Sprint 2 action
   assert.ok(!html.includes('Run Contract Schedule'));
 });
 
+test('canonical frontend creation uses the product-native RPC and never legacy Asset creation', () => {
+  const service = fs.readFileSync(path.join(__dirname, '..', 'frontend', 'js', 'contracts.service.js'), 'utf8');
+  const createBody = service.slice(service.indexOf('async function createContract'), service.indexOf('async function updateContract'));
+  assert.ok(createBody.includes('create_financial_product'));
+  assert.ok(createBody.includes('calculateDpsProjection'));
+  assert.ok(createBody.includes('calculateFdrProjection'));
+  assert.ok(!createBody.includes('create_contract'));
+  assert.ok(service.includes('async function recordDpsDeposit'));
+  assert.ok(service.includes('record_dps_deposit'));
+});
+
 console.log('Contract Engine foundation tests passed.');

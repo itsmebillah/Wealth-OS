@@ -352,7 +352,85 @@
   async function createContract(payload) {
     var validation = validateContractPayload(payload, { isEdit: false });
     if (!validation.valid) return { success: false, message: validation.errors[0], errors: validation.errors };
-    var id = await rpc("create_contract", { p_contract: validation.value });
+    var value = validation.value;
+    var maturityDate = calculateMaturityDate(value.startDate, value.tenureMonths);
+    var product;
+    if (value.contractType === "dps") {
+      var dps = calculateDpsProjection({
+        monthlyDepositAmount: value.monthlyInstallment,
+        depositDay: Number(String(value.startDate).slice(-2)),
+        startDate: value.startDate,
+        tenure: value.tenureMonths,
+        tenureUnit: "months",
+        expectedInterestRate: value.expectedProfitRate,
+        interestType: "compound",
+        compoundingFrequency: "monthly",
+        depositMode: "manual"
+      });
+      if (!dps.valid) return { success: false, message: dps.error, errors: [dps.error] };
+      product = Object.assign({}, value, {
+        institutionName: value.name,
+        maturityDate: dps.maturityDate,
+        monthlyDepositAmount: value.monthlyInstallment,
+        depositDay: Number(String(value.startDate).slice(-2)),
+        tenureMonths: value.tenureMonths,
+        tenureUnit: "months",
+        expectedInterestRate: value.expectedProfitRate,
+        interestType: "compound",
+        compoundingFrequency: "monthly",
+        taxRate: 0,
+        exciseDuty: 0,
+        processingFee: 0,
+        depositMode: "manual",
+        gracePeriodDays: 0,
+        currentValue: value.currentDepositedAmount,
+        expectedProfitAmount: dps.expectedProfit,
+        expectedMaturityAmount: dps.expectedMaturityAmount,
+        schedule: dps.schedule
+      });
+    } else {
+      var fdr = calculateFdrProjection({
+        principal: value.principal,
+        startDate: value.startDate,
+        maturityDate: maturityDate,
+        interestRate: value.expectedProfitRate,
+        interestType: "simple",
+        taxRate: 0
+      }, value.startDate);
+      if (!fdr.valid) return { success: false, message: fdr.error, errors: [fdr.error] };
+      product = Object.assign({}, value, {
+        institutionName: value.name,
+        maturityDate: maturityDate,
+        tenureMonths: value.tenureMonths,
+        expectedInterestRate: value.expectedProfitRate,
+        interestType: "simple",
+        compoundingFrequency: "yearly",
+        interestFrequency: "at_maturity",
+        taxRate: 0,
+        exciseDuty: 0,
+        processingFee: 0,
+        currentValue: value.principal,
+        expectedProfitAmount: fdr.expectedProfit,
+        expectedMaturityAmount: fdr.expectedMaturityValue,
+        schedule: [{ sequence: 1, dueDate: maturityDate, deposit: fdr.expectedMaturityValue, interest: fdr.expectedProfit, runningBalance: fdr.expectedMaturityValue, status: "pending" }]
+      });
+    }
+    var id = await rpc("create_financial_product", { p_product: product });
+    return { success: true, id: id };
+  }
+
+  async function recordDpsDeposit(payload) {
+    var source = payload || {};
+    if (!source.contractId || !source.scheduleEntryId || !/^\d{4}-\d{2}-\d{2}$/.test(String(source.depositedOn || "")) || Number(source.amount || 0) <= 0) {
+      return { success: false, message: "Contract, schedule entry, deposit date, and positive amount are required." };
+    }
+    var id = await rpc("record_dps_deposit", {
+      p_contract_id: source.contractId,
+      p_schedule_entry_id: source.scheduleEntryId,
+      p_deposited_on: source.depositedOn,
+      p_amount: Number(source.amount),
+      p_notes: normalizeText(source.notes)
+    });
     return { success: true, id: id };
   }
 
@@ -388,6 +466,7 @@
     getContracts: getContracts,
     getContractDetail: getContractDetail,
     createContract: createContract,
+    recordDpsDeposit: recordDpsDeposit,
     updateContract: updateContract,
     closeContract: closeContract
   });
