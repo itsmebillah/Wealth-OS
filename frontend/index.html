@@ -36,7 +36,7 @@
       <p>Your Personal Wealth Intelligence Platform</p>
     </div>
 
-    <div class="auth-card auth-screen show" id="s-pass">
+    <form class="auth-card auth-screen show" id="s-pass" onsubmit="event.preventDefault();doLogin()">
       <h2>Welcome back</h2>
       <p id="auth-subtitle">Sign in to your wealth dashboard</p>
       <div class="form-group" id="auth-name-group" style="display:none;">
@@ -51,25 +51,25 @@
         <label>Password</label>
         <input class="form-input" type="password" id="inp-pass" placeholder="Enter password" autocomplete="current-password">
       </div>
-      <button class="auth-link" id="btn-forgot-password" onclick="showForgotPassword(event)">Forgot Password?</button>
-      <button class="btn-primary" id="btn-login" onclick="doLogin()">Sign In</button>
-      <button class="btn-secondary" id="btn-auth-toggle" style="margin-top:10px;" onclick="toggleAuthMode(event)">Create Account</button>
+      <button type="button" class="auth-link" id="btn-forgot-password" onclick="showForgotPassword(event)">Forgot Password?</button>
+      <button type="submit" class="btn-primary" id="btn-login">Sign In</button>
+      <button type="button" class="btn-secondary" id="btn-auth-toggle" style="margin-top:10px;" onclick="toggleAuthMode(event)">Create Account</button>
       <div class="err-msg" id="err-pass"></div>
       <div class="err-msg" id="err-auth"></div>
-    </div>
+    </form>
 
-    <div class="auth-card auth-screen" id="s-forgot">
+    <form class="auth-card auth-screen" id="s-forgot" onsubmit="sendPasswordReset(event)">
       <h2>Reset password</h2>
       <p>Enter your account email and we will send a secure reset link.</p>
       <div class="form-group">
         <label>Email</label>
         <input class="form-input" type="email" id="reset-email" placeholder="Enter email" autocomplete="email">
       </div>
-      <button class="btn-primary" id="btn-send-reset" onclick="sendPasswordReset(event)">Send Reset Link</button>
-      <button class="btn-secondary" style="margin-top:10px;" onclick="showSignIn(event)">Back To Sign In</button>
+      <button type="submit" class="btn-primary" id="btn-send-reset">Send Reset Link</button>
+      <button type="button" class="btn-secondary" style="margin-top:10px;" onclick="showSignIn(event)">Back To Sign In</button>
       <div class="success-msg" id="reset-success"></div>
       <div class="err-msg" id="err-reset"></div>
-    </div>
+    </form>
   </div>
 </div>
 
@@ -1318,7 +1318,7 @@
         </div>
       </div>
 
-      <div class="delete-step">
+      <form class="delete-step" onsubmit="event.preventDefault();prepareAccountDeletionConfirmation()">
         <div class="settings-section-title">1. Confirm Identity</div>
         <div class="form-group">
           <label>Current Password</label>
@@ -1328,8 +1328,8 @@
           <label>Type DELETE</label>
           <input class="form-input" id="delete-confirm-text" autocomplete="off">
         </div>
-        <button class="btn-danger" id="btn-confirm-delete-identity" onclick="prepareAccountDeletionConfirmation()">Verify & Continue</button>
-      </div>
+        <button type="submit" class="btn-danger" id="btn-confirm-delete-identity">Verify & Continue</button>
+      </form>
 
       <div class="success-msg" id="delete-account-success"></div>
       <div class="err-msg" id="delete-account-error"></div>
@@ -1474,6 +1474,7 @@
       <div class="err-msg" id="profile-error"></div>
 
       <div class="profile-section-divider"></div>
+      <form onsubmit="event.preventDefault();changeProfilePassword()">
       <div class="settings-section-title">Change Password</div>
       <div class="form-grid">
         <div class="form-group">
@@ -1489,9 +1490,10 @@
         <label>Confirm New Password</label>
         <input class="form-input" type="password" id="profile-confirm-password" autocomplete="new-password">
       </div>
-      <button class="btn-secondary" id="btn-change-password" onclick="changeProfilePassword()">Change Password</button>
+      <button type="submit" class="btn-secondary" id="btn-change-password">Change Password</button>
       <div class="success-msg" id="password-success"></div>
       <div class="err-msg" id="password-error"></div>
+      </form>
 
       <div class="profile-section-divider"></div>
       <div class="settings-section-title">Achievement History</div>
