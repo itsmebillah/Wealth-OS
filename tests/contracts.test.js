@@ -225,6 +225,18 @@ test('v1.1 products are native Contracts and confirmed deposits reuse Transactio
   assert.ok(!migration.includes('update public.assets'));
 });
 
+test('projection vs reality history is immutable, independent, and event-driven', () => {
+  const migration = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '20260717000050_050_projection_vs_reality_engine.sql'), 'utf8').toLowerCase();
+  ['financial_product_assumption_versions','financial_product_events','financial_product_projection_snapshots','current_financial_product_projection'].forEach(name => assert.ok(migration.includes(name), name));
+  ['expected_maturity_value','current_projection','actual_projection','difference_amount','projection_accuracy','deposit_health_score','missed_deposit_count','early_closure_impact','future_wealth_impact'].forEach(column => assert.ok(migration.includes(column), column));
+  assert.ok(migration.includes('prevent_financial_product_history_mutation'));
+  assert.ok(migration.includes('append_financial_product_projection_snapshot'));
+  assert.ok(migration.includes('record_financial_product_event'));
+  assert.ok(migration.includes('deferrable initially deferred'));
+  assert.ok(!migration.includes('update public.financial_product_projection_snapshots'));
+  assert.ok(!migration.includes('delete from public.financial_product_projection_snapshots'));
+});
+
 test('frontend loads Contract Engine before app and exposes only Sprint 2 actions', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'frontend', 'index.html'), 'utf8');
   const serviceIndex = html.indexOf('js/contracts.service.js');
