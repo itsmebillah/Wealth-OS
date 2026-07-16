@@ -1747,16 +1747,29 @@ function renderAssets() {
       <span class="asset-status-badge status-${a.status}">${a.status}</span>
     </div>`).join('');
 }
+const NON_ASSET_CREATION_TYPE_CODES = new Set([
+  // Financial Accounts module
+  'cash_savings', 'cash', 'savings_account', 'current_account',
+  'broker_account', 'mobile_financial_service', 'mfs', 'credit_card',
+  // Investments module
+  'stock', 'dividend_stock', 'mutual_fund', 'etf', 'gold', 'crypto',
+  'bond', 'business_investment', 'profit_sharing_investment',
+  // Contracts module
+  'dps', 'recurring_deposit', 'fixed_deposit', 'fdr', 'savings_certificate',
+  'loan', 'loan_given', 'loan_taken', 'insurance', 'pension',
+  'recurring_investment_plan'
+]);
+
+function isAssetModuleCreationType(category) {
+  return !!category && !NON_ASSET_CREATION_TYPE_CODES.has(String(category.code || '').toLowerCase());
+}
+
 function populateAssetCategorySelect() {
   document.getElementById('asset-category').innerHTML =
-    _categories.map(c => {
-      const isLegacyCashSavings = c.code === 'cash_savings';
-      const usesInvestmentEngine = ['stock','dividend_stock','mutual_fund','etf','gold','crypto','business_investment'].includes(c.code);
-      const disabled = isLegacyCashSavings || usesInvestmentEngine;
-      const foundationOnly = ['crypto','business_investment'].includes(c.code);
-      const suffix = isLegacyCashSavings ? ' (Legacy - use Financial Accounts)' : (foundationOnly ? ' (Foundation only)' : (usesInvestmentEngine ? ' (Use Investments)' : ''));
-      return `<option value="${c.id}"${disabled ? ' disabled' : ''}>${c.icon} ${c.name}${suffix}</option>`;
-    }).join('');
+    _categories
+      .filter(isAssetModuleCreationType)
+      .map(c => `<option value="${c.id}">${c.icon} ${c.name}</option>`)
+      .join('');
 }
 
 function updateAssetCostBasisPreview() {
@@ -2197,8 +2210,8 @@ async function openAssetForm(assetId) {
     document.getElementById('asset-risk').value = 'Medium';
     document.getElementById('asset-status').value = 'Active';
     document.getElementById('asset-acquisition-mode').value = 'wallet_funded';
-    const legacyAssetType = _categories.find(category => !['cash_savings','stock','dividend_stock','mutual_fund','etf','gold','crypto','business_investment'].includes(category.code));
-    if (legacyAssetType) document.getElementById('asset-category').value = legacyAssetType.id;
+    const assetModuleType = _categories.find(isAssetModuleCreationType);
+    if (assetModuleType) document.getElementById('asset-category').value = assetModuleType.id;
     if (_wallets.length) {
       document.getElementById('asset-funding-wallet').value = _wallets[0].id;
     }

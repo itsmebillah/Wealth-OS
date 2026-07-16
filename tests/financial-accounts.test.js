@@ -131,14 +131,18 @@ test('migration is additive and keeps Cash Savings assets untouched', () => {
   assert.ok(!migration.includes("where code = 'cash_savings'"));
 });
 
-test('frontend loads the canonical service before the application and disables new Cash Savings assets', () => {
+test('frontend loads the canonical service and removes non-Asset creation types from Add Asset', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'frontend', 'index.html'), 'utf8');
   const app = fs.readFileSync(path.join(__dirname, '..', 'frontend', 'js', 'app.js'), 'utf8');
   assert.ok(html.indexOf('js/financial-accounts.service.js') > html.indexOf('js/supabase.js'));
   assert.ok(html.indexOf('js/financial-accounts.service.js') < html.indexOf('js/app.js'));
   assert.ok(html.includes('Credit Card (foundation only)'));
-  assert.ok(app.includes("c.code === 'cash_savings'"));
-  assert.ok(app.includes("' disabled'"));
+  assert.ok(app.includes('NON_ASSET_CREATION_TYPE_CODES'));
+  assert.ok(app.includes("'cash_savings', 'cash', 'savings_account'"));
+  assert.ok(app.includes("'stock', 'dividend_stock', 'mutual_fund', 'etf', 'gold', 'crypto'"));
+  assert.ok(app.includes("'dps', 'recurring_deposit', 'fixed_deposit', 'fdr', 'savings_certificate'"));
+  assert.ok(app.includes('.filter(isAssetModuleCreationType)'));
+  assert.ok(!app.includes("disabled ? ' disabled'"));
 });
 
 console.log('Financial Account foundation tests passed.');
