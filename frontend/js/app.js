@@ -4,7 +4,6 @@ let _userId = "", _userName = "", _theme = "dark", _sidebarCollapsed = false, _a
 const FEATURE_FLAGS = [
   { key: 'goals', label: 'Goals', page: 'goals', icon: 'fa-bullseye' },
   { key: 'budgets', label: 'Budgets', page: 'budget', icon: 'fa-scale-balanced' },
-  { key: 'forecasts', label: 'Forecasts', page: '', icon: 'fa-chart-simple' },
   { key: 'recurring', label: 'Recurring Rules', page: 'recurring', icon: 'fa-arrows-rotate' },
   { key: 'documents', label: 'Documents', page: 'documents', icon: 'fa-folder-open' },
   { key: 'notifications', label: 'Notifications', page: 'notifications', icon: 'fa-bell' }
