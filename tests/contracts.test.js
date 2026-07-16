@@ -246,6 +246,17 @@ test('projection vs reality history is immutable, independent, and event-driven'
   assert.ok(!migration.includes('delete from public.financial_product_projection_snapshots'));
 });
 
+test('partial deposits accumulate and closures append reality events', () => {
+  const migration = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '20260717000051_051_projection_reality_lifecycle_events.sql'), 'utf8').toLowerCase();
+  assert.ok(migration.includes('drop constraint if exists contract_deposit_events_schedule_entry_id_key'));
+  assert.ok(migration.includes("then 'deposit_partial'"));
+  assert.ok(migration.includes("sum(amount)"));
+  assert.ok(migration.includes("valuation_type<>'closure_value'"));
+  assert.ok(migration.includes("'early_closure'"));
+  assert.ok(migration.includes('append_financial_product_projection_snapshot'));
+  assert.ok(!migration.includes('update public.financial_product_projection_snapshots'));
+});
+
 test('frontend loads Contract Engine before app and exposes only Sprint 2 actions', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'frontend', 'index.html'), 'utf8');
   const serviceIndex = html.indexOf('js/contracts.service.js');
