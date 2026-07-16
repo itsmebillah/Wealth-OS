@@ -1669,7 +1669,7 @@ function renderFirstTimeSetup(d) {
         </div>
         <div class="setup-step ${hasAsset ? 'done' : ''}">
           <div class="setup-step-top"><div class="setup-step-icon"><i class="fa-solid ${hasAsset ? 'fa-check' : 'fa-coins'}"></i></div><div class="setup-step-name">Add an asset</div></div>
-          <div class="setup-step-copy">Track stocks, DPS, FDR, gold, property, business, or custom investments.</div>
+          <div class="setup-step-copy">Track property, land, farms, and other directly owned assets.</div>
           <button class="btn-secondary btn-sm" onclick="openAssetForm('')"><i class="fa-solid fa-plus"></i> Add Asset</button>
         </div>
         <div class="setup-step ${hasGoal ? 'done' : ''}">
@@ -1725,7 +1725,7 @@ function renderAssets() {
   }).ranked;
   if (_activeAssetCat) list = list.filter(a => a.categoryId === _activeAssetCat);
   if (!list.length) {
-    document.getElementById('assets-grid').innerHTML = emptyStateHTML('fa-coins', 'Add your first asset', 'Assets are the investments and holdings that make up your portfolio.', '<button class="btn-primary btn-sm" onclick="openAssetForm(\'\')"><i class="fa-solid fa-plus"></i> Add Asset</button><button class="btn-secondary btn-sm" onclick="openModal(\'modal-add-wallet\')"><i class="fa-solid fa-wallet"></i> Add Wallet</button>', 'grid-column:1/-1;');
+    document.getElementById('assets-grid').innerHTML = emptyStateHTML('fa-coins', 'Add your first asset', 'Track property, land, farms, and other directly owned assets.', '<button class="btn-primary btn-sm" onclick="openAssetForm(\'\')"><i class="fa-solid fa-plus"></i> Add Asset</button>', 'grid-column:1/-1;');
     return;
   }
   document.getElementById('assets-grid').innerHTML = list.map(a => `
@@ -2220,12 +2220,12 @@ async function openAssetForm(assetId) {
   const selectedType = getSelectedAssetTypeMeta();
   if (!assetId && document.getElementById('asset-acquisition-mode').value === 'wallet_funded' && !_wallets.length) {
     toast('Create a financial account before adding account-funded assets','info');
-    openModal('modal-add-wallet');
+    showPage('wallets');
     return;
   }
   if ((selectedType && selectedType.requiresCustodyWallet) && !_wallets.length) {
     toast('Create a financial account before adding custody-tracked assets','info');
-    openModal('modal-add-wallet');
+    showPage('wallets');
     return;
   }
   updateAssetPositionUI();
@@ -2280,8 +2280,8 @@ async function saveAsset() {
   };
   if (!payload.name) return toast('Asset name required','error');
   if (!id && payload.acquisitionMode === 'wallet_funded' && !_wallets.length) {
-    toast('Create a wallet before adding assets','error');
-    openModal('modal-add-wallet');
+    toast('Create a financial account before adding assets','error');
+    showPage('wallets');
     return;
   }
   if (!payload.assetTypeId) return toast('Asset type required','error');
@@ -2330,7 +2330,7 @@ let _txnTypes = [];
 const INCOME_TYPES = ['Deposit','Income','Dividend','Interest','Profit','Asset Sale','Sell','Bonus Share'];
 function renderTransactions(list) {
   if (!list.length) {
-    document.getElementById('txn-table-body').innerHTML = `<tr><td colspan="7">${emptyStateHTML('fa-receipt', 'No transactions yet', 'Transactions connect wallets, assets, income, and transfers.', '<button class="btn-primary btn-sm" onclick="openTxnForm()"><i class="fa-solid fa-plus"></i> Add Transaction</button><button class="btn-secondary btn-sm" onclick="openModal(\'modal-add-wallet\')"><i class="fa-solid fa-wallet"></i> Add Wallet</button>')}</td></tr>`;
+    document.getElementById('txn-table-body').innerHTML = `<tr><td colspan="7">${emptyStateHTML('fa-receipt', 'No transactions yet', 'Transactions connect financial accounts, assets, income, and transfers.', '<button class="btn-primary btn-sm" onclick="openTxnForm()"><i class="fa-solid fa-plus"></i> Add Transaction</button>')}</td></tr>`;
     return;
   }
   document.getElementById('txn-table-body').innerHTML = list.map(t => {
@@ -3573,7 +3573,7 @@ async function openTxnForm() {
   }
   if (!_wallets.length) {
     toast('Create a financial account before recording transactions','info');
-    openModal('modal-add-wallet');
+    showPage('wallets');
     return;
   }
   document.getElementById('txn-date').value = new Date().toISOString().split('T')[0];

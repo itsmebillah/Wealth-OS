@@ -143,6 +143,10 @@ test('frontend loads the canonical service and removes non-Asset creation types 
   assert.ok(app.includes("'dps', 'recurring_deposit', 'fixed_deposit', 'fdr', 'savings_certificate'"));
   assert.ok(app.includes('.filter(isAssetModuleCreationType)'));
   assert.ok(!app.includes("disabled ? ' disabled'"));
+  assert.ok(!app.includes("Add Asset</button><button class=\"btn-secondary btn-sm\" onclick=\"openModal(\\'modal-add-wallet\\')"));
+  assert.ok(!app.includes("Add Transaction</button><button class=\"btn-secondary btn-sm\" onclick=\"openModal(\\'modal-add-wallet\\')"));
+  assert.ok(app.includes("toast('Create a financial account before adding account-funded assets','info');\n    showPage('wallets');"));
+  assert.ok(app.includes("toast('Create a financial account before recording transactions','info');\n    showPage('wallets');"));
 });
 
 console.log('Financial Account foundation tests passed.');
