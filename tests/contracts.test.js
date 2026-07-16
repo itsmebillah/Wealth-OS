@@ -211,6 +211,20 @@ test('migration is additive, value-guarded, and contains no automation engine', 
   assert.ok(!migration.includes("status = 'planned' and due_date > p_closure_date"));
 });
 
+test('v1.1 products are native Contracts and confirmed deposits reuse Transactions', () => {
+  const migration = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '20260717000049_049_financial_products_engine.sql'), 'utf8').toLowerCase();
+  assert.ok(migration.includes('create or replace function public.create_financial_product'));
+  assert.ok(migration.includes('create or replace function public.record_dps_deposit'));
+  assert.ok(migration.includes('create table if not exists public.contract_deposit_events'));
+  assert.ok(migration.includes('create table if not exists public.contract_documents'));
+  assert.ok(migration.includes('add column if not exists contract_id uuid references public.contracts'));
+  assert.ok(migration.includes('v_user_id, v_type.id, null, v_account_id'));
+  assert.ok(migration.includes("'withdrawal'"));
+  assert.ok(!migration.includes('insert into public.assets'));
+  assert.ok(!migration.includes('create_asset_with_funding'));
+  assert.ok(!migration.includes('update public.assets'));
+});
+
 test('frontend loads Contract Engine before app and exposes only Sprint 2 actions', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'frontend', 'index.html'), 'utf8');
   const serviceIndex = html.indexOf('js/contracts.service.js');
