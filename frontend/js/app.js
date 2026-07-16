@@ -2358,9 +2358,6 @@ function renderTransactions(list) {
     }, 80);
   }
 }
-document.getElementById('txn-type') && document.getElementById('txn-type').addEventListener('change', function() {
-  document.getElementById('txn-to-wallet-group').style.display = this.value === 'Transfer' ? 'block' : 'none';
-});
 /* WALLETS PAGE */
 let _goalsData = [];
 function renderGoalsPage() {

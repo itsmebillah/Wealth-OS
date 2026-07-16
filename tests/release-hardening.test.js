@@ -71,4 +71,16 @@ test('Apps Script is a signed-in redirect bridge with one entry point', () => {
   assert(!/profit\s*=|roi\s*=|netWorth\s*=|SpreadsheetApp|doPost\s*\(/.test(code));
 });
 
+test('canonical CRUD dialogs have unique DOM ownership and one transaction mode handler', () => {
+  const html = read('frontend/index.html');
+  const app = read('frontend/js/app.js');
+  const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]);
+  assert.strictEqual(new Set(ids).size, ids.length, 'frontend IDs must be unique');
+  assert.strictEqual(
+    (app.match(/getElementById\('txn-type'\)\.addEventListener\('change'/g) || []).length,
+    1,
+    'transaction type must have one canonical change handler'
+  );
+});
+
 console.log('Release Hardening tests passed.');
