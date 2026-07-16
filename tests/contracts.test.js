@@ -59,6 +59,49 @@ test('calculates deterministic month-end maturity dates', () => {
   assert.strictEqual(contracts.calculateMaturityDate('2026-01-15', 12), '2027-01-15');
 });
 
+test('calculates a deterministic DPS schedule and banking progress', () => {
+  const projection = contracts.calculateDpsProjection({
+    monthlyDepositAmount: 1000,
+    depositDay: 31,
+    startDate: '2026-01-31',
+    tenure: 1,
+    tenureUnit: 'years',
+    expectedInterestRate: 8,
+    interestType: 'compound',
+    compoundingFrequency: 'monthly',
+    taxRate: 10,
+    exciseDuty: 50,
+    processingFee: 25,
+    depositMode: 'automatic'
+  }, '2026-03-31');
+  assert.strictEqual(projection.valid, true);
+  assert.strictEqual(projection.tenureMonths, 12);
+  assert.strictEqual(projection.maturityDate, '2027-01-31');
+  assert.strictEqual(projection.schedule.length, 12);
+  assert.strictEqual(projection.schedule[1].dueDate, '2026-02-28');
+  assert.strictEqual(projection.completedDeposits, 3);
+  assert.strictEqual(projection.remainingDeposits, 9);
+  assert.ok(projection.expectedMaturityAmount > projection.totalDeposited);
+});
+
+test('calculates FDR accrued value, maturity value, progress, and ROI', () => {
+  const projection = contracts.calculateFdrProjection({
+    principal: 100000,
+    startDate: '2026-01-01',
+    maturityDate: '2027-01-01',
+    interestRate: 10,
+    interestType: 'simple',
+    taxRate: 10,
+    exciseDuty: 500,
+    processingFee: 0
+  }, '2026-07-02');
+  assert.strictEqual(projection.valid, true);
+  assert.strictEqual(projection.daysRemaining, 183);
+  assert.strictEqual(projection.expectedMaturityValue, 108500);
+  assert.strictEqual(projection.projectedROI, 8.5);
+  assert.ok(projection.currentValue > 104000 && projection.currentValue < 105000);
+});
+
 test('validates a complete DPS without inventing maturity from the rate', () => {
   const result = contracts.validateContractPayload(validDps(), { isEdit: false });
   assert.strictEqual(result.valid, true, result.errors.join('; '));

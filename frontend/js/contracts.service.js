@@ -36,6 +36,10 @@
     return Number.isFinite(number) ? number : null;
   }
 
+  function roundMoney(value) {
+    return Math.round((Number(value || 0) + Number.EPSILON) * 100) / 100;
+  }
+
   function moneyIsValid(value, allowZero) {
     var number = normalizeNumber(value);
     if (number == null || Math.abs(Math.round(number * 100) - number * 100) > 1e-8) return false;
@@ -148,6 +152,118 @@
     var lastDay = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
     date.setUTCDate(Math.min(originalDay, lastDay));
     return date.toISOString().slice(0, 10);
+  }
+
+  function normalizeTenure(value, unit) {
+    var tenure = Number(value);
+    if (!Number.isInteger(tenure) || tenure < 1) return null;
+    return String(unit || "months").toLowerCase() === "years" ? tenure * 12 : tenure;
+  }
+
+  function dateAtDepositDay(startDate, monthOffset, depositDay) {
+    var parts = String(startDate || "").split("-").map(Number);
+    if (parts.length !== 3 || parts.some(function (part) { return !Number.isFinite(part); })) return "";
+    var month = new Date(Date.UTC(parts[0], parts[1] - 1 + Number(monthOffset || 0), 1));
+    var lastDay = new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + 1, 0)).getUTCDate();
+    month.setUTCDate(Math.min(Math.max(Number(depositDay || parts[2]), 1), lastDay));
+    return month.toISOString().slice(0, 10);
+  }
+
+  function periodicRate(annualRate, frequency) {
+    var periods = { daily: 365, monthly: 12, quarterly: 4, half_yearly: 2, yearly: 1 };
+    var count = periods[String(frequency || "monthly").toLowerCase()] || 12;
+    return { count: count, rate: Number(annualRate || 0) / 100 / count };
+  }
+
+  function calculateDpsProjection(input, asOfDate) {
+    var source = input || {};
+    var tenureMonths = normalizeTenure(source.tenure, source.tenureUnit);
+    var monthlyDeposit = Number(source.monthlyDepositAmount || 0);
+    var depositDay = Number(source.depositDay || 1);
+    var startDate = normalizeText(source.startDate);
+    if (!tenureMonths || tenureMonths > 1200 || monthlyDeposit <= 0 || depositDay < 1 || depositDay > 31 || !/^\d{4}-\d{2}-\d{2}$/.test(startDate)) {
+      return { valid: false, error: "Valid DPS amount, deposit day, start date, and tenure are required." };
+    }
+    var annualRate = Math.max(0, Number(source.expectedInterestRate || 0));
+    var interestType = String(source.interestType || "compound").toLowerCase();
+    var frequency = periodicRate(annualRate, source.compoundingFrequency);
+    var monthlyRate = interestType === "simple" ? annualRate / 100 / 12 : Math.pow(1 + frequency.rate, frequency.count / 12) - 1;
+    var today = String(asOfDate || new Date().toISOString().slice(0, 10));
+    var balance = 0;
+    var totalInterest = 0;
+    var completed = 0;
+    var schedule = [];
+    for (var index = 0; index < tenureMonths; index += 1) {
+      var dueDate = dateAtDepositDay(startDate, index, depositDay);
+      var deposit = monthlyDeposit;
+      var interest = interestType === "simple"
+        ? monthlyDeposit * annualRate / 100 * ((tenureMonths - index) / 12)
+        : (balance + deposit) * monthlyRate;
+      balance += deposit + interest;
+      totalInterest += interest;
+      var paid = dueDate <= today && String(source.depositMode || "automatic").toLowerCase() === "automatic";
+      if (paid) completed += 1;
+      schedule.push({
+        sequence: index + 1,
+        dueDate: dueDate,
+        deposit: roundMoney(deposit),
+        interest: roundMoney(interest),
+        runningBalance: roundMoney(balance),
+        status: paid ? "paid" : (dueDate < today ? "missed" : "pending")
+      });
+    }
+    var tax = totalInterest * Math.max(0, Number(source.taxRate || 0)) / 100;
+    var deductions = tax + Math.max(0, Number(source.exciseDuty || 0)) + Math.max(0, Number(source.processingFee || 0));
+    var expectedProfit = Math.max(0, totalInterest - deductions);
+    var maturityDate = calculateMaturityDate(startDate, tenureMonths);
+    var next = schedule.find(function (entry) { return entry.status === "pending"; }) || null;
+    return {
+      valid: true,
+      tenureMonths: tenureMonths,
+      maturityDate: maturityDate,
+      nextDepositDate: next ? next.dueDate : "",
+      completedDeposits: completed,
+      remainingDeposits: tenureMonths - completed,
+      progressPercent: roundMoney(completed / tenureMonths * 100),
+      totalDeposited: roundMoney(monthlyDeposit * tenureMonths),
+      expectedProfit: roundMoney(expectedProfit),
+      expectedMaturityAmount: roundMoney(monthlyDeposit * tenureMonths + expectedProfit),
+      schedule: schedule
+    };
+  }
+
+  function calculateFdrProjection(input, asOfDate) {
+    var source = input || {};
+    var principal = Number(source.principal || 0);
+    var startDate = normalizeText(source.startDate);
+    var maturityDate = normalizeText(source.maturityDate);
+    var annualRate = Math.max(0, Number(source.interestRate || 0));
+    if (principal <= 0 || !/^\d{4}-\d{2}-\d{2}$/.test(startDate) || !/^\d{4}-\d{2}-\d{2}$/.test(maturityDate) || maturityDate < startDate) {
+      return { valid: false, error: "Valid FDR principal, start date, and maturity date are required." };
+    }
+    var start = new Date(startDate + "T00:00:00Z");
+    var maturity = new Date(maturityDate + "T00:00:00Z");
+    var asOf = new Date(String(asOfDate || new Date().toISOString().slice(0, 10)) + "T00:00:00Z");
+    var totalDays = Math.max(1, Math.round((maturity - start) / 86400000));
+    var elapsedDays = Math.max(0, Math.min(totalDays, Math.round((asOf - start) / 86400000)));
+    var frequency = periodicRate(annualRate, source.compoundingFrequency || source.interestFrequency);
+    var years = totalDays / 365;
+    var grossInterest = String(source.interestType || "compound").toLowerCase() === "simple"
+      ? principal * annualRate / 100 * years
+      : principal * (Math.pow(1 + frequency.rate, frequency.count * years) - 1);
+    var tax = grossInterest * Math.max(0, Number(source.taxRate || 0)) / 100;
+    var netInterest = Math.max(0, grossInterest - tax - Math.max(0, Number(source.exciseDuty || 0)) - Math.max(0, Number(source.processingFee || 0)));
+    var accruedInterest = netInterest * elapsedDays / totalDays;
+    return {
+      valid: true,
+      currentValue: roundMoney(principal + accruedInterest),
+      accruedInterest: roundMoney(accruedInterest),
+      expectedMaturityValue: roundMoney(principal + netInterest),
+      expectedProfit: roundMoney(netInterest),
+      daysRemaining: Math.max(0, totalDays - elapsedDays),
+      progressPercent: roundMoney(elapsedDays / totalDays * 100),
+      projectedROI: roundMoney(netInterest / principal * 100)
+    };
   }
 
   function ensureRuntime() {
@@ -265,6 +381,9 @@
     validateContractPayload: validateContractPayload,
     validateClosurePayload: validateClosurePayload,
     calculateMaturityDate: calculateMaturityDate,
+    normalizeTenure: normalizeTenure,
+    calculateDpsProjection: calculateDpsProjection,
+    calculateFdrProjection: calculateFdrProjection,
     mapProjection: mapProjection,
     getContracts: getContracts,
     getContractDetail: getContractDetail,
