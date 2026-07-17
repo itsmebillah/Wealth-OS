@@ -114,4 +114,20 @@ test('Financial Products insights are read-only, canonical, and cover every requ
   assert.ok(html.indexOf('financial-products.analytics.service.js')<html.indexOf('js/app.js'));
 });
 
+test('Phase 2A maps every canonical Financial Products Dashboard metric',()=>{
+  const model=productAnalytics.mapDashboardMetrics({asOfDate:'2026-07-17',totalDpsValue:'120000',totalFdrValue:'250000',totalMonthlyCommitment:'10000',currentProjectedValue:'400000',currentActualValue:'385000',totalExpectedProfit:'30000',upcomingDeposit:{contract_id:'d1',name:'DPS',due_date:'2026-08-01',planned_amount:'5000'},upcomingMaturity:{contract_id:'f1',name:'FDR',maturity_date:'2027-01-01',amount:'275000'},depositProgress:'92.5',maturityProgress:'48.25',remainingDepositCount:9,remainingDays:168,todaysDueDeposits:{count:2,amount:'10000'},missedDeposits:1,depositHealthScore:'95'});
+  assert.equal(model.totalDpsValue,120000);assert.equal(model.currentActualValue,385000);assert.equal(model.upcomingDeposit.amount,5000);
+  assert.equal(model.maturityProgress,48.25);assert.equal(model.todaysDueDeposits.count,2);assert.equal(model.depositHealthScore,95);
+});
+
+test('Phase 2A Dashboard uses one read-only canonical RPC and exposes all fifteen widgets',()=>{
+  const sql=fs.readFileSync(path.join(__dirname,'..','supabase','migrations','20260717000055_055_financial_products_dashboard_phase_2a.sql'),'utf8').toLowerCase();
+  ['totaldpsvalue','totalfdrvalue','totalmonthlycommitment','currentprojectedvalue','currentactualvalue','totalexpectedprofit','upcomingdeposit','upcomingmaturity','depositprogress','maturityprogress','remainingdepositcount','remainingdays','todaysduedeposits','misseddeposits','deposithealthscore'].forEach(value=>assert.ok(sql.includes(value),value));
+  ['insert into','update public.','delete from'].forEach(value=>assert.ok(!sql.includes(value),value));
+  assert.ok(sql.includes('current_financial_product_projection'));assert.ok(sql.includes('financial_product_snapshot'));assert.ok(sql.includes('contract_schedule_entries'));
+  const app=fs.readFileSync(path.join(__dirname,'..','frontend','js','app.js'),'utf8');
+  ['Total DPS Value','Total FDR Value','Total Monthly Commitment','Current Projected Value','Current Actual Value','Total Expected Profit','Upcoming Deposit','Upcoming Maturity','Deposit Progress','Maturity Progress','Remaining Deposit Count','Remaining Days',"Today's Due Deposits",'Missed Deposits','Deposit Health Score'].forEach(label=>assert.ok(app.includes(label),label));
+  assert.ok(app.includes('getDashboardMetrics()'));
+});
+
 console.log('Analytics and Reporting Engine tests passed.');
