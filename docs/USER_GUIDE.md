@@ -1,6 +1,6 @@
 # Wealth OS User Guide
 
-> **Version:** v1.2.0
+> **Version:** v1.2.1
 > **Last Updated:** 2026-07-17  
 > **Status:** Current
 
@@ -12,6 +12,7 @@ Sign in, create Financial Accounts for cash locations, then record assets, inves
 
 - **Assets:** Non-investment holdings such as real estate, business, and livestock.
 - **Investments:** Select a Stock, Mutual Fund, ETF, or Gold asset; enter buy/sell facts only. Wealth OS derives trade totals, quantity, cost basis, weighted average, value, realized/unrealized return, ROI, day gain, and allocation. Update only price per share, and review all events in Position History.
+- **Valuations:** Enter current price per share/unit for securities, price per gram for Gold, or coin price for Crypto. Wealth OS derives total value from canonical quantity. Land, Rental Property, Real Estate, and Business accept direct estimates because they do not use measurable holding quantity.
 - **Financial Accounts:** Cash, savings, MFS, and broker cash locations.
 - **Contracts:** DPS/FDR creation, deposits, attachments, history, archive, and closure.
 - **Transactions:** Income, expenses, transfers, purchases, sales, and confirmed funding.

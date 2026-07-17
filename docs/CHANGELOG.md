@@ -7,11 +7,46 @@
 
 ## Table of Contents
 
+- [v1.2.1 — 2026-07-17](#v121--2026-07-17)
 - [v1.2.0 — 2026-07-17](#v120--2026-07-17)
 - [v1.1.1 — 2026-07-17](#v111--2026-07-17)
 - [2026-07-15](#2026-07-15)
 - [Earlier Phases](#earlier-phases)
 - [Breaking and Compatibility Notes](#breaking-and-compatibility-notes)
+
+## v1.2.1 — 2026-07-17
+
+**Summary:** Replaced generic asset valuation totals with asset-type-aware real-world inputs and backend-derived totals.
+
+### Features
+
+- Per-share/unit pricing for securities, per-gram Gold pricing, per-coin Crypto pricing, and direct Land/Property/Business estimates.
+- Valuation evidence records the submitted unit price and canonical quantity.
+
+### Bug Fixes
+
+- Quantity-based assets no longer accept manually entered total market value.
+- Authenticated clients cannot call the legacy direct-total valuation RPC.
+
+### Database Changes
+
+Migration `20260717000061` adds valuation input evidence and canonical context, calculation, and persistence RPCs.
+
+### Breaking Changes
+
+Authenticated callers must replace `record_asset_valuation(jsonb)` with `record_asset_type_aware_valuation(jsonb)`. Service-role compatibility is preserved.
+
+### Migration Notes
+
+Apply migration 061 through the linked Supabase CLI and run `supabase/061_asset_type_aware_valuation_verification.sql`.
+
+### Known Limitations
+
+Market prices remain manually sourced; live market feeds are planned.
+
+### Future Work
+
+Connect governed market-data providers without changing the canonical quantity-derived valuation contract.
 
 ## v1.2.0 — 2026-07-17
 

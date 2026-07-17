@@ -29,6 +29,12 @@ Every completed item must be moved from Planned or In Progress to Completed and 
 | Improve mobile UX | 🟡 In Progress | Responsive navigation/layout exists, but the complete module-by-module mobile acceptance audit is not recorded. |
 | Backend is the single source of financial calculations | 🟡 In Progress | Canonical RPC/service boundaries cover major engines; repository-wide elimination of browser financial formulas is not complete. |
 
+### Completed UX Capabilities
+
+| Feature | Status | Evidence / release |
+|---|---|---|
+| Asset-type-aware valuation inputs | ✅ Completed | Quantity assets accept unit price only; direct totals are limited to non-quantity assets. Release [v1.2.1](CHANGELOG.md#v121--2026-07-17) · commit `8246b38` · migration `20260717000061`. |
+
 ### Module Scope
 
 | Module | Status | Evidence / remaining boundary |
@@ -140,11 +146,11 @@ Every completed item must be moved from Planned or In Progress to Completed and 
 
 ## Current Audit Summary
 
-- **Completed named features:** 5 of 44.
-- **Partially completed named features:** 13 of 44.
-- **Planned/missing named features:** 26 of 44.
-- **Estimated completion:** **26%**, counting completed items as 1 and partial items as 0.5. Module-scope rows and engineering backlog extensions are reported separately to avoid double-counting.
-- **Latest completed release evidence:** [v1.2.0 Investment Position Engine Upgrade](CHANGELOG.md#v120--2026-07-17).
+- **Completed named features:** 6 of 45.
+- **Partially completed named features:** 13 of 45.
+- **Planned/missing named features:** 26 of 45.
+- **Estimated completion:** **28%**, counting completed items as 1 and partial items as 0.5. Module-scope rows and engineering backlog extensions are reported separately to avoid double-counting.
+- **Latest completed release evidence:** [v1.2.1 Asset-aware Valuation UX](CHANGELOG.md#v121--2026-07-17).
 
 ## Audit Rules
 

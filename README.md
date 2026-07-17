@@ -1,6 +1,6 @@
 # Wealth OS
 
-**Current Release:** v1.2.0 · Investment Position Engine Upgrade · Build 2026.07.17 · Source baseline `bc7a216`
+**Current Release:** v1.2.1 · Asset-aware Valuation UX · Build 2026.07.17 · Source baseline `8246b38`
 
 > **Purpose:** Project entry point and operating overview  
 > **Last Updated:** 2026-07-17  

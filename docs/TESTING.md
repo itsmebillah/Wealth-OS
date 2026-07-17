@@ -20,6 +20,8 @@ Financial Products regression coverage asserts live DPS/FDR projections, confirm
 
 Investment regression coverage asserts simplified real-world trade inputs, backend-only cost-basis/performance calculations, oversell prevention, canonical RPC ownership, corporate-action extensibility, and position-summary mapping. Migration 060 is paired with `supabase/060_investment_position_engine_upgrade_verification.sql`.
 
+Valuation regression coverage asserts every asset-type label, unit-price versus direct-value validation, backend-only total calculation, canonical quantity use, removal of the generic Value field, legacy RPC revocation, and migration 061 verification.
+
 ## Database Verification
 
 Migration phases include `supabase/*_verification.sql`. Execute the file paired with each migration in the correct authenticated/admin context. Verification should cover object existence/signatures, constraints, indexes, RLS/policies/grants, source-to-output totals, orphan/drift audits, idempotency, and forbidden mutations. Verification SQL is release evidence, not a replacement for backups.

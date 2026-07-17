@@ -50,3 +50,5 @@ Services normalize snake_case database rows to UI models and keep calculations o
 Financial Products creation reuses the pure projection functions in `contracts.service.js` for live previews and final command payloads. The UI does not maintain a second formula implementation. Confirmed accounting still flows through Supabase RPCs and canonical Transactions.
 
 Investment trade facts flow from `investments.service.js` to canonical RPCs. Migration 060 keeps `execute_investment_buy` and `execute_investment_sell` as accounting owners, adds a note-preserving buy wrapper, and centralizes live previews plus portfolio/position summaries in PostgreSQL. The browser maps returned values and never derives cost basis, weighted average, realized/unrealized gain, ROI, day gain, or allocation.
+
+Migration 061 governs asset valuation inputs. PostgreSQL selects the asset-specific label and canonical position/holding quantity, calculates unit price × quantity, and persists input evidence plus total valuation. Direct totals are accepted only for non-quantity asset families; the browser never calculates or submits a quantity asset's total value.

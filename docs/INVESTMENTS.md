@@ -1,12 +1,12 @@
 # Investments
 
-> **Version:** v1.2.0  
+> **Version:** v1.2.1
 > **Last Updated:** 2026-07-17  
-> **Status:** Production migration 060 applied
+> **Status:** Production migrations through 061 applied
 
 ## Canonical workflow
 
-Investments owns Stock, Mutual Fund, ETF, and Gold positions. A buy records asset identity, date, quantity, price per share, broker fee, optional tax, and notes. A sell records asset, date, quantity, price per share, and broker fee. Market updates accept only price per share. The frontend does not accept or calculate average cost, total investment, market value, profit/loss, ROI, or gain percentage.
+Investments owns Stock, Mutual Fund, ETF, and Gold positions. A buy records asset identity, date, quantity, price per share, broker fee, optional tax, and notes. A sell records asset, date, quantity, price per share, and broker fee. Market updates accept only price per share. The frontend does not accept or calculate average cost, total investment, market value, profit/loss, ROI, or gain percentage. The Valuations page follows the same boundary: position-linked securities accept only current price per share/unit and derive total market value from canonical position quantity.
 
 `record_investment_buy` delegates accounting to `execute_investment_buy`; sells continue through `execute_investment_sell`; price updates continue through `update_position_market_price`. Canonical Transactions, lots, disposals, Wallet balances, and Asset compatibility projections are unchanged.
 

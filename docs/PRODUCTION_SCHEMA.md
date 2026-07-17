@@ -320,6 +320,8 @@ Migration 043 adds canonical `instrument_types`, `instruments`, `positions`, `po
 
 Migration 060 adds optional `investment_trades.notes` plus `record_investment_buy(jsonb)`, `preview_investment_trade(jsonb)`, and `investment_position_engine(uuid)`. The wrapper delegates posting to migration 043; the preview and summary read canonical positions, lots, valuations, trades, and corporate actions without replacing accounting logic.
 
+Migration 061 adds `valuations.input_mode`, `input_unit_price`, and `input_quantity`, plus asset-aware context, calculation, and persistence RPCs. Authenticated execution of legacy `record_asset_valuation(jsonb)` is revoked; service-role access remains for governed compatibility.
+
 Governed RPCs are `execute_investment_buy(jsonb)`, `execute_investment_sell(jsonb)`, and `update_position_market_price(uuid,numeric,date)`. `position_snapshot` and `position_lot_snapshot` are owner-scoped read models. The linked asset remains the only existing net-worth projection, while the profitability RPC consumes Position values for linked holdings and preserves the legacy formula for every other asset.
 
 - Local `001_core_schema.sql` contains a broader transaction check constraint than currently observed production values.
