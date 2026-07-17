@@ -3817,6 +3817,27 @@ function renderContracts() {
   target.innerHTML = _contractsData.map(renderContractCard).join('');
 }
 
+let _productBankingData=null;
+function bankingStatusBadge(status){return `<span class="banking-status ${escapeHTML(status)}">${escapeHTML(contractStatusLabel(status))}</span>`;}
+function bankingScheduleRow(item){return `<div class="banking-list-row"><div><strong>${escapeHTML(item.name)}</strong><span>${escapeHTML(item.dueDate)} · Installment ${item.sequence}</span></div><b>${fmtCurrency(item.amount)}</b>${bankingStatusBadge(item.status)}</div>`;}
+function setProductScheduleView(view){const monthly=view!=='yearly';document.getElementById('product-monthly-schedule').style.display=monthly?'':'none';document.getElementById('product-yearly-schedule').style.display=monthly?'none':'';document.getElementById('product-schedule-monthly-btn').classList.toggle('active',monthly);document.getElementById('product-schedule-yearly-btn').classList.toggle('active',!monthly);}
+function renderProductBankingExperience(data){
+  const s=data.summary;
+  const summaries=[['Products',s.productCount],['Current Value',fmtCurrency(s.currentValue)],['Expected Value',fmtCurrency(s.expectedValue)],['Monthly Commitment',fmtCurrency(s.monthlyCommitment)],['Due Today',s.dueToday],['Missed',s.missed],['Deposit Health',s.averageHealth.toFixed(1)+'%']];
+  document.getElementById('product-banking-summary').innerHTML=summaries.map(x=>`<div class="product-kpi"><span>${x[0]}</span><strong>${x[1]}</strong></div>`).join('');
+  document.getElementById('product-progress-circles').innerHTML=data.products.map(p=>`<article class="banking-progress-card"><div class="banking-progress-circle" style="--progress:${Math.max(0,Math.min(100,p.depositProgress))}"><span>${p.depositProgress.toFixed(0)}%</span></div><div><div class="contract-card-type">${escapeHTML(contractStatusLabel(p.productType))}</div><h4>${escapeHTML(p.name)}</h4><div class="banking-countdown"><strong>${p.daysRemaining}</strong> days remaining</div><div class="contract-form-note">${p.completedDeposits} paid · ${p.remainingDeposits} remaining · Maturity ${p.maturityProgress.toFixed(0)}%</div></div></article>`).join('')||'<div class="contract-form-note">No active products yet.</div>';
+  const timeline=data.upcomingDeposits.map(x=>({type:'deposit',date:x.dueDate,name:x.name,amount:x.amount,status:x.status})).concat(data.upcomingMaturities.map(x=>({type:'maturity',date:x.maturityDate,name:x.name,amount:Number(x.expectedValue||0),status:'pending'}))).sort((a,b)=>String(a.date).localeCompare(String(b.date))).slice(0,10);
+  document.getElementById('product-banking-timeline').innerHTML=timeline.map(x=>`<div class="banking-timeline-item"><i class="fa-solid ${x.type==='maturity'?'fa-flag-checkered':'fa-calendar-check'}"></i><div><strong>${escapeHTML(x.type==='maturity'?'Maturity':'Deposit')}</strong><span>${escapeHTML(x.name)} · ${escapeHTML(x.date)}</span></div><b>${fmtCurrency(x.amount)}</b></div>`).join('')||'<div class="contract-form-note">No upcoming timeline events.</div>';
+  const calendar=data.depositCalendar.slice().sort((a,b)=>String(a.dueDate).localeCompare(String(b.dueDate))).slice(0,18);
+  document.getElementById('product-deposit-calendar').innerHTML=`<div class="banking-status-legend">${['paid','pending','missed','late','skipped'].map(bankingStatusBadge).join('')}</div>`+(calendar.map(bankingScheduleRow).join('')||'<div class="contract-form-note">No deposit schedule.</div>');
+  document.getElementById('product-upcoming-deposits').innerHTML=data.upcomingDeposits.map(bankingScheduleRow).join('')||'<div class="contract-form-note">No upcoming deposits.</div>';
+  document.getElementById('product-upcoming-maturities').innerHTML=data.upcomingMaturities.map(x=>`<div class="banking-list-row"><div><strong>${escapeHTML(x.name||'Product')}</strong><span>${escapeHTML(x.maturityDate||'')} · ${Number(x.daysRemaining||0)} days</span></div><b>${fmtCurrency(Number(x.expectedValue||0))}</b></div>`).join('')||'<div class="contract-form-note">No upcoming maturities.</div>';
+  document.getElementById('product-monthly-schedule').innerHTML=data.monthlySchedule.map(x=>`<div class="banking-schedule-summary"><strong>${escapeHTML(String(x.period||'').slice(0,7))}</strong><span>${Number(x.entries||0)} entries · ${Number(x.paid||0)} paid · ${Number(x.pending||0)} pending · ${Number(x.missed||0)} missed</span><b>${fmtCurrency(Number(x.amount||0))}</b></div>`).join('')||'<div class="contract-form-note">No monthly schedule.</div>';
+  document.getElementById('product-yearly-schedule').innerHTML=data.yearlySchedule.map(x=>`<div class="banking-schedule-summary"><strong>${Number(x.year||0)}</strong><span>${Number(x.entries||0)} entries · ${Number(x.completed||0)} completed · ${Number(x.remaining||0)} remaining</span><b>${fmtCurrency(Number(x.amount||0))}</b></div>`).join('')||'<div class="contract-form-note">No yearly schedule.</div>';
+  document.getElementById('product-activity-feed').innerHTML=data.activityFeed.map(x=>`<div class="banking-activity"><i class="fa-solid fa-clock-rotate-left"></i><div><strong>${escapeHTML(x.title||contractStatusLabel(x.activityType))}</strong><span>${escapeHTML(x.productName||'Product')} · ${escapeHTML(new Date(x.effectiveAt).toLocaleString())}</span></div></div>`).join('')||'<div class="contract-form-note">No product activity yet.</div>';
+}
+async function loadProductBankingExperience(){try{if(!window.wealthProductBanking)return;_productBankingData=await window.wealthProductBanking.getExperience();renderProductBankingExperience(_productBankingData);}catch(error){document.getElementById('product-banking-summary').innerHTML=`<div class="contract-form-note">${escapeHTML(error.message||'Banking experience unavailable')}</div>`;}}
+
 async function loadContractsPage() {
   const target = document.getElementById('contracts-grid');
   target.innerHTML = `<div class="empty-state" style="grid-column:1/-1;"><i class="fa-solid fa-spinner fa-spin"></i>Loading contracts...</div>`;
@@ -3824,6 +3845,7 @@ async function loadContractsPage() {
     if (!window.wealthContracts) throw new Error('Contract service is unavailable');
     _contractsData = await window.wealthContracts.getContracts();
     renderContracts();
+    await loadProductBankingExperience();
   } catch (error) {
     target.innerHTML = emptyStateHTML('fa-circle-exclamation', 'Contracts unavailable', escapeHTML(error && error.message ? error.message : 'Failed to load contracts'), '', 'grid-column:1/-1;');
   }

@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 
 const contracts = require('../frontend/js/contracts.service.js');
+const banking = require('../frontend/js/financial-products.banking.service.js');
 
 function test(name, fn) {
   try {
@@ -321,6 +322,23 @@ test('frontend exposes current comparison, immutable history, events, and what-i
   assert.ok(service.includes('simulateProjectionWhatIf'));
   ['Expected Maturity','Current Projection','Actual Projection','Projection Accuracy','Deposit Health','Future Wealth Impact'].forEach(label => assert.ok(app.includes(label), label));
   assert.ok(html.includes('modal-product-what-if'));
+});
+
+test('maps canonical banking schedules without changing settlement status', () => {
+  const row=banking.mapSchedule({id:'s1',contract_id:'c1',name:'DPS',product_type:'dps',sequence_number:3,due_date:'2026-08-01',deposit_amount:'5000',settlement_status:'late',display_status:'late'});
+  assert.equal(row.amount,5000);assert.equal(row.canonicalStatus,'late');assert.equal(row.status,'late');assert.equal(row.sequence,3);
+  const model=banking.mapPayload({summary:{productCount:2,currentValue:'100000',averageHealth:'95'},products:[{contractId:'c1',name:'DPS',depositProgress:'50',maturityProgress:'25',daysRemaining:180}],depositCalendar:[{display_status:'pending'}],monthlySchedule:[{period:'2026-08-01'}],yearlySchedule:[{year:2026}],activityFeed:[{title:'Created'}]});
+  assert.equal(model.summary.currentValue,100000);assert.equal(model.products[0].daysRemaining,180);assert.equal(model.depositCalendar[0].status,'pending');
+});
+
+test('premium banking experience is read-only and includes timeline, calendars, schedules, progress, and all statuses', () => {
+  const sql=fs.readFileSync(path.join(__dirname,'..','supabase','migrations','20260717000057_057_financial_products_banking_experience.sql'),'utf8').toLowerCase();
+  ['depositcalendar','upcomingdeposits','upcomingmaturities','monthlyschedule','yearlyschedule','activityfeed','depositprogress','maturityprogress','daysremaining'].forEach(value=>assert.ok(sql.includes(value),value));
+  ['paid','pending','missed','late','skipped'].forEach(value=>assert.ok(sql.includes(`'${value}'`),value));
+  ['update public.','delete from','insert into'].forEach(value=>assert.ok(!sql.includes(value),value));
+  const html=fs.readFileSync(path.join(__dirname,'..','frontend','index.html'),'utf8');
+  ['Timeline','Deposit Calendar','Upcoming Deposits','Upcoming Maturities','Schedule','Activity Feed'].forEach(label=>assert.ok(html.includes(label),label));
+  assert.ok(html.includes('financial-products.banking.service.js'));
 });
 
 console.log('Contract Engine foundation tests passed.');

@@ -370,8 +370,16 @@
     </div>
   </div>
   <div class="contract-foundation-note">
-    Contract schedules are projections only. Sprint 2 does not execute installments, reminders, notifications, or cash settlement automatically.
+    Banking-grade schedules and lifecycle status from the canonical Financial Products engine.
   </div>
+  <section id="product-banking-experience">
+    <div id="product-banking-summary" class="product-kpi-grid"></div>
+    <div id="product-progress-circles" class="banking-progress-grid"></div>
+    <div class="dash-row"><div class="card-panel"><div class="panel-header"><span class="panel-title">Timeline</span></div><div id="product-banking-timeline"></div></div><div class="card-panel"><div class="panel-header"><span class="panel-title">Deposit Calendar</span></div><div id="product-deposit-calendar"></div></div></div>
+    <div class="dash-row"><div class="card-panel"><div class="panel-header"><span class="panel-title">Upcoming Deposits</span></div><div id="product-upcoming-deposits"></div></div><div class="card-panel"><div class="panel-header"><span class="panel-title">Upcoming Maturities</span></div><div id="product-upcoming-maturities"></div></div></div>
+    <div class="card-panel banking-schedule-panel"><div class="panel-header"><span class="panel-title">Schedule</span><div class="panel-filters"><button class="filter-btn active" id="product-schedule-monthly-btn" onclick="setProductScheduleView('monthly')">Monthly</button><button class="filter-btn" id="product-schedule-yearly-btn" onclick="setProductScheduleView('yearly')">Yearly</button></div></div><div id="product-monthly-schedule"></div><div id="product-yearly-schedule" style="display:none"></div></div>
+    <div class="card-panel" style="margin-bottom:20px"><div class="panel-header"><span class="panel-title">Activity Feed</span></div><div id="product-activity-feed"></div></div>
+  </section>
   <div id="contracts-grid" class="contracts-grid"></div>
 </div>
 
@@ -1566,6 +1574,7 @@
 <script src="js/financial-accounts.service.js"></script>
 <script src="js/contracts.service.js"></script>
 <script src="js/financial-products.analytics.service.js"></script>
+<script src="js/financial-products.banking.service.js"></script>
 <script src="js/investments.service.js"></script>
 <script src="js/valuations.service.js"></script>
 <script src="js/performance.service.js"></script>
