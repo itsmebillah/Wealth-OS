@@ -2,7 +2,7 @@
 
 > **Purpose:** Canonical checklist and single source of truth for all planned Wealth OS features
 > **Last Updated:** 2026-07-17  
-> **Audit Baseline:** Repository and production migrations through `20260717000060`
+> **Audit Baseline:** Repository and production migrations through `20260717065001`
 > **Related Documents:** [Changelog](CHANGELOG.md) · [Release Notes](RELEASE_NOTES.md) · [Known Issues](KNOWN_ISSUES.md)
 
 Every completed item must be moved from Planned or In Progress to Completed and record its release version, implementing commit hash, and migration version when applicable. Every roadmap audit must compare the current repository against this document. Repository evidence—not prior reports or intent—determines status.
@@ -34,6 +34,7 @@ Every completed item must be moved from Planned or In Progress to Completed and 
 | Feature | Status | Evidence / release |
 |---|---|---|
 | Asset-type-aware valuation inputs | ✅ Completed | Quantity assets accept unit price only; direct totals are limited to non-quantity assets. Release [v1.2.1](CHANGELOG.md#v121--2026-07-17) · commit `8246b38` · migration `20260717000061`. |
+| Smart brokerage valuation preview | ✅ Completed | Canonical quantity/cost basis drives value, average cost, invested amount, unrealized profit, ROI/gain, position value, and contribution. Release [v1.2.2](CHANGELOG.md#v122--2026-07-17) · commit `2c645f0` · migration `20260717065001`. |
 
 ### Module Scope
 
@@ -146,11 +147,11 @@ Every completed item must be moved from Planned or In Progress to Completed and 
 
 ## Current Audit Summary
 
-- **Completed named features:** 6 of 45.
-- **Partially completed named features:** 13 of 45.
-- **Planned/missing named features:** 26 of 45.
-- **Estimated completion:** **28%**, counting completed items as 1 and partial items as 0.5. Module-scope rows and engineering backlog extensions are reported separately to avoid double-counting.
-- **Latest completed release evidence:** [v1.2.1 Asset-aware Valuation UX](CHANGELOG.md#v121--2026-07-17).
+- **Completed named features:** 7 of 46.
+- **Partially completed named features:** 13 of 46.
+- **Planned/missing named features:** 26 of 46.
+- **Estimated completion:** **29%**, counting completed items as 1 and partial items as 0.5. Module-scope rows and engineering backlog extensions are reported separately to avoid double-counting.
+- **Latest completed release evidence:** [v1.2.2 Smart Valuation Engine](CHANGELOG.md#v122--2026-07-17).
 
 ## Audit Rules
 

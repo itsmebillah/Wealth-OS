@@ -52,3 +52,5 @@ Financial Products creation reuses the pure projection functions in `contracts.s
 Investment trade facts flow from `investments.service.js` to canonical RPCs. Migration 060 keeps `execute_investment_buy` and `execute_investment_sell` as accounting owners, adds a note-preserving buy wrapper, and centralizes live previews plus portfolio/position summaries in PostgreSQL. The browser maps returned values and never derives cost basis, weighted average, realized/unrealized gain, ROI, day gain, or allocation.
 
 Migration 061 governs asset valuation inputs. PostgreSQL selects the asset-specific label and canonical position/holding quantity, calculates unit price × quantity, and persists input evidence plus total valuation. Direct totals are accepted only for non-quantity asset families; the browser never calculates or submits a quantity asset's total value.
+
+Migration `20260717065001` extends that same calculator with canonical average cost, invested basis, unrealized profit, ROI/gain, current position value, and portfolio contribution. It adds no accounting path; the browser renders returned values only.

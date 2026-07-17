@@ -49,8 +49,8 @@ const SETTINGS_SECTIONS = [
 ];
 
 const APP_METADATA = Object.freeze({
-  appName: 'Wealth OS', version: 'v1.2.1', buildVersion: '2026.07.17', sourceCommit: '8246b38',
-  lastUpdated: '2026-07-17', releaseDate: '2026-07-17', releaseStatus: 'Stable', releaseName: 'Asset-aware Valuation UX',
+  appName: 'Wealth OS', version: 'v1.2.2', buildVersion: '2026.07.17', sourceCommit: '2c645f0',
+  lastUpdated: '2026-07-17', releaseDate: '2026-07-17', releaseStatus: 'Stable', releaseName: 'Smart Valuation Engine',
   architecture: 'Static modular SPA with canonical Supabase PostgreSQL engines, Auth, PostgREST, RPC, RLS, and Storage.',
   technologyStack: 'HTML, CSS, JavaScript, Supabase, PostgreSQL, Vercel, Font Awesome, Chart.js',
   developer: 'Md. Masum Billah', repository: 'https://github.com/itsmebillah/Wealth-OS',
@@ -60,9 +60,9 @@ const APP_METADATA = Object.freeze({
 });
 
 const RELEASE_NOTES = Object.freeze({
-  whatsNew: ['Asset-type-aware valuation inputs for securities, gold, crypto, property, land, and business assets.', 'Backend-derived total valuations from canonical position or holding quantity.'],
-  fixed: ['Removed the generic editable valuation total for quantity-based assets.', 'Authenticated clients can no longer bypass asset-aware valuation with the legacy total-value RPC.'],
-  improved: ['Valuation history preserves the entered unit price and canonical quantity.', 'Direct total estimates remain available only for assets without measurable quantity.'],
+  whatsNew: ['Live valuation previews show canonical quantity, current value, average cost, invested amount, unrealized profit, ROI, and portfolio contribution.', 'Mutual Funds use NAV per unit; bonds, future Sukuk units, and Gold ETFs use unit price.'],
+  fixed: ['Quantity-based valuation never asks for or trusts a caller-supplied total market value.'],
+  improved: ['Direct estimates are governed for Land, Rental Property, Business, Artwork, Collectibles, and Livestock.', 'The GP multi-lot brokerage example is protected by database and frontend regression checks.'],
   knownIssues: ['Automatic deposit execution and FDR renewal execution are not implemented.', 'Financial Product PDF and Excel exports remain planned.', 'Authenticated browser E2E automation is not configured.'],
   upcoming: ['Deposit automation and reconciliation.', 'FDR renewal workflow.', 'PDF/Excel statements and authenticated browser regression coverage.'],
   older: ['v1.2.0 — Brokerage-style Investment Position Engine Upgrade.', 'v1.1.1 — Simplified Financial Products creation and synchronized documentation.', 'v1.1 — Financial Products Engine, projection-versus-reality, premium CRUD, Dashboard, Analytics, banking UX, reports, and reminders.', 'v1.0 — Canonical accounts, contracts, investments, valuations, performance, portfolio, analytics, and release hardening.']
@@ -73,7 +73,7 @@ const HELP_MANUAL = {
     { key: 'getting-started', title: 'Getting Started', tags: ['start', 'setup', 'dashboard'], body: 'Start with wallets, then add assets and transactions. The dashboard summarizes net worth, cash, portfolio value, goals, alerts, and recent activity.' },
     { key: 'wallets', title: 'Financial Accounts', tags: ['account', 'wallet', 'cash', 'savings', 'bank', 'mfs', 'broker'], body: 'Financial Accounts represent cash locations such as savings, mobile financial service, cash, or broker accounts. Deposits increase cash, expenses reduce cash, and transfers move money between accounts without changing wealth except for fees.' },
     { key: 'assets', title: 'Assets', tags: ['asset', 'portfolio', 'investment', 'valuation'], body: 'Assets are holdings such as DPS, FDR, stocks, land, gold, livestock, or business investments. Current value drives portfolio value, while purchase value and activity drive profitability.' },
-    { key: 'valuations', title: 'Valuations', tags: ['valuation', 'price', 'gold', 'property', 'business'], body: 'Valuation input follows the asset type. Enter price per share/unit for securities, price per gram for Gold, or coin price for Crypto; Wealth OS multiplies by canonical quantity in the backend. Land, Rental Property, and Business assets accept direct estimates because they have no measurable holding quantity.' },
+    { key: 'valuations', title: 'Valuations', tags: ['valuation', 'price', 'nav', 'gold', 'bond', 'crypto', 'property', 'business'], body: 'Enter share price, Mutual Fund NAV, unit price, Gold price per gram, or Crypto coin price. The backend uses canonical quantity and cost basis to preview value, profit, ROI, gain, and portfolio contribution. Land, Rental Property, Business, Artwork, Collectibles, and Livestock use direct estimates.' },
     { key: 'investments', title: 'Investments', tags: ['stock', 'mutual fund', 'etf', 'gold', 'buy', 'sell', 'brokerage'], body: 'Choose an asset and enter trade date, quantity, price per share, broker fee, optional buy tax, and notes. Wealth OS calculates trade value, weighted average cost, cost basis, position value, gains, return, ROI, day gain, and portfolio contribution in the backend. Update only the current price per share; sells cannot exceed available quantity.' },
     { key: 'contracts', title: 'Contracts', tags: ['contract', 'dps', 'fdr', 'closure'], body: 'Contracts govern DPS and Fixed Deposit lifecycle records. Create, edit governed terms, record deposits, archive, attach documents, review history, and close products from the Contracts page.' },
     { key: 'transactions', title: 'Transactions', tags: ['transaction', 'income', 'expense', 'transfer'], body: 'Transactions connect wallets and assets. Use deposits for new cash, expenses for spending, asset purchases and sales for investments, and transfers for moving cash between wallets.' },

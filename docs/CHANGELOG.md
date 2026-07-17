@@ -7,12 +7,48 @@
 
 ## Table of Contents
 
+- [v1.2.2 — 2026-07-17](#v122--2026-07-17)
 - [v1.2.1 — 2026-07-17](#v121--2026-07-17)
 - [v1.2.0 — 2026-07-17](#v120--2026-07-17)
 - [v1.1.1 — 2026-07-17](#v111--2026-07-17)
 - [2026-07-15](#2026-07-15)
 - [Earlier Phases](#earlier-phases)
 - [Breaking and Compatibility Notes](#breaking-and-compatibility-notes)
+
+## v1.2.2 — 2026-07-17
+
+**Summary:** Completed brokerage-grade smart valuation previews without changing canonical accounting.
+
+### Features
+
+- Dynamic share, NAV, unit, gram, coin, and direct-estimate labels.
+- Backend previews for current value, average cost, invested amount, unrealized profit, ROI/gain, current position value, and portfolio contribution.
+- Future-compatible classification for Gold ETF, bond units, and Sukuk units without creating those planned products.
+
+### Bug Fixes
+
+- Mutual Funds now request NAV per unit instead of a generic price.
+- Quantity assets never accept a caller-supplied total market value.
+
+### Database Changes
+
+Migration `20260717065001` extends the existing valuation context and calculator RPCs. No accounting tables or rules are changed.
+
+### Breaking Changes
+
+None. Existing asset-aware RPC signatures remain compatible.
+
+### Migration Notes
+
+Apply through the linked Supabase CLI and run `supabase/062_smart_valuation_engine_verification.sql`.
+
+### Known Limitations
+
+Market prices remain manually sourced. Sukuk and Gold ETF product creation remains planned.
+
+### Future Work
+
+Connect governed market-data providers and implement planned product types through their canonical modules.
 
 ## v1.2.1 — 2026-07-17
 
