@@ -46,3 +46,5 @@ The browser authenticates with Supabase. `current_app_user_id()` maps `auth.uid(
 ## Services and Caching
 
 Services normalize snake_case database rows to UI models and keep calculations out of rendering code. In-memory lists are held during a session; browser local storage is used for preferences/achievement history and the service worker caches static assets. There is no repository evidence of Redis, CDN data caching, or offline mutation synchronization; these are **Not Yet Implemented**.
+
+Financial Products creation reuses the pure projection functions in `contracts.service.js` for live previews and final command payloads. The UI does not maintain a second formula implementation. Confirmed accounting still flows through Supabase RPCs and canonical Transactions.

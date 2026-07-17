@@ -43,20 +43,50 @@ const SETTINGS_SECTIONS = [
   { key: 'backup', title: 'Backup & Restore', icon: 'fa-box-archive', copy: 'Create backups, review history, configure auto backup, and prepare restore.' },
   { key: 'notifications', title: 'Notifications', icon: 'fa-bell', copy: 'Future notification preferences and alert controls.' },
   { key: 'manual', title: 'User Manual', icon: 'fa-book-open', copy: 'Bangla and English guidance with manual search.' },
+  { key: 'release-notes', title: 'Release Notes', icon: 'fa-rocket', copy: 'Current release, improvements, known issues, and release history.' },
   { key: 'about', title: 'About', icon: 'fa-circle-info', copy: 'Version, release details, developer contact, privacy, and terms.' },
   { key: 'appearance', title: 'Appearance', icon: 'fa-palette', copy: 'Light, dark, or system theme preference.' }
 ];
+
+const APP_METADATA = Object.freeze({
+  appName: 'Wealth OS', version: 'v1.1.1', buildVersion: '2026.07.17', sourceCommit: 'cae7c01',
+  lastUpdated: '2026-07-17', releaseDate: '2026-07-17', releaseStatus: 'Stable', releaseName: 'Financial Products UX',
+  architecture: 'Static modular SPA with canonical Supabase PostgreSQL engines, Auth, PostgREST, RPC, RLS, and Storage.',
+  technologyStack: 'HTML, CSS, JavaScript, Supabase, PostgreSQL, Vercel, Font Awesome, Chart.js',
+  developer: 'Md. Masum Billah', repository: 'https://github.com/itsmebillah/Wealth-OS',
+  github: 'https://github.com/itsmebillah', portfolio: 'https://itsmebillah.github.io',
+  license: 'Proprietary — no repository license has been granted.',
+  acknowledgements: 'Supabase, PostgreSQL, Vercel, Font Awesome, Chart.js, and the open-source web platform.'
+});
+
+const RELEASE_NOTES = Object.freeze({
+  whatsNew: ['Simplified DPS and FDR creation with Basic Information and collapsible Advanced Settings.', 'Live canonical projections for maturity, profit, deposits, remaining tenure, and monthly schedules.'],
+  fixed: ['Removed manual entry for derived maturity and profit values.', 'DPS remaining deposits now follow confirmed deposited value instead of optimistic automatic-payment assumptions.'],
+  improved: ['FDR projection now exposes a monthly schedule.', 'Creation and submission use identical projection settings.'],
+  knownIssues: ['Automatic deposit execution and FDR renewal execution are not implemented.', 'Financial Product PDF and Excel exports remain planned.', 'Authenticated browser E2E automation is not configured.'],
+  upcoming: ['Deposit automation and reconciliation.', 'FDR renewal workflow.', 'PDF/Excel statements and authenticated browser regression coverage.'],
+  older: ['v1.1 — Financial Products Engine, projection-versus-reality, premium CRUD, Dashboard, Analytics, banking UX, reports, and reminders.', 'v1.0 — Canonical accounts, contracts, investments, valuations, performance, portfolio, analytics, and release hardening.']
+});
 
 const HELP_MANUAL = {
   en: [
     { key: 'getting-started', title: 'Getting Started', tags: ['start', 'setup', 'dashboard'], body: 'Start with wallets, then add assets and transactions. The dashboard summarizes net worth, cash, portfolio value, goals, alerts, and recent activity.' },
     { key: 'wallets', title: 'Financial Accounts', tags: ['account', 'wallet', 'cash', 'savings', 'bank', 'mfs', 'broker'], body: 'Financial Accounts represent cash locations such as savings, mobile financial service, cash, or broker accounts. Deposits increase cash, expenses reduce cash, and transfers move money between accounts without changing wealth except for fees.' },
     { key: 'assets', title: 'Assets', tags: ['asset', 'portfolio', 'investment', 'valuation'], body: 'Assets are holdings such as DPS, FDR, stocks, land, gold, livestock, or business investments. Current value drives portfolio value, while purchase value and activity drive profitability.' },
+    { key: 'investments', title: 'Investments', tags: ['stock', 'mutual fund', 'etf', 'gold', 'buy', 'sell'], body: 'Use Investments for Stock, Mutual Fund, ETF, and Gold positions. Buys, sells, lots, cost basis, and market prices remain transaction-led and separate from Financial Products.' },
+    { key: 'contracts', title: 'Contracts', tags: ['contract', 'dps', 'fdr', 'closure'], body: 'Contracts govern DPS and Fixed Deposit lifecycle records. Create, edit governed terms, record deposits, archive, attach documents, review history, and close products from the Contracts page.' },
     { key: 'transactions', title: 'Transactions', tags: ['transaction', 'income', 'expense', 'transfer'], body: 'Transactions connect wallets and assets. Use deposits for new cash, expenses for spending, asset purchases and sales for investments, and transfers for moving cash between wallets.' },
     { key: 'budgets', title: 'Budgets', tags: ['budget', 'actual', 'remaining', 'warning'], body: 'Budgets track planned vs actual spending by overall, category, asset type, or wallet. Healthy, warning, and exceeded states are based on utilization.' },
     { key: 'recurring', title: 'Recurring Rules', tags: ['recurring', 'automation', 'dps', 'rent'], body: 'Recurring rules define repeating income, expense, transfer, DPS, feed cost, rent, maintenance, brokerage, and generic workflows. Use Run Once for manual execution before scheduled automation is enabled.' },
     { key: 'forecasts', title: 'Forecasts', tags: ['forecast', 'cash flow', 'goal', 'net worth'], body: 'Forecasts estimate future cash, savings, goals, and net worth from transactions, budgets, recurring rules, wallets, assets, and goals. Forecasts are planning tools, not guarantees.' },
     { key: 'reports', title: 'Reports', tags: ['report', 'monthly', 'profitability'], body: 'Reports summarize monthly income, expenses, profit, goal progress, custody exposure, and asset activity using existing Wealth OS data.' },
+    { key: 'dashboard', title: 'Dashboard', tags: ['dashboard', 'summary', 'health', 'upcoming'], body: 'Dashboard cards summarize current and projected wealth, Financial Product values, commitments, upcoming events, progress, and deposit health from canonical read engines.' },
+    { key: 'analytics', title: 'Analytics', tags: ['analytics', 'roi', 'trend', 'allocation'], body: 'Analytics compares expected and actual results, institutions, deposit trends, allocation, ROI, wealth contribution, maturity, interest, and cash commitments.' },
+    { key: 'financial-products', title: 'Financial Products', tags: ['dps', 'fdr', 'projection', 'schedule', 'maturity'], body: 'Enter Basic Information for DPS or FDR and Wealth OS calculates total deposit, expected profit, maturity amount/date, remaining deposits/days, and the monthly schedule live. Advanced Settings contains optional tax, fees, schedule, and institution details.' },
+    { key: 'settings', title: 'Settings', tags: ['settings', 'profile', 'features', 'about', 'release notes'], body: 'Settings manages profile, security, feature visibility, backups, notification preferences, appearance, the searchable User Manual, About metadata, and Release Notes.' },
+    { key: 'faq', title: 'Frequently Asked Questions', tags: ['faq', 'help'], body: 'Why can’t I type maturity value? It is derived by the canonical projection engine. Are forecasts guaranteed? No. Where should I create DPS/FDR? Financial Products only. Where should I create stocks? Investments only.' },
+    { key: 'tips', title: 'Tips', tags: ['tips', 'best practice'], body: 'Record deposits when confirmed, keep institution details in Advanced Settings, review projection-versus-reality regularly, export backups before account lifecycle actions, and never count transfers as income.' },
+    { key: 'troubleshooting', title: 'Troubleshooting', tags: ['troubleshoot', 'error', 'loading', 'search'], body: 'Refresh once, confirm your session and connection, inspect validation messages, and retry only safe reads. If data is missing, check the correct canonical module and filters. Use manual search to find terms; report persistent console or network failures with reproduction steps.' },
     { key: 'backup-restore', title: 'Backup & Restore', tags: ['backup', 'export', 'csv', 'restore'], body: 'Use Full Backup JSON before risky account actions. CSV exports are available for transactions, assets, wallets, budgets, and recurring rules. Restore is prepared as a future feature.' },
     { key: 'security', title: 'Security', tags: ['security', 'password', 'delete', 'recovery'], body: 'Security tools include password recovery, change password, logout, and protected account deletion. Account deletion requires password confirmation, DELETE confirmation, and a final warning confirmation.' },
     { key: 'account-management', title: 'Account Management', tags: ['account', 'profile', 'settings', 'delete'], body: 'Manage profile details from the header avatar. Manage app preferences, feature toggles, backup, privacy, and account lifecycle from Settings.' }
@@ -78,28 +108,20 @@ const HELP_MANUAL = {
 
 const ABOUT_CENTER = {
   en: {
-    appName: 'Wealth OS',
-    version: 'Phase 27.0',
-    releaseDate: 'June 19, 2026',
-    developer: 'Md. Masum Billah',
+    ...APP_METADATA,
     email: 'itsmbillah@gmail.com',
     phone: '01915966721',
-    website: 'Coming Soon',
-    github: 'Coming Soon',
-    changelog: ['Added Help & About Center.', 'Added bilingual user manual.', 'Added manual search and documentation registry.'],
+    website: APP_METADATA.portfolio,
+    changelog: RELEASE_NOTES.whatsNew,
     privacy: 'Wealth OS stores your financial records in your Supabase project. Export your data before deleting your account. Account deletion removes user-owned data and keeps only an anonymous deletion audit hash when enabled.',
     terms: 'Use Wealth OS as a personal finance and wealth tracking tool. Forecasts and reports are informational and should not be treated as financial advice.',
     updates: 'Manual content is stored in a structured in-app registry so future manual or automated documentation updates can be added without redesigning the Help Center.'
   },
   bn: {
-    appName: 'Wealth OS',
-    version: 'Phase 27.0',
-    developer: 'Md. Masum Billah',
+    ...APP_METADATA,
     email: 'itsmbillah@gmail.com',
     phone: '01915966721',
-    website: 'Coming Soon',
-    github: 'Coming Soon',
-    releaseDate: '১৯ জুন ২০২৬',
+    website: APP_METADATA.portfolio,
     changelog: ['Help & About Center যোগ করা হয়েছে।', 'দুই ভাষার user manual যোগ করা হয়েছে।', 'Manual search এবং documentation registry যোগ করা হয়েছে।'],
     privacy: 'Wealth OS আপনার Supabase project-এ financial records সংরক্ষণ করে। Account delete করার আগে data export করুন। Account deletion user-owned data মুছে দেয় এবং enabled থাকলে শুধু anonymous deletion audit hash রাখে।',
     terms: 'Wealth OS personal finance ও wealth tracking tool হিসেবে ব্যবহার করুন। Forecasts ও reports informational, financial advice নয়।',
@@ -361,6 +383,8 @@ function renderSettingsPage(){
     renderSettingsNotifications(target);
   } else if(_settingsSection === 'manual') {
     renderSettingsManual(target);
+  } else if(_settingsSection === 'release-notes') {
+    renderSettingsReleaseNotes(target);
   } else if(_settingsSection === 'about') {
     renderSettingsAbout(target);
   } else if(_settingsSection === 'appearance') {
@@ -689,17 +713,34 @@ function renderSettingsAbout(target){
       <div class="about-kv"><span>App Name</span><strong>${about.appName}</strong></div>
       <div class="about-kv"><span>Version</span><strong>${about.version}</strong></div>
       <div class="about-kv"><span>Release Date</span><strong>${about.releaseDate}</strong></div>
+      <div class="about-kv"><span>Last Updated</span><strong>${about.lastUpdated}</strong></div>
+      <div class="about-kv"><span>Release Status</span><strong>${about.releaseStatus} · ${about.releaseName}</strong></div>
+      <div class="about-kv"><span>Build Version</span><strong>${about.buildVersion}</strong></div>
+      <div class="about-kv"><span>Source Commit</span><strong>${about.sourceCommit}</strong></div>
       <div class="about-kv"><span>Developer</span><strong>${about.developer}</strong></div>
       <div class="about-kv"><span>Email</span><strong><a href="mailto:${about.email}">${about.email}</a></strong></div>
       <div class="about-kv"><span>Phone</span><strong>${about.phone}</strong></div>
-      <div class="about-kv"><span>Website</span><strong>${about.website}</strong></div>
-      <div class="about-kv"><span>GitHub</span><strong>${about.github}</strong></div>
+      <div class="about-kv"><span>Portfolio</span><strong><a href="${about.portfolio}" target="_blank" rel="noopener">${about.portfolio}</a></strong></div>
+      <div class="about-kv"><span>GitHub</span><strong><a href="${about.github}" target="_blank" rel="noopener">${about.github}</a></strong></div>
+      <div class="about-kv"><span>Repository</span><strong><a href="${about.repository}" target="_blank" rel="noopener">Wealth OS</a></strong></div>
+      <div class="about-block"><strong>Architecture</strong><p>${about.architecture}</p></div>
+      <div class="about-block"><strong>Technology Stack</strong><p>${about.technologyStack}</p></div>
+      <div class="about-block"><strong>License</strong><p>${about.license}</p></div>
+      <div class="about-block"><strong>Acknowledgements</strong><p>${about.acknowledgements}</p></div>
       <div class="about-block"><strong>Changelog</strong><ul>${about.changelog.map(item => `<li>${item}</li>`).join('')}</ul></div>
       <div class="about-block"><strong>Privacy Policy</strong><p>${about.privacy}</p></div>
       <div class="about-block"><strong>Terms of Use</strong><p>${about.terms}</p></div>
       <div class="about-block"><strong>Future Updates</strong><p>${about.updates}</p></div>
     </div>
   `;
+}
+
+function releaseList(title,items){return `<div class="about-block"><strong>${title}</strong><ul>${items.map(item=>`<li>${item}</li>`).join('')}</ul></div>`;}
+
+function renderSettingsReleaseNotes(target){
+  target.innerHTML=`${settingsSectionHeader('Release Notes','Current release, improvements, known issues, and release history.')}
+    <div class="settings-about-grid"><div class="about-kv"><span>Current Version</span><strong>${APP_METADATA.version}</strong></div><div class="about-kv"><span>Release Date</span><strong>${APP_METADATA.releaseDate}</strong></div><div class="about-kv"><span>Build</span><strong>${APP_METADATA.buildVersion} · ${APP_METADATA.sourceCommit}</strong></div>
+    ${releaseList("What's New",RELEASE_NOTES.whatsNew)}${releaseList('Fixed',RELEASE_NOTES.fixed)}${releaseList('Improved',RELEASE_NOTES.improved)}${releaseList('Known Issues',RELEASE_NOTES.knownIssues)}${releaseList('Upcoming Features',RELEASE_NOTES.upcoming)}${releaseList('Older Releases',RELEASE_NOTES.older)}</div>`;
 }
 
 function createFullBackup(){
@@ -738,6 +779,14 @@ function renderHelpAboutCenter(){
     <div class="about-kv"><span>App Name</span><strong>${about.appName}</strong></div>
     <div class="about-kv"><span>Version</span><strong>${about.version}</strong></div>
     <div class="about-kv"><span>Release Date</span><strong>${about.releaseDate}</strong></div>
+    <div class="about-kv"><span>Last Updated</span><strong>${about.lastUpdated}</strong></div>
+    <div class="about-kv"><span>Release</span><strong>${about.releaseStatus} · ${about.releaseName}</strong></div>
+    <div class="about-kv"><span>Build</span><strong>${about.buildVersion} · ${about.sourceCommit}</strong></div>
+    <div class="about-block"><strong>Architecture</strong><p>${about.architecture}</p></div>
+    <div class="about-block"><strong>Technology Stack</strong><p>${about.technologyStack}</p></div>
+    <div class="about-block"><strong>Developer Information</strong><p>${about.developer} · <a href="${about.portfolio}" target="_blank" rel="noopener">Portfolio</a> · <a href="${about.github}" target="_blank" rel="noopener">GitHub</a> · <a href="${about.repository}" target="_blank" rel="noopener">Repository</a></p></div>
+    <div class="about-block"><strong>License</strong><p>${about.license}</p></div>
+    <div class="about-block"><strong>Acknowledgements</strong><p>${about.acknowledgements}</p></div>
     <div class="about-block"><strong>Changelog</strong><ul>${about.changelog.map(item => `<li>${item}</li>`).join('')}</ul></div>
     <div class="about-block"><strong>Privacy Policy</strong><p>${about.privacy}</p></div>
     <div class="about-block"><strong>Terms of Use</strong><p>${about.terms}</p></div>

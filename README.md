@@ -1,5 +1,7 @@
 # Wealth OS
 
+**Current Release:** v1.1.1 · Financial Products UX · Build 2026.07.17 · Source baseline `cae7c01`
+
 > **Purpose:** Project entry point and operating overview  
 > **Last Updated:** 2026-07-17  
 > **Status:** Current repository implementation  
@@ -25,7 +27,7 @@ Wealth OS is a personal wealth-management web application for tracking accounts,
 - Email/password authentication, password recovery, profile settings, and hard account deletion.
 - Wallets and canonical financial accounts; transaction-ledger balance calculation.
 - Assets, custody/funding rules, investments, lots, trades, and market-price updates.
-- DPS and fixed-deposit contract foundations, schedules, valuations, and lifecycle history.
+- DPS and fixed-deposit products with live derived creation projections, schedules, immutable history, premium CRUD, Dashboard, Analytics, reports, and reminders.
 - Expense allocation, asset profitability, canonical valuation/performance/portfolio engines.
 - Goals, budgets, recurring rules, forecasts, analytics, reports, global search, documents, notifications, and export.
 - PWA manifest/service worker, responsive UI, theme preferences, Vercel Analytics, and Speed Insights.

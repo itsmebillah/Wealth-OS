@@ -18,7 +18,7 @@ Phases 1–2 established core schema, security, and income-producing assets. Pha
 
 ## Current Phase
 
-The latest repository work is migrations 041–048: canonical financial accounts, contracts, investments, valuation, performance, portfolio/net worth, analytics/reporting, and release hardening. This is implemented and tested locally; production rollout is **not verified**.
+The current release is v1.1.1. Production migration history is synchronized through 059. Financial Products creation derives maturity, profit, totals, remaining tenure, and schedules live from the shared projection engine.
 
 ## Sprint History
 
@@ -35,4 +35,4 @@ The latest repository work is migrations 041–048: canonical financial accounts
 
 ## Future Roadmap
 
-Sprint 8+, 9+, and 10+ labels are **Planned and unscheduled**; no approved definitions exist in repository evidence. Candidate work is tracked in [Future Features](FUTURE_FEATURES.md). Do not present candidate ideas as commitments or implement them without a scoped plan, accounting contract, migration, tests, and verification.
+Next Financial Products priorities are automatic deposit execution/reconciliation, FDR renewal execution, PDF/Excel statements, and authenticated browser E2E coverage. Other candidates remain in [Future Features](FUTURE_FEATURES.md).

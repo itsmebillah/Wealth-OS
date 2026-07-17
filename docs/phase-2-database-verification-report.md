@@ -4,11 +4,11 @@
 
 This report is intended to be completed after running:
 
-- [migration 005](/d:/Masum/Projects/Wealth-OS/supabase/migrations/20260715000005_005_income_producing_assets_foundation.sql:1)
+- [migration 005](../supabase/migrations/20260715000005_005_income_producing_assets_foundation.sql)
 
 Verification script:
 
-- [supabase/006_phase_2_post_migration_verification.sql](/d:/Masum/Projects/Wealth-OS/supabase/006_phase_2_post_migration_verification.sql:1)
+- [supabase/006_phase_2_post_migration_verification.sql](../supabase/006_phase_2_post_migration_verification.sql)
 
 ## What this verifies
 

@@ -35,6 +35,8 @@ Public client CRUD is used for owner-scoped profiles, wallets, assets, transacti
 | Search | `global_search(text,integer)` | Query (minimum enforced by caller) and bounded limit; ranked route metadata. |
 | Accounts | `create_financial_account(jsonb)` | Account payload; returns canonical account result. |
 | Contracts | `create_contract(jsonb)`, `update_contract(uuid,jsonb)`, `close_contract(uuid,date,numeric,text)` | Contract payload/lifecycle fields; returns governed contract result. |
+| Financial Products | `create_financial_product(jsonb)`, `record_dps_deposit(uuid,uuid,date,numeric,text)`, `record_financial_product_event(jsonb)`, draft/duplicate/archive/attachment RPCs | Product-native commands; derived values use the shared projection engine and confirmed deposits reuse Transactions. |
+| Financial Product reads | `financial_products_dashboard_metrics(date)`, `financial_products_analytics_phase_2b(date)`, `financial_products_banking_experience(date)`, `financial_products_reports(integer,integer)`, `financial_products_notifications(date)` | Owner-scoped Dashboard, Analytics, banking schedule, report, and reminder payloads. |
 | Investments | `execute_investment_buy(jsonb)`, `execute_investment_sell(jsonb)`, `update_position_market_price(uuid,numeric,date)` | Governed trade/price inputs; returns position/trade outcome. |
 | Valuation | `record_asset_valuation(jsonb)` | Validated method/source/effective-date/value payload; returns valuation ID. |
 | Performance | `canonical_performance_snapshot(date)`, `canonical_portfolio_performance(date)`, `canonical_income_ranking(date,date)` | As-of/range dates; canonical metric rows. |

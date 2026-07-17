@@ -13,7 +13,7 @@ This phase secures the existing core Supabase model without changing product sco
 
 Migration file:
 
-- [migration 002](/d:/Masum/Projects/Wealth-OS/supabase/migrations/20260715000002_002_security_foundation.sql)
+- [migration 002](../supabase/migrations/20260715000002_002_security_foundation.sql)
 
 ## Table Audit
 
@@ -91,7 +91,7 @@ The frontend previously attempted to create `public.users` immediately after sig
 
 With RLS in place, profile creation must come from an authenticated session.
 
-The small frontend change in [frontend/js/supabase.js](/d:/Masum/Projects/Wealth-OS/frontend/js/supabase.js) defers profile creation until first authenticated sign-in when no session exists at sign-up time.
+The small frontend change in [frontend/js/supabase.js](../frontend/js/supabase.js) defers profile creation until first authenticated sign-in when no session exists at sign-up time.
 
 ## Risk Assessment
 

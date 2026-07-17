@@ -1,6 +1,6 @@
 {
   "scripts": {
-    "test": "node tests/asset-ranking.test.js && node tests/asset-profitability.test.js && node tests/financial-accounts.test.js && node tests/contracts.test.js && node tests/investments.test.js && node tests/valuations.test.js && node tests/performance.test.js && node tests/portfolio.test.js && node tests/analytics.test.js && node tests/release-hardening.test.js"
+    "test": "node tests/asset-ranking.test.js && node tests/asset-profitability.test.js && node tests/financial-accounts.test.js && node tests/contracts.test.js && node tests/investments.test.js && node tests/valuations.test.js && node tests/performance.test.js && node tests/portfolio.test.js && node tests/analytics.test.js && node tests/release-hardening.test.js && node tests/documentation.test.js"
   },
   "dependencies": {
     "@vercel/analytics": "^2.0.1",

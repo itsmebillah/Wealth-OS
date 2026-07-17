@@ -13,7 +13,7 @@ Its purpose is to identify existing data that would fail once accounting validat
 
 Audit SQL:
 
-- [supabase/008_pre_migration_accounting_audit.sql](/d:/Masum/Projects/Wealth-OS/supabase/008_pre_migration_accounting_audit.sql:1)
+- [supabase/008_pre_migration_accounting_audit.sql](../supabase/008_pre_migration_accounting_audit.sql)
 
 ## Audit Sections
 
@@ -165,7 +165,7 @@ Hardening should not proceed unchanged if:
 
 ## Recommended Execution Order
 
-1. Run [supabase/008_pre_migration_accounting_audit.sql](/d:/Masum/Projects/Wealth-OS/supabase/008_pre_migration_accounting_audit.sql:1)
+1. Run [supabase/008_pre_migration_accounting_audit.sql](../supabase/008_pre_migration_accounting_audit.sql)
 2. Review detailed outputs from Sections `1A` through `4`
 3. Review summary outputs from Sections `5A` and `5B`
 4. Resolve or classify all failing rows

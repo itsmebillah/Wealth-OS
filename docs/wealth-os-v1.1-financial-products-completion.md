@@ -1,13 +1,13 @@
 # Wealth OS v1.1 Financial Products Engine
 
-> **Status:** Implementation complete in repository; migrations 049–058 require deployment  
+> **Status:** Production migrations synchronized through 059; v1.1.1 UX current<br>
 > **Last Updated:** 2026-07-17
 
 ## Implementation Summary
 
 Wealth OS v1.1 provides product-native DPS and Fixed Deposit records with canonical funding transactions, immutable assumptions, projected and actual histories, lifecycle events, premium CRUD, Dashboard widgets, Analytics, banking-style schedules, statements, and automatic reminders.
 
-Completed surfaces include five-step creation, drafts, duplication, archive, attachments, audit history, activity timeline, automatic schedules, progress, countdowns, status badges, independent expected/actual comparisons, Future Wealth contribution, reports, and in-app product reminders.
+Completed surfaces include Basic Information with collapsible Advanced Settings, live derived maturity/profit/deposit/tenure values, monthly projection schedules, drafts, duplication, archive, attachments, audit history, activity timeline, progress, countdowns, status badges, independent expected/actual comparisons, Future Wealth contribution, reports, and in-app product reminders.
 
 ## Architecture Summary
 

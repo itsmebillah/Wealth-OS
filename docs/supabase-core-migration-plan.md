@@ -16,7 +16,7 @@ Deferred from this phase:
 
 ## 1. Target data model
 
-Created in [migration 001](/d:/Masum/Projects/Wealth-OS/supabase/migrations/20260715000001_001_core_schema.sql).
+Created in [migration 001](../supabase/migrations/20260715000001_001_core_schema.sql).
 
 ### Tables
 
@@ -227,7 +227,7 @@ Target:
 ## 3. Recommended migration sequence
 
 1. Create Supabase project.
-2. Run [migration 001](/d:/Masum/Projects/Wealth-OS/supabase/migrations/20260715000001_001_core_schema.sql).
+2. Run [migration 001](../supabase/migrations/20260715000001_001_core_schema.sql).
 3. Export each Google Sheet tab to CSV:
    - Users
    - AssetCategories
@@ -317,8 +317,8 @@ Target:
 
 Current frontend entry points:
 
-- [frontend/js/app.js](/d:/Masum/Projects/Wealth-OS/frontend/js/app.js)
-- [frontend/js/api.js](/d:/Masum/Projects/Wealth-OS/frontend/js/api.js)
+- [frontend/js/app.js](../frontend/js/app.js)
+- Historical `frontend/js/api.js` (removed; Supabase services are canonical)
 
 ### Current state
 
@@ -332,7 +332,7 @@ Current frontend entry points:
 
 Keep `app.js` unchanged initially.
 
-Replace the endpoint implementation behind [frontend/js/api.js](/d:/Masum/Projects/Wealth-OS/frontend/js/api.js) with:
+Replace the historical `frontend/js/api.js` endpoint implementation with:
 
 - Supabase Edge Functions, or
 - a small server API layer using Supabase server credentials
@@ -374,7 +374,7 @@ Recommended end state:
 
 ## 6. Dashboard replacement notes
 
-Current dashboard logic in [Dashboard.js](/d:/Masum/Projects/Wealth-OS/Dashboard.js) is computed from:
+The historical `Dashboard.js` logic was computed from:
 
 - users
 - wallets

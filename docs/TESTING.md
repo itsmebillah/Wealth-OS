@@ -16,6 +16,8 @@
 
 Run `npm test`. The package script executes Node tests sequentially for asset ranking, profitability, financial accounts, contracts, investments, valuations, performance, portfolio, analytics, and release hardening. These tests validate service mappings, pure rules, error states, engine contracts, compatibility projections, and cross-module invariants. There is no configured browser E2E runner, coverage tool, lint command, or unit-test framework dependency; those are **Not Yet Implemented**.
 
+Financial Products regression coverage asserts live DPS/FDR projections, confirmed-deposit progress, FDR monthly schedules, hidden derived inputs, Basic/Advanced form boundaries, canonical RPC creation, lifecycle tools, Dashboard, Analytics, reports, and reminders.
+
 ## Database Verification
 
 Migration phases include `supabase/*_verification.sql`. Execute the file paired with each migration in the correct authenticated/admin context. Verification should cover object existence/signatures, constraints, indexes, RLS/policies/grants, source-to-output totals, orphan/drift audits, idempotency, and forbidden mutations. Verification SQL is release evidence, not a replacement for backups.

@@ -1,34 +1,45 @@
-# Current Release Notes
+# Wealth OS Release Notes
 
-> **Purpose:** Summarize the latest repository release candidate  
-> **Last Updated:** 2026-07-17  
-> **Status:** Local release candidate; production deployment not verified  
-> **Related Documents:** [Changelog](CHANGELOG.md) · [Deployment](DEPLOYMENT.md) · [Roadmap](ROADMAP.md)
+> **Current Version:** v1.1.1<br>
+> **Release Date:** 2026-07-17<br>
+> **Build:** 2026.07.17<br>
+> **Source Baseline:** `cae7c01`<br>
+> **Status:** Stable source; production database synchronized through migration 059
 
-## Table of Contents
+## What's New
 
-- [Summary](#summary)
-- [Features](#features)
-- [Fixes and Security](#fixes-and-security)
-- [Performance and Database](#performance-and-database)
-- [Breaking Changes](#breaking-changes)
+- Simplified DPS/FDR creation with Basic Information and collapsible Advanced Settings.
+- Live canonical total deposit, expected profit/maturity, maturity date, remaining deposits/days, and monthly schedules.
+- Current in-app About metadata, searchable User Manual, and Release Notes page.
 
-## Summary
+## Fixed
 
-The current repository release candidate completes Sprints 1–7, release hardening, and the Wealth OS v1.1 Financial Products Engine, including product-native DPS/FDR, immutable projection-versus-reality history, banking schedules, reports, reminders, Dashboard, and Analytics integration.
+- Removed manual inputs for derived maturity and profit values.
+- Aligned FDR preview and final submission projection settings.
+- DPS progress now follows confirmed deposits instead of optimistic automatic-payment state.
 
-## Features
+## Improved
 
-Canonical accounts and balances; DPS/FDR contract records; instruments, positions, lots, trades, disposals, and price updates; append-only valuations; canonical performance/ranking; portfolio allocations/exposures/history; unified analytics/time series; expanded UI pages and services.
+- FDR projections expose monthly schedules.
+- Documentation and application metadata now share v1.1.1 terminology and limitations.
 
-## Fixes and Security
+## Database and Breaking Changes
 
-Account deletion dependency and Storage API repairs; type-safe recurring/global search hotfixes; owner-scoped RLS/RPC grants; protected immutable histories/snapshots; release orphan/invariant audits. Secrets or infrastructure policy still require external verification.
+No database change or migration is required. The five-step creation wizard is replaced by Basic/Advanced; RPC and database contracts are unchanged.
 
-## Performance and Database
+## Known Issues
 
-Read engines consolidate calculations and indexed canonical tables support owner/date/current-selection access. Migration 048 hardens cross-engine consistency. Exact production query performance is **not verified** by repository tests.
+- Automatic deposit execution and FDR renewal execution are not implemented.
+- Financial Product PDF/Excel exports remain planned.
+- Authenticated browser E2E automation is not configured.
 
-## Breaking Changes
+## Upcoming Features
 
-No intended public breaking change. Consumers should migrate analytical reads to canonical service/engine outputs and preserve legacy projections during transition. Database migrations must precede the compatible frontend. Production rollout status and semantic version number are **Not Yet Implemented**.
+Deposit automation/reconciliation, FDR renewal, PDF/Excel statements, and authenticated browser regression coverage.
+
+## Older Releases
+
+- **v1.1:** Financial Products Engine, projection versus reality, premium CRUD, Dashboard, Analytics, banking UX, reports, and reminders.
+- **v1.0:** Canonical accounts, contracts, investments, valuations, performance, portfolio, analytics, and release hardening.
+
+See [Changelog](CHANGELOG.md), [Financial Products](FINANCIAL_PRODUCTS.md), and [Roadmap](ROADMAP.md).
