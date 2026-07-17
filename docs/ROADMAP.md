@@ -1,38 +1,163 @@
-# Roadmap and Sprint History
+# Wealth OS Future Roadmap
 
-> **Purpose:** Separate completed repository work from planned direction  
+> **Purpose:** Single source of truth for all planned Wealth OS features
 > **Last Updated:** 2026-07-17  
-> **Status:** Current  
-> **Related Documents:** [Changelog](CHANGELOG.md) · [Future Features](FUTURE_FEATURES.md) · [Release Notes](RELEASE_NOTES.md)
+> **Audit Baseline:** Repository and production migrations through `20260717000060`
+> **Related Documents:** [Changelog](CHANGELOG.md) · [Release Notes](RELEASE_NOTES.md) · [Known Issues](KNOWN_ISSUES.md)
 
-## Table of Contents
+Every completed item must be marked completed and linked to the release in which it shipped. Every roadmap audit must compare the current repository against this document. Repository evidence—not prior reports or intent—determines status.
 
-- [Previous Work](#previous-work)
-- [Current Phase](#current-phase)
-- [Sprint History](#sprint-history)
-- [Future Roadmap](#future-roadmap)
+## Status Legend
 
-## Previous Work
+- ⬜ Planned
+- 🟡 In Progress
+- ✅ Completed
+- ❌ Cancelled
+- 🔁 Deferred
 
-Phases 1–2 established core schema, security, and income-producing assets. Phases 9–12 added funding/custody, cost-basis consistency, market positions, and allocation/profitability. Phases 14–20 added recurring, budgets, forecasts, search, documents, export/audit UX, drift hotfixes, and account lifecycle work.
+## v1.2 — UX & Automation Sprint
 
-## Current Phase
+**Status:** 🟡 In Progress
 
-The current release is v1.2.0. Production migration history is synchronized through 060. Investments derive brokerage position values, weighted average cost, realized/unrealized results, ROI, day gain, and allocation from canonical backend services.
+### Goals
 
-## Sprint History
+| Goal | Status | Repository evidence / release |
+|---|---|---|
+| Reduce manual user input across all modules | 🟡 In Progress | Investments shipped backend-derived position UX in [v1.2.0](CHANGELOG.md#v120--2026-07-17); Financial Products shipped simplified derived-value UX in [v1.1.1](CHANGELOG.md#v111--2026-07-17). Other modules have not completed the same audit. |
+| Calculate every derived financial value automatically | 🟡 In Progress | Canonical investment, contract, performance, portfolio, analytics, budget, and forecast engines exist, but several legacy forms still accept derived values. |
+| Simplify forms | 🟡 In Progress | Financial Products and Investments are evidence-backed; Assets, Financial Accounts, Goals, Reports, and Settings remain unaudited against this goal. |
+| Improve mobile UX | 🟡 In Progress | Responsive navigation/layout exists, but the complete module-by-module mobile acceptance audit is not recorded. |
+| Backend is the single source of financial calculations | 🟡 In Progress | Canonical RPC/service boundaries cover major engines; repository-wide elimination of browser financial formulas is not complete. |
 
-| Sprint | Repository result |
-|---|---|
-| 1 | Financial accounts foundation and wallet compatibility. |
-| 2 | DPS/FDR contract foundation and hooks. |
-| 3 | Instruments, positions, lots, trades, disposals, corporate actions. |
-| 4 | Append-only valuation-v1 and canonical selection. |
-| 5 | Performance-v1 and compatibility profitability/ranking. |
-| 6 | Portfolio-v1, canonical net worth, allocations, daily snapshots/history. |
-| 7 | Analytics-v1 unified reporting/time-series engine. |
-| Release hardening | Cross-engine contracts, security/invariant/orphan checks, regression coverage. |
+### Module Scope
 
-## Future Roadmap
+| Module | Status | Evidence / remaining boundary |
+|---|---|---|
+| Assets | 🟡 In Progress | Canonical profitability/valuation exists; creation UX still contains manually maintained value inputs. |
+| Investments | ✅ Completed | Backend previews, cost basis, weighted average, gains, ROI, day gain, contribution, and history shipped in [v1.2.0](CHANGELOG.md#v120--2026-07-17). |
+| Financial Accounts | 🟡 In Progress | Canonical account types and balance compatibility shipped in [v1.0](RELEASE_NOTES.md#older-releases); UX automation audit remains. |
+| Contracts | 🟡 In Progress | Canonical DPS/FDR lifecycle exists; non-financial-product contract families remain future work. |
+| Financial Products | ✅ Completed | Product engine shipped in [v1.1](RELEASE_NOTES.md#older-releases); simplified live-derived creation shipped in [v1.1.1](CHANGELOG.md#v111--2026-07-17). |
+| Goals | 🟡 In Progress | CRUD and completion forecasts exist; contribution still uses a prompt and full planner UX is incomplete. |
+| Dashboard | 🟡 In Progress | Canonical Dashboard and Financial Products widgets exist; full UX/mobile audit remains. |
+| Analytics | 🟡 In Progress | Canonical analytics and Financial Products analytics exist; Bangladesh tax/provider analytics remain absent. |
+| Reports | 🟡 In Progress | General and Financial Products reports exist; PDF/Excel Financial Products export remains planned. |
+| Settings | 🟡 In Progress | Profile, security, preferences, About, manual, and release notes exist; complete UX/mobile audit remains. |
 
-Next Financial Products priorities are automatic deposit execution/reconciliation, FDR renewal execution, PDF/Excel statements, and authenticated browser E2E coverage. Other candidates remain in [Future Features](FUTURE_FEATURES.md).
+## v1.2 — Bangladesh First
+
+**Status:** 🟡 In Progress
+
+### Banking
+
+| Feature | Status | Evidence / remaining work |
+|---|---|---|
+| Conventional Banks | ⬜ Planned | No Bangladesh bank catalog or classification exists. |
+| Islamic Banks | ⬜ Planned | No Islamic-bank catalog or classification exists. |
+| Bank Master Data | ⬜ Planned | Institution fields are free text; no governed bank master table/service exists. |
+
+### Mobile Financial Services
+
+| Feature | Status | Evidence / remaining work |
+|---|---|---|
+| bKash | ⬜ Planned | A UI placeholder example is not provider support; only generic MFS accounts exist. |
+| Nagad | ⬜ Planned | Generic MFS foundation only. |
+| Rocket | ⬜ Planned | Generic MFS foundation only. |
+| Upay | ⬜ Planned | Generic MFS foundation only. |
+
+### Investments
+
+| Feature | Status | Evidence / remaining work |
+|---|---|---|
+| DSE | 🟡 In Progress | Investments accept a free-text exchange code; no DSE master data, validation, or market feed exists. |
+| CSE | 🟡 In Progress | Investments accept a free-text exchange code; no CSE master data, validation, or market feed exists. |
+| BO Account | 🟡 In Progress | Generic broker/custody accounts exist, but BO-specific identity and validation do not. |
+| Broker Houses | 🟡 In Progress | Generic broker accounts/custody exist, but no Bangladesh broker master data exists. |
+| CDBL | ⬜ Planned | No CDBL integration or import exists. |
+
+### Financial Products
+
+| Feature | Status | Evidence / release |
+|---|---|---|
+| DPS | ✅ Completed | Product-native engine, projection/reality, CRUD, Dashboard, Analytics, reports, and reminders shipped in [v1.1](RELEASE_NOTES.md#older-releases). |
+| FDR | ✅ Completed | Product-native engine and related experiences shipped in [v1.1](RELEASE_NOTES.md#older-releases). |
+| Islamic DPS | ⬜ Planned | No governed product type or calculation policy exists. |
+| Islamic FDR | ⬜ Planned | No governed product type or calculation policy exists. |
+| Sanchayapatra | ⬜ Planned | No product type or engine exists. |
+| Treasury Bond | ⬜ Planned | No Bangladesh Treasury product workflow exists. |
+| Sukuk | ⬜ Planned | Mentioned only as future work; no implementation exists. |
+
+### Tax
+
+| Feature | Status | Evidence / remaining work |
+|---|---|---|
+| NBR Tax | ⬜ Planned | Generic tax fields are not an NBR rules engine. |
+| Dividend Tax | ⬜ Planned | No Bangladesh dividend-tax policy engine exists. |
+| Capital Gain | ⬜ Planned | Capital gain is calculated as a performance metric, but jurisdictional tax treatment is absent. |
+| Investment Rebate | ⬜ Planned | No rebate eligibility or calculation engine exists. |
+
+### Localization
+
+| Feature | Status | Evidence / release |
+|---|---|---|
+| Bengali Language | 🟡 In Progress | Searchable Bengali User Manual content exists; the full application UI is not localized. |
+| BDT | ✅ Completed | Canonical accounts and financial UI use BDT; baseline shipped in [v1.0](RELEASE_NOTES.md#older-releases). |
+| Bangladesh Date Format | 🟡 In Progress | Several views use day-first formatting, but one governed Bangladesh-wide formatter is not used everywhere. |
+
+## v1.3 — Wealth Intelligence
+
+**Status:** 🟡 In Progress
+
+| Feature | Status | Evidence / release |
+|---|---|---|
+| Net Worth Forecast | ✅ Completed | Canonical 30/90/180/365-day scenario RPCs shipped in [v1.0](RELEASE_NOTES.md#older-releases). |
+| Cash Flow Forecast | ✅ Completed | Canonical cash-flow forecast/window RPCs shipped in [v1.0](RELEASE_NOTES.md#older-releases). |
+| Retirement Planner | ⬜ Planned | No retirement model, inputs, or UI exists. |
+| Goal Planner | 🟡 In Progress | Goals and goal-completion forecasts exist; integrated planner/scenario UX is incomplete. |
+| Scenario Simulator | 🟡 In Progress | Net-worth scenarios and Financial Product what-if simulation exist; no unified wealth scenario simulator exists. |
+| AI Advisor Foundation | ⬜ Planned | No AI provider, advice contract, safety model, or UI exists. |
+
+## Backlog
+
+| Feature | Status | Notes |
+|---|---|---|
+| Open Banking | ⬜ Planned | Requires provider, consent, reconciliation, and security contracts. |
+| Broker API | ⬜ Planned | No trading or broker execution integration. |
+| DSE Live Price API | ⬜ Planned | Valuation supports a future market-feed source, but no provider is connected. |
+| CDBL Import | ⬜ Planned | No import/reconciliation workflow. |
+| Email Notifications | ⬜ Planned | In-app notifications only. |
+| SMS Notifications | ⬜ Planned | No SMS provider. |
+| Push Notifications | ⬜ Planned | No web/mobile push subscription service. |
+| Browser E2E/auth/storage deletion suite | ⬜ Planned | Requires isolated authenticated test environment and runner. |
+| Formal environment template and secret runbook | ⬜ Planned | Requires approved environment ownership and rotation procedures. |
+| Durable scheduled recurring runner | ⬜ Planned | Requires trusted scheduler, idempotency, and monitoring. |
+| Historical advanced-performance series | ⬜ Planned | Requires approved formulas and complete cash-flow/value history. |
+| Cross-module persisted audit/activity model | 🟡 In Progress | Financial Products has a product audit trail; one governed application-wide model does not exist. |
+| Bank/feed reconciliation | ⬜ Planned | Depends on Open Banking/provider contracts. |
+| OCR/document extraction | ⬜ Planned | Requires secure processing, retention, and review. |
+| Household collaboration | ⬜ Planned | Requires tenant/role redesign and RLS proof. |
+| Offline mutation synchronization | ⬜ Planned | Requires conflict and idempotency design. |
+
+## Current Audit Summary
+
+- **Completed named features:** 5 of 44.
+- **Partially completed named features:** 13 of 44.
+- **Planned/missing named features:** 26 of 44.
+- **Estimated completion:** **26%**, counting completed items as 1 and partial items as 0.5. Module-scope rows and engineering backlog extensions are reported separately to avoid double-counting.
+- **Latest completed release evidence:** [v1.2.0 Investment Position Engine Upgrade](CHANGELOG.md#v120--2026-07-17).
+
+## Audit Rules
+
+Every roadmap audit must answer:
+
+- Which items are completed?
+- Which items are partially completed?
+- Which items are still missing?
+- Which release completed each feature?
+- What is the estimated completion percentage?
+
+Never infer completion without repository and, where applicable, production-schema evidence. A placeholder, generic foundation, free-text field, future-ready schema, or documentation mention is not a completed feature. Recalculate the audit summary whenever an item changes status.
+
+## Entry Criteria
+
+Before an item moves to In Progress it needs an approved problem statement, scope, schema/API/accounting contract, threat model, compatibility and rollback plan, tests, migration verification where applicable, UI state requirements, and documentation impact. It moves to Completed only after implementation, verification, synchronized documentation, and a linked release.
