@@ -48,3 +48,5 @@ The browser authenticates with Supabase. `current_app_user_id()` maps `auth.uid(
 Services normalize snake_case database rows to UI models and keep calculations out of rendering code. In-memory lists are held during a session; browser local storage is used for preferences/achievement history and the service worker caches static assets. There is no repository evidence of Redis, CDN data caching, or offline mutation synchronization; these are **Not Yet Implemented**.
 
 Financial Products creation reuses the pure projection functions in `contracts.service.js` for live previews and final command payloads. The UI does not maintain a second formula implementation. Confirmed accounting still flows through Supabase RPCs and canonical Transactions.
+
+Investment trade facts flow from `investments.service.js` to canonical RPCs. Migration 060 keeps `execute_investment_buy` and `execute_investment_sell` as accounting owners, adds a note-preserving buy wrapper, and centralizes live previews plus portfolio/position summaries in PostgreSQL. The browser maps returned values and never derives cost basis, weighted average, realized/unrealized gain, ROI, day gain, or allocation.

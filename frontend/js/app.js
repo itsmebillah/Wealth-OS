@@ -49,8 +49,8 @@ const SETTINGS_SECTIONS = [
 ];
 
 const APP_METADATA = Object.freeze({
-  appName: 'Wealth OS', version: 'v1.1.1', buildVersion: '2026.07.17', sourceCommit: 'cae7c01',
-  lastUpdated: '2026-07-17', releaseDate: '2026-07-17', releaseStatus: 'Stable', releaseName: 'Financial Products UX',
+  appName: 'Wealth OS', version: 'v1.2.0', buildVersion: '2026.07.17', sourceCommit: 'bc7a216',
+  lastUpdated: '2026-07-17', releaseDate: '2026-07-17', releaseStatus: 'Stable', releaseName: 'Investment Position Engine Upgrade',
   architecture: 'Static modular SPA with canonical Supabase PostgreSQL engines, Auth, PostgREST, RPC, RLS, and Storage.',
   technologyStack: 'HTML, CSS, JavaScript, Supabase, PostgreSQL, Vercel, Font Awesome, Chart.js',
   developer: 'Md. Masum Billah', repository: 'https://github.com/itsmebillah/Wealth-OS',
@@ -60,12 +60,12 @@ const APP_METADATA = Object.freeze({
 });
 
 const RELEASE_NOTES = Object.freeze({
-  whatsNew: ['Simplified DPS and FDR creation with Basic Information and collapsible Advanced Settings.', 'Live canonical projections for maturity, profit, deposits, remaining tenure, and monthly schedules.'],
-  fixed: ['Removed manual entry for derived maturity and profit values.', 'DPS remaining deposits now follow confirmed deposited value instead of optimistic automatic-payment assumptions.'],
-  improved: ['FDR projection now exposes a monthly schedule.', 'Creation and submission use identical projection settings.'],
+  whatsNew: ['Brokerage-style Stock, Mutual Fund, ETF, and Gold position summaries.', 'Backend live trade previews, transaction history, day gain, and portfolio contribution.'],
+  fixed: ['Removed manual average cost, cost basis, market value, profit, and ROI entry paths.', 'Sell validation prevents quantities above the canonical open position.'],
+  improved: ['Buy and sell forms now request real-world trade facts only.', 'Corporate actions share a future-ready position history model.'],
   knownIssues: ['Automatic deposit execution and FDR renewal execution are not implemented.', 'Financial Product PDF and Excel exports remain planned.', 'Authenticated browser E2E automation is not configured.'],
   upcoming: ['Deposit automation and reconciliation.', 'FDR renewal workflow.', 'PDF/Excel statements and authenticated browser regression coverage.'],
-  older: ['v1.1 — Financial Products Engine, projection-versus-reality, premium CRUD, Dashboard, Analytics, banking UX, reports, and reminders.', 'v1.0 — Canonical accounts, contracts, investments, valuations, performance, portfolio, analytics, and release hardening.']
+  older: ['v1.1.1 — Simplified Financial Products creation and synchronized documentation.', 'v1.1 — Financial Products Engine, projection-versus-reality, premium CRUD, Dashboard, Analytics, banking UX, reports, and reminders.', 'v1.0 — Canonical accounts, contracts, investments, valuations, performance, portfolio, analytics, and release hardening.']
 });
 
 const HELP_MANUAL = {
@@ -73,7 +73,7 @@ const HELP_MANUAL = {
     { key: 'getting-started', title: 'Getting Started', tags: ['start', 'setup', 'dashboard'], body: 'Start with wallets, then add assets and transactions. The dashboard summarizes net worth, cash, portfolio value, goals, alerts, and recent activity.' },
     { key: 'wallets', title: 'Financial Accounts', tags: ['account', 'wallet', 'cash', 'savings', 'bank', 'mfs', 'broker'], body: 'Financial Accounts represent cash locations such as savings, mobile financial service, cash, or broker accounts. Deposits increase cash, expenses reduce cash, and transfers move money between accounts without changing wealth except for fees.' },
     { key: 'assets', title: 'Assets', tags: ['asset', 'portfolio', 'investment', 'valuation'], body: 'Assets are holdings such as DPS, FDR, stocks, land, gold, livestock, or business investments. Current value drives portfolio value, while purchase value and activity drive profitability.' },
-    { key: 'investments', title: 'Investments', tags: ['stock', 'mutual fund', 'etf', 'gold', 'buy', 'sell'], body: 'Use Investments for Stock, Mutual Fund, ETF, and Gold positions. Buys, sells, lots, cost basis, and market prices remain transaction-led and separate from Financial Products.' },
+    { key: 'investments', title: 'Investments', tags: ['stock', 'mutual fund', 'etf', 'gold', 'buy', 'sell', 'brokerage'], body: 'Choose an asset and enter trade date, quantity, price per share, broker fee, optional buy tax, and notes. Wealth OS calculates trade value, weighted average cost, cost basis, position value, gains, return, ROI, day gain, and portfolio contribution in the backend. Update only the current price per share; sells cannot exceed available quantity.' },
     { key: 'contracts', title: 'Contracts', tags: ['contract', 'dps', 'fdr', 'closure'], body: 'Contracts govern DPS and Fixed Deposit lifecycle records. Create, edit governed terms, record deposits, archive, attach documents, review history, and close products from the Contracts page.' },
     { key: 'transactions', title: 'Transactions', tags: ['transaction', 'income', 'expense', 'transfer'], body: 'Transactions connect wallets and assets. Use deposits for new cash, expenses for spending, asset purchases and sales for investments, and transfers for moving cash between wallets.' },
     { key: 'budgets', title: 'Budgets', tags: ['budget', 'actual', 'remaining', 'warning'], body: 'Budgets track planned vs actual spending by overall, category, asset type, or wallet. Healthy, warning, and exceeded states are based on utilization.' },
@@ -4133,6 +4133,8 @@ document.getElementById('contract-form-live') && document.getElementById('contra
 /* INVESTMENT ENGINE */
 let _positionsData = [];
 let _investmentAccounts = [];
+let _investmentPortfolioSummary = {};
+let _investmentPreviewTimer = null;
 
 function investmentAccountOptions(rows) {
   return rows.map(account => `<option value="${account.id}">${escapeHTML(account.name)} (${escapeHTML(account.account_type_name || account.account_type || 'Account')})</option>`).join('');
@@ -4166,9 +4168,7 @@ function renderPositionCard(position) {
 function renderPositions() {
   const grid = document.getElementById('positions-grid');
   const open = _positionsData.filter(position => position.status === 'open');
-  const marketValue = open.reduce((sum, position) => sum + position.marketValue, 0);
-  const profit = _positionsData.reduce((sum, position) => sum + position.totalProfit, 0);
-  document.getElementById('positions-summary').innerHTML = `<div><span>Open Positions</span><strong>${open.length}</strong></div><div><span>Market Value</span><strong>${fmtCurrency(marketValue)}</strong></div><div><span>Total Position Profit</span><strong>${fmtCurrency(profit)}</strong></div>`;
+  document.getElementById('positions-summary').innerHTML = `<div><span>Open Positions</span><strong>${Number(_investmentPortfolioSummary.positionCount || open.length)}</strong></div><div><span>Current Value</span><strong>${fmtCurrency(_investmentPortfolioSummary.currentValue || 0)}</strong></div><div><span>Total Return</span><strong>${fmtCurrency(_investmentPortfolioSummary.totalReturn || 0)}</strong></div><div><span>Portfolio ROI</span><strong>${_investmentPortfolioSummary.roi == null ? 'Unavailable' : formatROI(Number(_investmentPortfolioSummary.roi))}</strong></div>`;
   grid.innerHTML = _positionsData.length
     ? _positionsData.map(renderPositionCard).join('')
     : emptyStateHTML('fa-chart-simple', 'No positions yet', 'Record the first Stock, Mutual Fund, ETF, or Gold purchase.', '<button class="btn-primary btn-sm" onclick="openInvestmentBuy()">Buy Investment</button>', 'grid-column:1/-1;');
@@ -4185,7 +4185,9 @@ async function loadInvestmentsPage() {
   document.getElementById('positions-grid').innerHTML = '<div class="empty-state" style="grid-column:1/-1;"><i class="fa-solid fa-spinner fa-spin"></i>Loading positions...</div>';
   try {
     if (!window.wealthInvestments) throw new Error('Investment service is unavailable');
-    _positionsData = await window.wealthInvestments.getPositions();
+    const portfolio = await window.wealthInvestments.getPortfolio();
+    _positionsData = portfolio.positions;
+    _investmentPortfolioSummary = portfolio.summary;
     renderPositions();
   } catch (error) {
     document.getElementById('positions-grid').innerHTML = emptyStateHTML('fa-circle-exclamation', 'Positions unavailable', escapeHTML(error && error.message ? error.message : 'Unable to load positions'), '', 'grid-column:1/-1;');
@@ -4202,17 +4204,20 @@ function updateInvestmentCustodyOptions() {
 }
 
 function updateInvestmentBuyMode() {
-  document.getElementById('investment-new-position-fields').style.display = document.getElementById('investment-buy-position').value ? 'none' : '';
+  const position = _positionsData.find(item => item.id === document.getElementById('investment-buy-position').value);
+  document.getElementById('investment-new-position-fields').style.display = position ? 'none' : '';
+  if (position) document.getElementById('investment-funding-account').value = position.financialAccountId;
+  updateInvestmentBuyPreview();
 }
 
 async function openInvestmentBuy(positionId) {
   try { await loadInvestmentAccounts(); } catch (error) { return toast(error.message || 'Unable to load accounts', 'error'); }
   const openPositions = _positionsData.filter(position => position.status === 'open' && position.dataQualityStatus === 'complete');
-  document.getElementById('investment-buy-position').innerHTML = '<option value="">New Position</option>' + openPositions.map(position => `<option value="${position.id}">${escapeHTML(position.symbol)} - ${escapeHTML(position.name)}</option>`).join('');
+  document.getElementById('investment-buy-position').innerHTML = '<option value="">New Asset</option>' + openPositions.map(position => `<option value="${position.id}">${escapeHTML(position.symbol)} - ${escapeHTML(position.name)}</option>`).join('');
   document.getElementById('investment-buy-position').value = positionId || '';
   document.getElementById('investment-funding-account').innerHTML = _investmentAccounts.length ? investmentAccountOptions(_investmentAccounts) : '<option value="">Create a funded account first</option>';
   document.getElementById('investment-buy-date').value = new Date().toISOString().slice(0,10);
-  ['investment-name','investment-symbol','investment-exchange','investment-buy-quantity','investment-buy-price','investment-buy-market-price'].forEach(id => document.getElementById(id).value = '');
+  ['investment-name','investment-symbol','investment-exchange','investment-buy-quantity','investment-buy-price','investment-buy-notes'].forEach(id => document.getElementById(id).value = '');
   document.getElementById('investment-buy-fees').value = 0;
   document.getElementById('investment-buy-taxes').value = 0;
   updateInvestmentCustodyOptions();
@@ -4229,14 +4234,35 @@ function investmentBuyPayload() {
     exchangeCode: document.getElementById('investment-exchange').value,
     custodyAccountId: document.getElementById('investment-custody-account').value,
     fundingAccountId: document.getElementById('investment-funding-account').value,
-    costBasisMethod: document.getElementById('investment-cost-method').value,
+    costBasisMethod: 'average_cost',
     tradeDate: document.getElementById('investment-buy-date').value,
     quantity: document.getElementById('investment-buy-quantity').value,
     unitPrice: document.getElementById('investment-buy-price').value,
     fees: document.getElementById('investment-buy-fees').value,
     taxes: document.getElementById('investment-buy-taxes').value,
-    marketPrice: document.getElementById('investment-buy-market-price').value || document.getElementById('investment-buy-price').value
+    marketPrice: document.getElementById('investment-buy-price').value,
+    notes: document.getElementById('investment-buy-notes').value
   };
+}
+
+function renderInvestmentPreview(targetId, values) {
+  const target = document.getElementById(targetId);
+  if (!target) return;
+  const labels = { tradeValue:'Trade Value', totalCost:'Total Cost', runningQuantity:'Running Quantity', runningCostBasis:'Running Cost Basis', weightedAverageCost:'Weighted Average Cost', positionValue:'Position Value', saleValue:'Sale Value', netProceeds:'Net Proceeds', realizedProfit:'Realized Profit / Loss', remainingQuantity:'Remaining Quantity', remainingCostBasis:'Remaining Cost Basis', updatedWeightedAverage:'Updated Weighted Average', remainingPosition:'Remaining Position' };
+  target.innerHTML = Object.entries(values || {}).map(([key,value]) => `<div><span>${escapeHTML(labels[key] || key)}</span><strong>${key.toLowerCase().includes('quantity') ? Number(value) : fmtCurrency(Number(value || 0))}</strong></div>`).join('');
+}
+
+function queueInvestmentPreview(kind, payload, targetId) {
+  clearTimeout(_investmentPreviewTimer);
+  _investmentPreviewTimer = setTimeout(async () => {
+    if (!(Number(payload.quantity) > 0) || !(Number(payload.unitPrice) > 0)) return renderInvestmentPreview(targetId, {});
+    try { renderInvestmentPreview(targetId, await window.wealthInvestments.previewTrade({ ...payload, tradeType: kind })); }
+    catch (error) { renderInvestmentPreview(targetId, {}); }
+  }, 180);
+}
+
+function updateInvestmentBuyPreview() {
+  queueInvestmentPreview('buy', investmentBuyPayload(), 'investment-buy-preview');
 }
 
 async function submitInvestmentBuy() {
@@ -4257,15 +4283,20 @@ async function openInvestmentSell(positionId) {
   if (!position || position.status !== 'open') return toast('Open position not found', 'error');
   try { await loadInvestmentAccounts(); } catch (error) { return toast(error.message || 'Unable to load accounts', 'error'); }
   document.getElementById('investment-sell-position').value = position.id;
-  document.getElementById('investment-sell-name').textContent = `${position.symbol} - ${position.quantity} units available - ${position.costBasisMethod === 'fifo' ? 'FIFO' : 'Average Cost'}`;
-  document.getElementById('investment-sell-account').innerHTML = investmentAccountOptions(_investmentAccounts);
+  document.getElementById('investment-sell-name').textContent = `${position.symbol} - ${position.quantity} units available`;
+  document.getElementById('investment-sell-account').value = position.financialAccountId;
   document.getElementById('investment-sell-date').value = new Date().toISOString().slice(0,10);
   document.getElementById('investment-sell-quantity').value = '';
   document.getElementById('investment-sell-quantity').max = position.quantity;
   document.getElementById('investment-sell-price').value = position.marketPrice;
   document.getElementById('investment-sell-fees').value = 0;
   document.getElementById('investment-sell-taxes').value = 0;
+  renderInvestmentPreview('investment-sell-preview', {});
   openModal('modal-investment-sell');
+}
+
+function updateInvestmentSellPreview() {
+  queueInvestmentPreview('sell', { positionId: document.getElementById('investment-sell-position').value, quantity: document.getElementById('investment-sell-quantity').value, unitPrice: document.getElementById('investment-sell-price').value, fees: document.getElementById('investment-sell-fees').value, taxes: 0 }, 'investment-sell-preview');
 }
 
 async function submitInvestmentSell() {
@@ -4300,8 +4331,9 @@ async function openPositionDetail(positionId) {
   try {
     const detail = await window.wealthInvestments.getPositionDetail(positionId);
     if (detail.error) throw new Error(detail.error);
-    document.getElementById('position-detail-title').textContent = `${detail.position.symbol} Lots`;
-    document.getElementById('position-detail-body').innerHTML = `<div class="table-wrap"><table class="data-table"><thead><tr><th>Purchase Date</th><th>Original Qty</th><th>Remaining Qty</th><th>Unit Cost</th><th>Remaining Basis</th><th>Status</th></tr></thead><tbody>${detail.lots.map(lot => `<tr><td>${escapeHTML(lot.purchase_date)}</td><td>${Number(lot.original_quantity)}</td><td>${Number(lot.remaining_quantity)}</td><td>${fmtCurrency(lot.unit_cost)}</td><td>${fmtCurrency(lot.remaining_cost_basis)}</td><td>${escapeHTML(contractStatusLabel(lot.status))}</td></tr>`).join('')}</tbody></table></div>`;
+    document.getElementById('position-detail-title').textContent = `${detail.position.symbol} Position History`;
+    const historyRows = (detail.history || []).map(event => `<tr><td>${escapeHTML(event.date || '')}</td><td>${escapeHTML(String(event.type || '').replaceAll('_',' '))}</td><td>${event.quantity == null ? '-' : Number(event.quantity)}</td><td>${event.pricePerShare == null ? '-' : fmtCurrency(event.pricePerShare)}</td><td>${event.amount == null ? '-' : fmtCurrency(event.amount)}</td><td>${event.realizedProfit == null ? '-' : fmtCurrency(event.realizedProfit)}</td></tr>`).join('');
+    document.getElementById('position-detail-body').innerHTML = `<div class="investment-summary"><div><span>Quantity</span><strong>${detail.position.quantity}</strong></div><div><span>Average Cost</span><strong>${fmtCurrency(detail.position.averageCost)}</strong></div><div><span>Current Price</span><strong>${fmtCurrency(detail.position.marketPrice)}</strong></div><div><span>Current Value</span><strong>${fmtCurrency(detail.position.marketValue)}</strong></div><div><span>Total Invested</span><strong>${fmtCurrency(detail.position.totalInvestedCost)}</strong></div><div><span>Realized Profit</span><strong>${fmtCurrency(detail.position.realizedGain)}</strong></div><div><span>Unrealized Profit</span><strong>${fmtCurrency(detail.position.currentProfit)}</strong></div><div><span>Total Return</span><strong>${fmtCurrency(detail.position.totalProfit)}</strong></div><div><span>ROI</span><strong>${detail.position.currentROI == null ? 'Unavailable' : formatROI(detail.position.currentROI)}</strong></div></div><h4>Transaction History</h4><div class="table-wrap"><table class="data-table"><thead><tr><th>Date</th><th>Type</th><th>Quantity</th><th>Price</th><th>Value</th><th>Realized P/L</th></tr></thead><tbody>${historyRows || '<tr><td colspan="6">No history yet.</td></tr>'}</tbody></table></div>`;
   } catch (error) { document.getElementById('position-detail-body').innerHTML = emptyStateHTML('fa-circle-exclamation', 'Lots unavailable', escapeHTML(error.message || 'Unable to load lots')); }
 }
 

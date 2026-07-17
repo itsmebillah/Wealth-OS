@@ -29,8 +29,6 @@
     var number = Number(value);
     return Number.isFinite(number) ? number : null;
   }
-  function roundMoney(value) { return Math.round((Number(value) + Number.EPSILON) * 100) / 100; }
-  function roundQuantity(value) { return Math.round((Number(value) + Number.EPSILON) * 1e12) / 1e12; }
   function validScale(value, scale, allowZero) {
     var number = numberOrNull(value);
     if (number == null || (allowZero ? number < 0 : number <= 0)) return false;
@@ -54,7 +52,8 @@
       fees: numberOrNull(source.fees == null || source.fees === "" ? 0 : source.fees),
       taxes: numberOrNull(source.taxes == null || source.taxes === "" ? 0 : source.taxes),
       marketPrice: numberOrNull(source.marketPrice == null || source.marketPrice === "" ? source.unitPrice : source.marketPrice),
-      costBasisMethod: text(source.costBasisMethod || "fifo").toLowerCase()
+      costBasisMethod: text(source.costBasisMethod || "average_cost").toLowerCase(),
+      notes: text(source.notes)
     };
   }
 
@@ -108,54 +107,6 @@
     return { valid: errors.length === 0, errors: errors, value: value };
   }
 
-  function planLotDisposal(lots, saleQuantity, method) {
-    var source = (lots || []).filter(function (lot) { return Number(lot.remainingQuantity) > 0; }).map(function (lot) {
-      return Object.assign({}, lot, {
-        remainingQuantity: Number(lot.remainingQuantity),
-        remainingCostBasis: Number(lot.remainingCostBasis)
-      });
-    }).sort(function (a, b) {
-      return String(a.purchaseDate).localeCompare(String(b.purchaseDate)) || String(a.id).localeCompare(String(b.id));
-    });
-    var quantity = Number(saleQuantity);
-    var openQuantity = source.reduce(function (sum, lot) { return sum + lot.remainingQuantity; }, 0);
-    var openBasis = roundMoney(source.reduce(function (sum, lot) { return sum + lot.remainingCostBasis; }, 0));
-    if (!(quantity > 0) || quantity > openQuantity + 1e-12) throw new Error("Sale quantity exceeds open lots.");
-    var allocations = [];
-    if (method === "fifo") {
-      var remaining = quantity;
-      source.forEach(function (lot) {
-        if (remaining <= 1e-12) return;
-        var used = Math.min(lot.remainingQuantity, remaining);
-        var basis = Math.abs(used - lot.remainingQuantity) <= 1e-12
-          ? lot.remainingCostBasis
-          : roundMoney(lot.remainingCostBasis * used / lot.remainingQuantity);
-        allocations.push({ lotId: lot.id, quantity: roundQuantity(used), costBasis: basis });
-        remaining = roundQuantity(remaining - used);
-      });
-    } else if (method === "average_cost") {
-      var targetBasis = Math.abs(quantity - openQuantity) <= 1e-12 ? openBasis : roundMoney(openBasis * quantity / openQuantity);
-      var usedQuantity = 0;
-      var usedBasis = 0;
-      source.forEach(function (lot, index) {
-        var last = index === source.length - 1;
-        var allocatedQuantity = last ? roundQuantity(quantity - usedQuantity) : roundQuantity(quantity * lot.remainingQuantity / openQuantity);
-        var allocatedBasis = last ? roundMoney(targetBasis - usedBasis)
-          : (openBasis === 0 ? 0 : roundMoney(targetBasis * lot.remainingCostBasis / openBasis));
-        allocations.push({ lotId: lot.id, quantity: allocatedQuantity, costBasis: allocatedBasis });
-        usedQuantity = roundQuantity(usedQuantity + allocatedQuantity);
-        usedBasis = roundMoney(usedBasis + allocatedBasis);
-      });
-    } else {
-      throw new Error("Unsupported cost basis method.");
-    }
-    return {
-      allocations: allocations,
-      disposedCostBasis: roundMoney(allocations.reduce(function (sum, item) { return sum + item.costBasis; }, 0)),
-      remainingQuantity: roundQuantity(openQuantity - quantity),
-      remainingCostBasis: roundMoney(openBasis - allocations.reduce(function (sum, item) { return sum + item.costBasis; }, 0))
-    };
-  }
 
   function ensureRuntime() {
     if (typeof window === "undefined" || !window.wealthSupabase || !window.wealthSupabase.client) {
@@ -170,30 +121,31 @@
   }
   function mapPosition(row) {
     return {
-      id: row.position_id,
-      instrumentId: row.instrument_id,
-      legacyAssetId: row.legacy_asset_id,
-      financialAccountId: row.financial_account_id,
-      instrumentType: row.instrument_type_code,
-      name: row.instrument_name || "",
+      id: row.positionId || row.position_id,
+      instrumentId: row.instrumentId || row.instrument_id,
+      legacyAssetId: row.legacyAssetId || row.legacy_asset_id,
+      financialAccountId: row.financialAccountId || row.financial_account_id,
+      instrumentType: row.instrumentType || row.instrument_type_code,
+      name: row.name || row.instrument_name || "",
       symbol: row.symbol || "",
       exchangeCode: row.exchange_code || "",
       currencyCode: row.currency_code || "BDT",
-      costBasisMethod: row.cost_basis_method,
+      costBasisMethod: row.costBasisMethod || row.cost_basis_method,
       quantity: Number(row.quantity || 0),
-      costBasis: Number(row.cost_basis || 0),
-      totalInvestedCost: Number(row.total_invested_cost || 0),
-      averageCost: Number(row.average_cost || 0),
-      marketPrice: Number(row.market_price || 0),
-      marketValue: Number(row.market_value || 0),
-      currentProfit: Number(row.current_profit || 0),
-      currentROI: row.current_roi == null ? null : Number(row.current_roi),
-      realizedGain: Number(row.realized_gain || 0),
-      totalProfit: Number(row.total_profit || 0),
+      costBasis: Number(row.remainingCostBasis == null ? row.cost_basis || 0 : row.remainingCostBasis),
+      totalInvestedCost: Number(row.totalInvested == null ? row.total_invested_cost || 0 : row.totalInvested),
+      averageCost: Number(row.averageCost == null ? row.average_cost || 0 : row.averageCost),
+      marketPrice: Number(row.currentPrice == null ? row.market_price || 0 : row.currentPrice),
+      marketValue: Number(row.currentValue == null ? row.market_value || 0 : row.currentValue),
+      currentProfit: Number(row.unrealizedProfit == null ? row.current_profit || 0 : row.unrealizedProfit),
+      currentROI: (row.roi == null ? row.current_roi : row.roi) == null ? null : Number(row.roi == null ? row.current_roi : row.roi),
+      realizedGain: Number(row.realizedProfit == null ? row.realized_gain || 0 : row.realizedProfit),
+      totalProfit: Number(row.totalReturn == null ? row.total_profit || 0 : row.totalReturn),
+      dayGain: Number(row.dayGain || 0),
       performanceStatus: row.performance_status || "unavailable",
       calculationVersion: row.calculation_version || "",
       calculatedAt: row.calculated_at || null,
-      allocationPercent: row.allocation_percent == null ? null : Number(row.allocation_percent),
+      allocationPercent: (row.portfolioContribution == null ? row.allocation_percent : row.portfolioContribution) == null ? null : Number(row.portfolioContribution == null ? row.allocation_percent : row.portfolioContribution),
       status: row.status || "open",
       dataQualityStatus: row.data_quality_status || "needs_review",
       openedOn: row.opened_on || "",
@@ -202,22 +154,28 @@
   }
 
   async function getPositions() {
+    var payload = await getPortfolio();
+    return payload.positions;
+  }
+  function roundMoney(value) { return Math.round((Number(value) + Number.EPSILON) * 100) / 100; }
+
+  async function getPortfolio(positionId) {
     var runtime = ensureRuntime();
     var profile = await runtime.getCurrentProfile();
-    if (!profile) return [];
-    var response = await runtime.client.from("position_snapshot").select("*").eq("user_id", profile.id)
-      .order("status", { ascending: false }).order("market_value", { ascending: false });
+    if (!profile) return { summary: {}, positions: [], history: [] };
+    var response = await runtime.client.rpc("investment_position_engine", { p_position_id: positionId || null });
     if (response.error) {
-      if (missingFoundation(response.error)) return [];
+      if (missingFoundation(response.error)) return { summary: {}, positions: [], history: [] };
       throw response.error;
     }
-    return (response.data || []).map(mapPosition);
+    var payload = response.data || {};
+    return { summary: payload.summary || {}, positions: (payload.positions || []).map(mapPosition), history: payload.history || [] };
   }
 
   async function getPositionDetail(positionId) {
     var runtime = ensureRuntime();
-    var positions = await getPositions();
-    var position = positions.find(function (item) { return item.id === positionId; });
+    var portfolio = await getPortfolio(positionId);
+    var position = portfolio.positions[0];
     if (!position) return { error: "Position not found" };
     var results = await Promise.all([
       runtime.client.from("position_lot_snapshot").select("*").eq("position_id", positionId).order("purchase_date"),
@@ -225,7 +183,7 @@
       runtime.client.from("position_valuations").select("*").eq("position_id", positionId).order("valuation_date", { ascending: false })
     ]);
     results.forEach(function (result) { if (result.error) throw result.error; });
-    return { position: position, lots: results[0].data || [], trades: results[1].data || [], valuations: results[2].data || [] };
+    return { position: position, lots: results[0].data || [], trades: results[1].data || [], valuations: results[2].data || [], history: portfolio.history };
   }
 
   async function callRpc(name, args) {
@@ -240,7 +198,7 @@
   async function buyInvestment(payload) {
     var validation = validateBuyPayload(payload);
     if (!validation.valid) return { success: false, errors: validation.errors, message: validation.errors[0] };
-    return { success: true, positionId: await callRpc("execute_investment_buy", { p_buy: validation.value }) };
+    return { success: true, positionId: await callRpc("record_investment_buy", { p_buy: validation.value }) };
   }
   async function sellInvestment(payload, position) {
     var validation = validateSellPayload(payload, position);
@@ -257,18 +215,23 @@
     return { success: true, positionId: id };
   }
 
+  async function previewTrade(payload) {
+    return await callRpc("preview_investment_trade", { p_trade: payload || {} });
+  }
+
   return Object.freeze({
     PRODUCT_TYPES: PRODUCT_TYPES,
     normalizeBuyPayload: normalizeBuyPayload,
     normalizeSellPayload: normalizeSellPayload,
     validateBuyPayload: validateBuyPayload,
     validateSellPayload: validateSellPayload,
-    planLotDisposal: planLotDisposal,
     mapPosition: mapPosition,
+    getPortfolio: getPortfolio,
     getPositions: getPositions,
     getPositionDetail: getPositionDetail,
     buyInvestment: buyInvestment,
     sellInvestment: sellInvestment,
-    updateMarketPrice: updateMarketPrice
+    updateMarketPrice: updateMarketPrice,
+    previewTrade: previewTrade
   });
 });

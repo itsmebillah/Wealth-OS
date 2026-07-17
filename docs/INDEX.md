@@ -34,6 +34,7 @@
 - [Security](SECURITY.md) — authentication, authorization, threats, secrets.
 - [Wealth OS v1.1 Financial Products Completion](wealth-os-v1.1-financial-products-completion.md) — implementation evidence and architecture.
 - [Financial Products](FINANCIAL_PRODUCTS.md) — current DPS/FDR behavior and boundaries.
+- [Investments](INVESTMENTS.md) — brokerage position workflows, calculations, history, and boundaries.
 - [User Guide](USER_GUIDE.md) — end-user workflows, FAQ, tips, and troubleshooting.
 
 ## Operations and Governance

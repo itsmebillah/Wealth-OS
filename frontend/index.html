@@ -997,10 +997,11 @@
     </div>
     <div class="modal-body">
       <div class="form-group">
-        <label>Add To Position</label>
+        <label>Asset</label>
         <select class="form-input" id="investment-buy-position" onchange="updateInvestmentBuyMode()"></select>
       </div>
       <div id="investment-new-position-fields">
+        <div class="contract-form-note">Set up the asset identity once. Future purchases reuse the same position.</div>
         <div class="form-grid">
           <div class="form-group">
             <label>Product</label>
@@ -1009,17 +1010,9 @@
               <option value="mutual_fund">Mutual Fund</option>
               <option value="etf">ETF</option>
               <option value="gold">Gold</option>
-              <option value="crypto" disabled>Crypto (foundation only)</option>
-              <option value="business_investment" disabled>Business Investment (foundation only)</option>
             </select>
           </div>
-          <div class="form-group">
-            <label>Cost Basis Method</label>
-            <select class="form-input" id="investment-cost-method">
-              <option value="fifo">FIFO</option>
-              <option value="average_cost">Average Cost</option>
-            </select>
-          </div>
+          <div class="form-group"><label>Custody Account</label><select class="form-input" id="investment-custody-account"></select></div>
         </div>
         <div class="form-grid">
           <div class="form-group"><label>Instrument Name</label><input class="form-input" id="investment-name" maxlength="160" placeholder="e.g., ABC Limited"></div>
@@ -1027,22 +1020,22 @@
         </div>
         <div class="form-grid">
           <div class="form-group"><label>Exchange</label><input class="form-input" id="investment-exchange" maxlength="40" placeholder="Optional"></div>
-          <div class="form-group"><label>Custody Account</label><select class="form-input" id="investment-custody-account"></select></div>
+          <div class="form-group"><label>Funding Account</label><select class="form-input" id="investment-funding-account"></select></div>
         </div>
       </div>
       <div class="form-grid">
-        <div class="form-group"><label>Funding Account</label><select class="form-input" id="investment-funding-account"></select></div>
-        <div class="form-group"><label>Trade Date</label><input class="form-input" type="date" id="investment-buy-date"></div>
+        <div class="form-group"><label>Buy Date</label><input class="form-input" type="date" id="investment-buy-date"></div>
+        <div class="form-group"><label>Quantity</label><input class="form-input" type="number" min="0" step="any" id="investment-buy-quantity" oninput="updateInvestmentBuyPreview()"></div>
       </div>
       <div class="form-grid">
-        <div class="form-group"><label>Quantity</label><input class="form-input" type="number" min="0" step="any" id="investment-buy-quantity"></div>
-        <div class="form-group"><label>Unit Price (BDT)</label><input class="form-input" type="number" min="0" step="any" id="investment-buy-price"></div>
+        <div class="form-group"><label>Price Per Share (BDT)</label><input class="form-input" type="number" min="0" step="any" id="investment-buy-price" oninput="updateInvestmentBuyPreview()"></div>
+        <div class="form-group"><label>Broker Fee (BDT)</label><input class="form-input" type="number" min="0" step="0.01" value="0" id="investment-buy-fees" oninput="updateInvestmentBuyPreview()"></div>
       </div>
       <div class="form-grid">
-        <div class="form-group"><label>Fees (BDT)</label><input class="form-input" type="number" min="0" step="0.01" value="0" id="investment-buy-fees"></div>
-        <div class="form-group"><label>Taxes (BDT)</label><input class="form-input" type="number" min="0" step="0.01" value="0" id="investment-buy-taxes"></div>
+        <div class="form-group"><label>Tax (optional)</label><input class="form-input" type="number" min="0" step="0.01" value="0" id="investment-buy-taxes" oninput="updateInvestmentBuyPreview()"></div>
+        <div class="form-group"><label>Notes</label><input class="form-input" id="investment-buy-notes" maxlength="500" placeholder="Optional"></div>
       </div>
-      <div class="form-group"><label>Current Market Price (BDT)</label><input class="form-input" type="number" min="0" step="any" id="investment-buy-market-price"></div>
+      <div id="investment-buy-preview" class="investment-summary"></div>
     </div>
     <div class="modal-footer">
       <button class="btn-secondary" onclick="closeModal('modal-investment-buy')">Cancel</button>
@@ -1060,18 +1053,15 @@
     <div class="modal-body">
       <input type="hidden" id="investment-sell-position">
       <div class="contract-form-note" id="investment-sell-name"></div>
+      <input type="hidden" id="investment-sell-account">
+      <div class="form-group"><label>Sell Date</label><input class="form-input" type="date" id="investment-sell-date"></div>
       <div class="form-grid">
-        <div class="form-group"><label>Destination Account</label><select class="form-input" id="investment-sell-account"></select></div>
-        <div class="form-group"><label>Trade Date</label><input class="form-input" type="date" id="investment-sell-date"></div>
+        <div class="form-group"><label>Quantity</label><input class="form-input" type="number" min="0" step="any" id="investment-sell-quantity" oninput="updateInvestmentSellPreview()"></div>
+        <div class="form-group"><label>Price Per Share (BDT)</label><input class="form-input" type="number" min="0" step="any" id="investment-sell-price" oninput="updateInvestmentSellPreview()"></div>
       </div>
-      <div class="form-grid">
-        <div class="form-group"><label>Quantity</label><input class="form-input" type="number" min="0" step="any" id="investment-sell-quantity"></div>
-        <div class="form-group"><label>Unit Price (BDT)</label><input class="form-input" type="number" min="0" step="any" id="investment-sell-price"></div>
-      </div>
-      <div class="form-grid">
-        <div class="form-group"><label>Fees (BDT)</label><input class="form-input" type="number" min="0" step="0.01" value="0" id="investment-sell-fees"></div>
-        <div class="form-group"><label>Taxes (BDT)</label><input class="form-input" type="number" min="0" step="0.01" value="0" id="investment-sell-taxes"></div>
-      </div>
+      <div class="form-group"><label>Broker Fee (BDT)</label><input class="form-input" type="number" min="0" step="0.01" value="0" id="investment-sell-fees" oninput="updateInvestmentSellPreview()"></div>
+      <input type="hidden" value="0" id="investment-sell-taxes">
+      <div id="investment-sell-preview" class="investment-summary"></div>
     </div>
     <div class="modal-footer">
       <button class="btn-secondary" onclick="closeModal('modal-investment-sell')">Cancel</button>

@@ -8,11 +8,6 @@ function test(name, fn) {
   catch (error) { console.error('FAIL', name); throw error; }
 }
 
-const lots = [
-  { id: 'lot-a', purchaseDate: '2026-01-01', remainingQuantity: 10, remainingCostBasis: 1000 },
-  { id: 'lot-b', purchaseDate: '2026-02-01', remainingQuantity: 10, remainingCostBasis: 2000 }
-];
-
 test('activates Stock, Mutual Fund, ETF, and Gold only', () => {
   const active = Object.values(engine.PRODUCT_TYPES).filter(x => x.operationalStatus === 'active').map(x => x.code);
   const foundation = Object.values(engine.PRODUCT_TYPES).filter(x => x.operationalStatus === 'foundation').map(x => x.code);
@@ -46,34 +41,6 @@ test('supports buying another lot into an existing position', () => {
   assert.equal(result.valid, true);
 });
 
-test('FIFO partial sell consumes oldest lots first', () => {
-  const result = engine.planLotDisposal(lots, 15, 'fifo');
-  assert.deepEqual(result.allocations, [
-    { lotId: 'lot-a', quantity: 10, costBasis: 1000 },
-    { lotId: 'lot-b', quantity: 5, costBasis: 1000 }
-  ]);
-  assert.equal(result.disposedCostBasis, 2000);
-  assert.equal(result.remainingQuantity, 5);
-  assert.equal(result.remainingCostBasis, 1000);
-});
-
-test('FIFO full sell closes every lot', () => {
-  const result = engine.planLotDisposal(lots, 20, 'fifo');
-  assert.equal(result.remainingQuantity, 0);
-  assert.equal(result.remainingCostBasis, 0);
-  assert.equal(result.disposedCostBasis, 3000);
-});
-
-test('Average Cost partial sell allocates pooled basis proportionally', () => {
-  const result = engine.planLotDisposal(lots, 10, 'average_cost');
-  assert.deepEqual(result.allocations, [
-    { lotId: 'lot-a', quantity: 5, costBasis: 500 },
-    { lotId: 'lot-b', quantity: 5, costBasis: 1000 }
-  ]);
-  assert.equal(result.disposedCostBasis, 1500);
-  assert.equal(result.remainingCostBasis, 1500);
-});
-
 test('sell validation prevents overselling and negative net proceeds', () => {
   const position = { quantity: 10, openedOn: '2026-01-01' };
   assert.equal(engine.validateSellPayload({ positionId: 'p', destinationAccountId: 'a', tradeDate: '2026-02-01', quantity: 11, unitPrice: 10, fees: 0, taxes: 0 }, position).valid, false);
@@ -84,6 +51,7 @@ test('does not expose duplicate position performance calculators', () => {
   assert.equal(engine.calculatePositionMetrics, undefined);
   assert.equal(engine.calculateRealizedGain, undefined);
   assert.equal(engine.calculateAllocations, undefined);
+  assert.equal(engine.planLotDisposal, undefined);
 });
 
 test('preserves unavailable ROI and allocation as null', () => {
@@ -113,12 +81,23 @@ test('migration is additive, guarded, and transaction-led', () => {
   assert.ok(!sql.includes('pg_cron'));
 });
 
-test('frontend uses the canonical Investment service before app', () => {
+test('frontend exposes only real-world trade inputs and uses the canonical service', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'frontend', 'index.html'), 'utf8');
   assert.ok(html.includes('id="page-investments"'));
   assert.ok(html.indexOf('js/investments.service.js') < html.indexOf('js/app.js'));
-  assert.ok(html.includes('Crypto (foundation only)'));
-  assert.ok(html.includes('Business Investment (foundation only)'));
+  assert.ok(html.includes('Price Per Share'));
+  assert.ok(html.includes('Broker Fee'));
+  assert.ok(!html.includes('Cost Basis Method'));
+  assert.ok(!html.includes('Current Market Price (BDT)'));
+});
+
+test('position upgrade delegates calculations to backend RPCs', () => {
+  const sql = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '20260717000060_060_investment_position_engine_upgrade.sql'), 'utf8').toLowerCase();
+  assert.ok(sql.includes('record_investment_buy'));
+  assert.ok(sql.includes('investment_position_engine'));
+  assert.ok(sql.includes('preview_investment_trade'));
+  assert.ok(sql.includes("actiontype', a.action_type"));
+  assert.ok(sql.includes('sell quantity exceeds the open position'));
 });
 
 console.log('Investment Engine tests passed.');

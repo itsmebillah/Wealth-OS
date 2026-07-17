@@ -7,10 +7,46 @@
 
 ## Table of Contents
 
+- [v1.2.0 — 2026-07-17](#v120--2026-07-17)
 - [v1.1.1 — 2026-07-17](#v111--2026-07-17)
 - [2026-07-15](#2026-07-15)
 - [Earlier Phases](#earlier-phases)
 - [Breaking and Compatibility Notes](#breaking-and-compatibility-notes)
+
+## v1.2.0 — 2026-07-17
+
+**Summary:** Upgraded Investments to a backend-calculated brokerage position experience.
+
+### Features
+
+- Simplified buy, sell, and price-update forms with live backend previews.
+- Canonical position and portfolio summaries, unlimited-buy history, day gain, and contribution.
+- Unified buy, sell, dividend, bonus, split, rights, and adjustment history model.
+
+### Bug Fixes
+
+- Removed manual and browser-derived cost basis, value, profit/loss, ROI, and gain fields.
+- Preserved backend oversell enforcement and exposed validation before submission.
+
+### Database Changes
+
+Migration 060 adds optional trade notes and the `record_investment_buy`, `preview_investment_trade`, and `investment_position_engine` RPCs. Existing posting functions, Transactions, lots, and accounting rules are unchanged.
+
+### Breaking Changes
+
+None. Existing investment posting RPCs and persisted positions remain compatible.
+
+### Migration Notes
+
+Apply migration 060 through the linked Supabase CLI and run `supabase/060_investment_position_engine_upgrade_verification.sql`.
+
+### Known Limitations
+
+Corporate-action persistence exists, but applying split, bonus, rights, and dividend events is future work. Authenticated browser E2E automation is not configured.
+
+### Future Work
+
+Add governed corporate-action command workflows and automated market-data providers without bypassing the canonical position engine.
 
 ## v1.1.1 — 2026-07-17
 

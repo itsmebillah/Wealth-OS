@@ -1,6 +1,6 @@
 # Wealth OS User Guide
 
-> **Version:** v1.1.1  
+> **Version:** v1.2.0
 > **Last Updated:** 2026-07-17  
 > **Status:** Current
 
@@ -11,7 +11,7 @@ Sign in, create Financial Accounts for cash locations, then record assets, inves
 ## Module Guide
 
 - **Assets:** Non-investment holdings such as real estate, business, and livestock.
-- **Investments:** Stock, Mutual Fund, ETF, and Gold positions, buys, sells, lots, and prices.
+- **Investments:** Select a Stock, Mutual Fund, ETF, or Gold asset; enter buy/sell facts only. Wealth OS derives trade totals, quantity, cost basis, weighted average, value, realized/unrealized return, ROI, day gain, and allocation. Update only price per share, and review all events in Position History.
 - **Financial Accounts:** Cash, savings, MFS, and broker cash locations.
 - **Contracts:** DPS/FDR creation, deposits, attachments, history, archive, and closure.
 - **Transactions:** Income, expenses, transfers, purchases, sales, and confirmed funding.
@@ -24,9 +24,10 @@ Sign in, create Financial Accounts for cash locations, then record assets, inves
 ## FAQ, Tips, and Troubleshooting
 
 - Derived maturity and profit values are read-only because the projection engine calculates them.
+- Investment position values are read-only because the canonical position engine calculates them. A sell above available quantity is rejected.
 - Record deposits only after confirmation; automatic debit execution is not yet available.
 - Use global search and manual search to locate features and guidance.
 - If a page fails, confirm authentication/connectivity, refresh once, and capture console/network errors.
 - Export a backup before account lifecycle operations. Forecasts are planning information, not guarantees.
 
-See [Financial Products](FINANCIAL_PRODUCTS.md), [Testing](TESTING.md), and [Security](SECURITY.md).
+See [Investments](INVESTMENTS.md), [Financial Products](FINANCIAL_PRODUCTS.md), [Testing](TESTING.md), and [Security](SECURITY.md).

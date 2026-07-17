@@ -18,7 +18,7 @@ Phases 1–2 established core schema, security, and income-producing assets. Pha
 
 ## Current Phase
 
-The current release is v1.1.1. Production migration history is synchronized through 059. Financial Products creation derives maturity, profit, totals, remaining tenure, and schedules live from the shared projection engine.
+The current release is v1.2.0. Production migration history is synchronized through 060. Investments derive brokerage position values, weighted average cost, realized/unrealized results, ROI, day gain, and allocation from canonical backend services.
 
 ## Sprint History
 

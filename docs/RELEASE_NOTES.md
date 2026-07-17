@@ -1,41 +1,42 @@
 # Wealth OS Release Notes
 
-> **Current Version:** v1.1.1<br>
+> **Current Version:** v1.2.0<br>
 > **Release Date:** 2026-07-17<br>
 > **Build:** 2026.07.17<br>
-> **Source Baseline:** `cae7c01`<br>
-> **Status:** Stable source; production database synchronized through migration 059
+> **Source Baseline:** `bc7a216`<br>
+> **Status:** Stable source; production database synchronized through migration 060
 
 ## What's New
 
-- Simplified DPS/FDR creation with Basic Information and collapsible Advanced Settings.
-- Live canonical total deposit, expected profit/maturity, maturity date, remaining deposits/days, and monthly schedules.
-- Current in-app About metadata, searchable User Manual, and Release Notes page.
+- Brokerage-style investment positions with live backend trade previews.
+- Canonical portfolio/position summaries and unified transaction/corporate-action history.
+- Current value, weighted average cost, realized/unrealized return, ROI, day gain, and portfolio contribution.
 
 ## Fixed
 
-- Removed manual inputs for derived maturity and profit values.
-- Aligned FDR preview and final submission projection settings.
-- DPS progress now follows confirmed deposits instead of optimistic automatic-payment state.
+- Removed manual investment cost basis, value, profit/loss, ROI, and gain inputs.
+- Removed browser-side lot-disposal and portfolio aggregation calculations.
+- Preserved backend oversell rejection.
 
 ## Improved
 
-- FDR projections expose monthly schedules.
-- Documentation and application metadata now share v1.1.1 terminology and limitations.
+- Buy and sell forms request only real-world trade facts.
+- Position History covers current and future brokerage event types.
 
 ## Database and Breaking Changes
 
-No database change or migration is required. The five-step creation wizard is replaced by Basic/Advanced; RPC and database contracts are unchanged.
+Migration 060 adds optional trade notes and canonical read/preview RPCs. Existing investment accounting RPCs and stored accounting are unchanged; there are no breaking changes.
 
 ## Known Issues
 
 - Automatic deposit execution and FDR renewal execution are not implemented.
 - Financial Product PDF/Excel exports remain planned.
 - Authenticated browser E2E automation is not configured.
+- Corporate-action command workflows and automated market-price feeds remain planned.
 
 ## Upcoming Features
 
-Deposit automation/reconciliation, FDR renewal, PDF/Excel statements, and authenticated browser regression coverage.
+Corporate-action commands, market-data integration, deposit automation/reconciliation, FDR renewal, PDF/Excel statements, and authenticated browser regression coverage.
 
 ## Older Releases
 
@@ -43,3 +44,4 @@ Deposit automation/reconciliation, FDR renewal, PDF/Excel statements, and authen
 - **v1.0:** Canonical accounts, contracts, investments, valuations, performance, portfolio, analytics, and release hardening.
 
 See [Changelog](CHANGELOG.md), [Financial Products](FINANCIAL_PRODUCTS.md), and [Roadmap](ROADMAP.md).
+- **v1.1.1:** Simplified Financial Products creation and synchronized documentation.

@@ -1,6 +1,6 @@
 # Wealth OS
 
-**Current Release:** v1.1.1 · Financial Products UX · Build 2026.07.17 · Source baseline `cae7c01`
+**Current Release:** v1.2.0 · Investment Position Engine Upgrade · Build 2026.07.17 · Source baseline `bc7a216`
 
 > **Purpose:** Project entry point and operating overview  
 > **Last Updated:** 2026-07-17  

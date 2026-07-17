@@ -318,6 +318,8 @@ Migration 044 must be applied only after migrations 041–043. Its backfill is g
 
 Migration 043 adds canonical `instrument_types`, `instruments`, `positions`, `position_lots`, `investment_trades`, `lot_disposals`, `position_valuations`, and `corporate_actions` objects. Operational products are Stock, Mutual Fund, ETF, and Gold; Crypto and Business Investments remain foundation-only.
 
+Migration 060 adds optional `investment_trades.notes` plus `record_investment_buy(jsonb)`, `preview_investment_trade(jsonb)`, and `investment_position_engine(uuid)`. The wrapper delegates posting to migration 043; the preview and summary read canonical positions, lots, valuations, trades, and corporate actions without replacing accounting logic.
+
 Governed RPCs are `execute_investment_buy(jsonb)`, `execute_investment_sell(jsonb)`, and `update_position_market_price(uuid,numeric,date)`. `position_snapshot` and `position_lot_snapshot` are owner-scoped read models. The linked asset remains the only existing net-worth projection, while the profitability RPC consumes Position values for linked holdings and preserves the legacy formula for every other asset.
 
 - Local `001_core_schema.sql` contains a broader transaction check constraint than currently observed production values.

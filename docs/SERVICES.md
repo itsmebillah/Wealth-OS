@@ -27,7 +27,7 @@
 | `search.service.js` | `wealthData.globalSearch`: ranked RPC results and route metadata. |
 | `financial-accounts.service.js` | `wealthFinancialAccounts`: map/validate/create/list canonical accounts and balances. |
 | `contracts.service.js` | `wealthContracts`: contract types, list/detail, payload validation, create/update/close. |
-| `investments.service.js` | `wealthInvestments`: instruments/positions/lots, governed buy/sell, price updates. |
+| `investments.service.js` | `wealthInvestments`: real-world trade/price inputs and canonical backend position summaries, previews, lots, and history. No browser cost-basis or performance formulas. |
 | `valuations.service.js` | `wealthValuations`: catalogs, selection/mapping, wealth/history reads, asset valuation recording. |
 | `performance.service.js` | `wealthPerformance`: canonical snapshots, portfolio performance, income ranking, asset performance mapping. |
 | `portfolio.service.js` | `wealthPortfolio`: portfolio engine mapping, history, and daily snapshot capture. |

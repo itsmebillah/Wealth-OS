@@ -18,6 +18,8 @@ Run `npm test`. The package script executes Node tests sequentially for asset ra
 
 Financial Products regression coverage asserts live DPS/FDR projections, confirmed-deposit progress, FDR monthly schedules, hidden derived inputs, Basic/Advanced form boundaries, canonical RPC creation, lifecycle tools, Dashboard, Analytics, reports, and reminders.
 
+Investment regression coverage asserts simplified real-world trade inputs, backend-only cost-basis/performance calculations, oversell prevention, canonical RPC ownership, corporate-action extensibility, and position-summary mapping. Migration 060 is paired with `supabase/060_investment_position_engine_upgrade_verification.sql`.
+
 ## Database Verification
 
 Migration phases include `supabase/*_verification.sql`. Execute the file paired with each migration in the correct authenticated/admin context. Verification should cover object existence/signatures, constraints, indexes, RLS/policies/grants, source-to-output totals, orphan/drift audits, idempotency, and forbidden mutations. Verification SQL is release evidence, not a replacement for backups.
