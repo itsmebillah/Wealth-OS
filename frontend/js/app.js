@@ -4370,8 +4370,9 @@ function updateAssetValuationPreview() {
   const quantity = Number(document.getElementById('valuation-quantity').value || 0);
   const input = Number(document.getElementById('valuation-input').value || 0);
   const target = document.getElementById('valuation-derived-total');
+  const preview = document.getElementById('valuation-live-preview');
   clearTimeout(_assetValuationPreviewTimer);
-  if (!(input >= 0)) { target.textContent = ''; return; }
+  if (!(input >= 0)) { target.textContent = ''; preview.hidden = true; preview.innerHTML = ''; return; }
   target.textContent = mode === 'unit_price' ? `Canonical quantity: ${quantity}. Calculating total…` : 'This asset has no measurable quantity. Validating estimate…';
   _assetValuationPreviewTimer = setTimeout(async () => {
     try {
@@ -4379,7 +4380,12 @@ function updateAssetValuationPreview() {
       target.textContent = result.inputMode === 'unit_price'
         ? `Canonical quantity: ${result.quantity}. Total valuation: ${fmtCurrency(result.totalValue)} (calculated by the backend).`
         : `Total valuation: ${fmtCurrency(result.totalValue)} (validated by the backend).`;
-    } catch (error) { target.textContent = error.message || 'Unable to calculate valuation.'; }
+      if (result.inputMode === 'unit_price') {
+        const percent = value => value == null ? 'Unavailable' : `${Number(value).toFixed(4)}%`;
+        preview.innerHTML = `<div><span>Quantity</span><strong>${Number(result.quantity)}</strong></div><div><span>Current Value</span><strong>${fmtCurrency(result.totalValue)}</strong></div><div><span>Average Cost</span><strong>${result.averageCost == null ? 'Unavailable' : fmtCurrency(result.averageCost)}</strong></div><div><span>Invested</span><strong>${result.investedAmount == null ? 'Unavailable' : fmtCurrency(result.investedAmount)}</strong></div><div><span>Unrealized Profit / Loss</span><strong>${result.unrealizedProfit == null ? 'Unavailable' : fmtCurrency(result.unrealizedProfit)}</strong></div><div><span>ROI / Gain</span><strong>${percent(result.roi)}</strong></div><div><span>Portfolio Contribution</span><strong>${percent(result.portfolioContribution)}</strong></div>`;
+        preview.hidden = false;
+      } else { preview.hidden = true; preview.innerHTML = ''; }
+    } catch (error) { target.textContent = error.message || 'Unable to calculate valuation.'; preview.hidden = true; preview.innerHTML = ''; }
   }, 180);
 }
 

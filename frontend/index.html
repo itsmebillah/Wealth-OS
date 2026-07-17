@@ -584,6 +584,7 @@
       <div class="form-grid"><div class="form-group"><label>Method</label><select class="form-input" id="valuation-method" disabled></select></div><div class="form-group"><label>Source</label><input class="form-input" value="Manual" disabled></div></div>
       <div class="form-grid"><div class="form-group"><label id="valuation-input-label">Current Estimated Value</label><input type="number" min="0" step="any" class="form-input" id="valuation-input" oninput="updateAssetValuationPreview()"></div><div class="form-group"><label>Effective Date</label><input type="date" class="form-input" id="valuation-effective-date"></div></div>
       <div class="contract-form-note" id="valuation-derived-total"></div>
+      <div class="summary-grid" id="valuation-live-preview" hidden></div>
       <div class="form-grid"><div class="form-group"><label>Confidence (0-100)</label><input type="number" min="0" max="100" step="0.01" class="form-input" id="valuation-confidence"></div><div class="form-group"><label>Verification</label><select class="form-input" id="valuation-verification"><option value="unverified">Unverified</option><option value="pending">Pending</option><option value="verified">Verified</option></select></div></div>
       <div class="form-group"><label>Reason</label><textarea class="form-input" id="valuation-reason" maxlength="500" rows="3"></textarea></div>
     </div>

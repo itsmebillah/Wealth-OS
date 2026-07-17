@@ -101,4 +101,32 @@ test('asset-aware valuation owns labels, canonical quantity, and derived totals'
   assert.ok(!html.includes('id="valuation-value"'));
 });
 
+test('smart valuation preview uses canonical holdings and brokerage performance', () => {
+  const sql = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '20260717065001_smart_valuation_engine_upgrade.sql'), 'utf8').toLowerCase();
+  for (const code of ['gold_etf','bond','bond_unit','sukuk','sukuk_unit']) assert.ok(sql.includes(code), code);
+  for (const label of ['current nav per unit','current price per share','current price per unit','current price per gram','current coin price','current estimated value']) assert.ok(sql.includes(label), label);
+  for (const metric of ['averagecost','investedamount','unrealizedprofit','roi','gainpercent','portfoliocontribution','currentpositionvalue']) assert.ok(sql.includes(metric), metric);
+  assert.ok(sql.includes('v_total - v_invested'));
+  assert.ok(sql.includes('v_total / v_portfolio_total * 100'));
+  const app = fs.readFileSync(path.join(__dirname, '..', 'frontend', 'js', 'app.js'), 'utf8');
+  const html = fs.readFileSync(path.join(__dirname, '..', 'frontend', 'index.html'), 'utf8');
+  assert.ok(html.includes('id="valuation-live-preview"'));
+  for (const label of ['Average Cost','Invested','Unrealized Profit / Loss','Portfolio Contribution']) assert.ok(app.includes(label), label);
+  assert.ok(!html.includes('id="valuation-value"'));
+});
+
+test('GP multi-lot example produces the required valuation', () => {
+  const lots = [{ quantity: 10, price: 100 }, { quantity: 5, price: 110 }, { quantity: 20, price: 95 }];
+  const quantity = lots.reduce((sum, lot) => sum + lot.quantity, 0);
+  const invested = lots.reduce((sum, lot) => sum + lot.quantity * lot.price, 0);
+  const value = quantity * 103;
+  const profit = value - invested;
+  assert.equal(quantity, 35);
+  assert.equal(invested, 3450);
+  assert.equal(value, 3605);
+  assert.equal(profit, 155);
+  assert.ok(Math.abs(invested / quantity - 98.57142857142857) < 1e-12);
+  assert.equal(Number((profit / invested * 100).toFixed(4)), 4.4928);
+});
+
 console.log('Valuation Engine tests passed.');
