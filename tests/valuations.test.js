@@ -46,16 +46,24 @@ test('expected maturity projections do not replace carrying value', () => {
   assert.equal(current.id, 'carrying');
 });
 
-test('manual valuation validation preserves raw numbers', () => {
-  const result = engine.validatePayload({ assetId: 'asset', valuationMethod: 'current_market_value', value: '125000.25', effectiveDate: '2026-07-15', confidence: '92.5', verificationStatus: 'verified', reason: 'Broker statement reviewed' }, '2026-07-15');
+test('unit-price valuation validation preserves the real-world price', () => {
+  const result = engine.validatePayload({ assetId: 'asset', inputMode: 'unit_price', valuationMethod: 'current_market_value', unitPrice: '125.25', effectiveDate: '2026-07-15', confidence: '92.5', verificationStatus: 'verified', reason: 'Broker statement reviewed' }, '2026-07-15');
   assert.equal(result.valid, true);
-  assert.equal(result.value.value, 125000.25);
+  assert.equal(result.value.unitPrice, 125.25);
+  assert.equal(result.value.directValue, null);
   assert.equal(result.value.confidence, 92.5);
   assert.equal(result.value.valuationSource, 'manual');
 });
 
 test('validation rejects future dates, negative assets, and automated source impersonation', () => {
-  assert.equal(engine.validatePayload({ assetId: 'a', valuationMethod: 'book_value', value: -1, effectiveDate: '2026-07-16', valuationSource: 'market_feed', reason: 'x' }, '2026-07-15').valid, false);
+  assert.equal(engine.validatePayload({ assetId: 'a', inputMode: 'direct_value', valuationMethod: 'book_value', directValue: -1, effectiveDate: '2026-07-16', valuationSource: 'market_feed', reason: 'x' }, '2026-07-15').valid, false);
+});
+
+test('direct valuation accepts a non-quantity estimate', () => {
+  const result = engine.validatePayload({ assetId: 'land', inputMode: 'direct_value', valuationMethod: 'estimated_value', directValue: 5000000, effectiveDate: '2026-07-15', verificationStatus: 'unverified', reason: 'Comparable land sale' }, '2026-07-15');
+  assert.equal(result.valid, true);
+  assert.equal(result.value.unitPrice, null);
+  assert.equal(result.value.directValue, 5000000);
 });
 
 test('valuation service does not duplicate Portfolio or Net Worth calculations', () => {
@@ -79,6 +87,18 @@ test('frontend loads valuation service before app and exposes the page', () => {
   assert.ok(html.includes('id="page-valuations"'));
   assert.ok(html.indexOf('js/valuations.service.js') < html.indexOf('js/app.js'));
   assert.ok(html.includes('Financial account balances are system generated and read-only'));
+});
+
+test('asset-aware valuation owns labels, canonical quantity, and derived totals', () => {
+  const sql = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '20260717000061_061_asset_type_aware_valuation.sql'), 'utf8').toLowerCase();
+  for (const label of ['current price per share','current price per unit','current price per gram','current coin price','current estimated market value','current estimated property value','current estimated business value']) assert.ok(sql.includes(label));
+  assert.ok(sql.includes('round(v_quantity * v_input, 2)'));
+  assert.ok(sql.includes('calculate_asset_type_aware_valuation'));
+  assert.ok(sql.includes('revoke execute on function public.record_asset_valuation(jsonb) from authenticated'));
+  const html = fs.readFileSync(path.join(__dirname, '..', 'frontend', 'index.html'), 'utf8');
+  assert.ok(html.includes('id="valuation-input-label"'));
+  assert.ok(html.includes('id="valuation-derived-total"'));
+  assert.ok(!html.includes('id="valuation-value"'));
 });
 
 console.log('Valuation Engine tests passed.');

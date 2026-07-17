@@ -4363,23 +4363,50 @@ async function loadValuationsPage() {
   }
 }
 
-function openAssetValuation(assetId) {
+let _assetValuationPreviewTimer = null;
+function updateAssetValuationPreview() {
+  const mode = document.getElementById('valuation-input-mode').value;
+  const quantity = Number(document.getElementById('valuation-quantity').value || 0);
+  const input = Number(document.getElementById('valuation-input').value || 0);
+  const target = document.getElementById('valuation-derived-total');
+  clearTimeout(_assetValuationPreviewTimer);
+  if (!(input >= 0)) { target.textContent = ''; return; }
+  target.textContent = mode === 'unit_price' ? `Canonical quantity: ${quantity}. Calculating total…` : 'This asset has no measurable quantity. Validating estimate…';
+  _assetValuationPreviewTimer = setTimeout(async () => {
+    try {
+      const result = await window.wealthValuations.calculateAssetValuation(document.getElementById('valuation-asset-id').value, mode === 'unit_price' ? input : null, mode === 'direct_value' ? input : null);
+      target.textContent = result.inputMode === 'unit_price'
+        ? `Canonical quantity: ${result.quantity}. Total valuation: ${fmtCurrency(result.totalValue)} (calculated by the backend).`
+        : `Total valuation: ${fmtCurrency(result.totalValue)} (validated by the backend).`;
+    } catch (error) { target.textContent = error.message || 'Unable to calculate valuation.'; }
+  }, 180);
+}
+
+async function openAssetValuation(assetId) {
   const row = _valuationsData.find(item => item.subjectType === 'asset' && item.subjectId === assetId);
   if (!row) return toast('Asset valuation not found', 'error');
-  document.getElementById('valuation-asset-id').value = row.subjectId;
-  document.getElementById('valuation-asset-name').value = row.name;
-  document.getElementById('valuation-method').innerHTML = window.wealthValuations.METHODS.map(method => `<option value="${method}">${escapeHTML(window.wealthValuations.label(method))}</option>`).join('');
-  document.getElementById('valuation-method').value = row.method;
-  document.getElementById('valuation-value').value = row.currentValue;
-  document.getElementById('valuation-effective-date').value = new Date().toISOString().slice(0,10);
-  document.getElementById('valuation-confidence').value = row.confidence == null ? '' : row.confidence;
-  document.getElementById('valuation-verification').value = 'unverified';
-  document.getElementById('valuation-reason').value = '';
-  openModal('modal-valuation');
+  try {
+    const context = await window.wealthValuations.getAssetValuationContext(assetId);
+    document.getElementById('valuation-asset-id').value = row.subjectId;
+    document.getElementById('valuation-asset-name').value = row.name;
+    document.getElementById('valuation-input-mode').value = context.inputMode;
+    document.getElementById('valuation-quantity').value = context.quantity == null ? '' : context.quantity;
+    document.getElementById('valuation-input-label').textContent = context.inputLabel;
+    document.getElementById('valuation-method').innerHTML = `<option value="${escapeHTML(context.valuationMethod)}">${escapeHTML(window.wealthValuations.label(context.valuationMethod))}</option>`;
+    document.getElementById('valuation-input').value = context.inputMode === 'unit_price' ? (context.currentUnitPrice == null ? '' : context.currentUnitPrice) : context.currentTotalValue;
+    document.getElementById('valuation-effective-date').value = new Date().toISOString().slice(0,10);
+    document.getElementById('valuation-confidence').value = row.confidence == null ? '' : row.confidence;
+    document.getElementById('valuation-verification').value = 'unverified';
+    document.getElementById('valuation-reason').value = '';
+    updateAssetValuationPreview();
+    openModal('modal-valuation');
+  } catch (error) { toast(error.message || 'Valuation context could not be loaded', 'error'); }
 }
 
 async function submitAssetValuation() {
-  const payload = { assetId: document.getElementById('valuation-asset-id').value, valuationMethod: document.getElementById('valuation-method').value, valuationSource: 'manual', value: document.getElementById('valuation-value').value, effectiveDate: document.getElementById('valuation-effective-date').value, confidence: document.getElementById('valuation-confidence').value, verificationStatus: document.getElementById('valuation-verification').value, reason: document.getElementById('valuation-reason').value };
+  const inputMode = document.getElementById('valuation-input-mode').value;
+  const input = document.getElementById('valuation-input').value;
+  const payload = { assetId: document.getElementById('valuation-asset-id').value, inputMode, unitPrice: inputMode === 'unit_price' ? input : null, directValue: inputMode === 'direct_value' ? input : null, valuationMethod: document.getElementById('valuation-method').value, valuationSource: 'manual', effectiveDate: document.getElementById('valuation-effective-date').value, confidence: document.getElementById('valuation-confidence').value, verificationStatus: document.getElementById('valuation-verification').value, reason: document.getElementById('valuation-reason').value };
   const validation = window.wealthValuations.validatePayload(payload);
   if (!validation.valid) return toast(validation.errors[0], 'error');
   const button = document.getElementById('valuation-save-btn'); button.disabled = true;
@@ -4398,7 +4425,7 @@ async function openValuationHistory(subjectType, subjectId) {
   openModal('modal-valuation-history');
   try {
     const history = await window.wealthValuations.getValuationHistory(subjectType, subjectId);
-    document.getElementById('valuation-history-body').innerHTML = history.length ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>Effective</th><th>Recorded</th><th>Value</th><th>Method</th><th>Source</th><th>Verification</th><th>Reason</th></tr></thead><tbody>${history.map(item => `<tr><td>${escapeHTML(item.effectiveDate)}</td><td>${escapeHTML(item.recordedAt ? new Date(item.recordedAt).toLocaleString() : '')}</td><td>${fmtCurrency(item.value)}</td><td>${escapeHTML(window.wealthValuations.label(item.method))}</td><td>${escapeHTML(window.wealthValuations.label(item.source))}</td><td>${escapeHTML(window.wealthValuations.label(item.verificationStatus))}</td><td>${escapeHTML(item.reason)}</td></tr>`).join('')}</tbody></table></div>` : emptyStateHTML('fa-clock-rotate-left', 'No history', 'No valuation entries were found.');
+    document.getElementById('valuation-history-body').innerHTML = history.length ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>Effective</th><th>Recorded</th><th>Input</th><th>Total Value</th><th>Method</th><th>Source</th><th>Verification</th><th>Reason</th></tr></thead><tbody>${history.map(item => `<tr><td>${escapeHTML(item.effectiveDate)}</td><td>${escapeHTML(item.recordedAt ? new Date(item.recordedAt).toLocaleString() : '')}</td><td>${item.inputMode === 'unit_price' ? `${fmtCurrency(item.unitPrice)} × ${Number(item.quantity)}` : 'Direct estimate'}</td><td>${fmtCurrency(item.value)}</td><td>${escapeHTML(window.wealthValuations.label(item.method))}</td><td>${escapeHTML(window.wealthValuations.label(item.source))}</td><td>${escapeHTML(window.wealthValuations.label(item.verificationStatus))}</td><td>${escapeHTML(item.reason)}</td></tr>`).join('')}</tbody></table></div>` : emptyStateHTML('fa-clock-rotate-left', 'No history', 'No valuation entries were found.');
   } catch (error) { document.getElementById('valuation-history-body').innerHTML = emptyStateHTML('fa-circle-exclamation', 'History unavailable', escapeHTML(error.message || 'Unable to load history')); }
 }
 
