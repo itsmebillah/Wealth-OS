@@ -989,6 +989,47 @@ function renderProfileAchievementHistory(){
 /* ════ DASHBOARD ════ */
 let _dashData = null;
 let _chartAlloc = null, _chartTrend = null, _chartIncExp = null;
+let _financialProductsAnalytics = null;
+const _fpCharts = {};
+
+function productTimelineHTML(items) {
+  const icons={upcoming_deposit:'fa-calendar-plus',missed_deposit:'fa-triangle-exclamation',maturity:'fa-flag-checkered',renewal:'fa-rotate'};
+  const labels={upcoming_deposit:'Upcoming Deposit',missed_deposit:'Missed Deposit',maturity:'Maturity',renewal:'Renewal'};
+  return items.length ? items.map(item=>`<div class="product-timeline-row ${escapeHTML(item.eventType)}"><i class="fa-solid ${icons[item.eventType]||'fa-circle'}"></i><div><strong>${escapeHTML(labels[item.eventType]||contractStatusLabel(item.eventType))}</strong><span>${escapeHTML(item.name)} · ${escapeHTML(item.eventDate||'')}</span></div><b>${fmtCurrency(item.amount)}</b></div>`).join('') : '<div class="contract-form-note">No upcoming product events.</div>';
+}
+
+function renderFinancialProductsDashboard(model) {
+  const s=model.summary;
+  const values=[['Total DPS',s.totalDps,true],['Total FDR',s.totalFdr,true],['Projected Value',s.projectedValue],['Current Value',s.currentValue],['Expected Profit',s.expectedProfit],['Upcoming Deposits',s.upcomingDeposits,true],['Upcoming Maturity',s.upcomingMaturity||'None',true],['Monthly Commitment',s.monthlyCommitment]];
+  document.getElementById('financial-products-dashboard-summary').innerHTML=values.map(row=>`<div class="product-kpi"><span>${row[0]}</span><strong>${row[2]?escapeHTML(String(row[1])):fmtCurrency(row[1])}</strong></div>`).join('');
+  document.getElementById('financial-products-progress').innerHTML=`<div class="progress-bar"><div class="progress-fill" style="width:${Math.max(0,Math.min(100,s.depositProgress))}%"></div></div><div class="contract-form-note">${s.depositProgress.toFixed(1)}% deposit health</div>`;
+  document.getElementById('financial-products-dashboard-timeline').innerHTML=productTimelineHTML(model.timeline.slice(0,4));
+}
+
+function productChart(key,id,type,labels,datasets) {
+  if(_fpCharts[key])_fpCharts[key].destroy();
+  const canvas=document.getElementById(id); if(!canvas)return;
+  _fpCharts[key]=new Chart(canvas,{type,data:{labels,datasets},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:'#94A3B8'}}},scales:type==='doughnut'?{}:{x:{ticks:{color:'#64748B'},grid:{display:false}},y:{ticks:{color:'#64748B',callback:v=>'৳'+fmt(v)},grid:{color:'rgba(255,255,255,.05)'}}}}});
+}
+
+function renderFinancialProductsAnalytics(model) {
+  const roi=model.roiSummary;
+  document.getElementById('product-analytics-roi').innerHTML=`<div class="product-kpi"><span>Interest Earned</span><strong>${fmtCurrency(model.interestEarned)}</strong></div><div class="product-kpi"><span>Expected Profit</span><strong>${fmtCurrency(roi.expectedProfit)}</strong></div><div class="product-kpi"><span>Invested Value</span><strong>${fmtCurrency(roi.investedValue)}</strong></div><div class="product-kpi"><span>ROI Summary</span><strong>${roi.expectedRoi==null?'N/A':roi.expectedRoi.toFixed(2)+'%'}</strong></div>`;
+  const colors=['#6366F1','#22C55E','#F59E0B','#06B6D4','#8B5CF6','#EF4444'];
+  productChart('expected','fp-chart-expected-actual','bar',model.expectedVsActual.map(x=>x.name),[{label:'Expected',data:model.expectedVsActual.map(x=>x.expected),backgroundColor:'#6366F1'},{label:'Actual',data:model.expectedVsActual.map(x=>x.actual),backgroundColor:'#22C55E'}]);
+  productChart('institution','fp-chart-institution','doughnut',model.institutionDistribution.map(x=>x.label),[{data:model.institutionDistribution.map(x=>x.value),backgroundColor:colors,borderWidth:0}]);
+  productChart('deposits','fp-chart-deposit-trend','line',model.monthlyDepositTrend.map(x=>String(x.month).slice(0,7)),[{label:'Deposits',data:model.monthlyDepositTrend.map(x=>x.value),borderColor:'#22C55E',backgroundColor:'rgba(34,197,94,.12)',fill:true,tension:.35}]);
+  productChart('maturity','fp-chart-maturity','bar',model.maturityTimeline.map(x=>String(x.month).slice(0,7)),[{label:'Maturity Value',data:model.maturityTimeline.map(x=>x.value),backgroundColor:'#8B5CF6'}]);
+  productChart('commitment','fp-chart-commitment','bar',model.cashCommitment.map(x=>String(x.month).slice(0,7)),[{label:'Cash Commitment',data:model.cashCommitment.map(x=>x.value),backgroundColor:'#F59E0B'}]);
+  productChart('allocation','fp-chart-allocation','doughnut',model.productAllocation.map(x=>contractStatusLabel(x.label)),[{data:model.productAllocation.map(x=>x.value),backgroundColor:colors,borderWidth:0}]);
+  document.getElementById('financial-products-analytics-timeline').innerHTML=productTimelineHTML(model.timeline);
+}
+
+async function loadFinancialProductsInsights(target) {
+  if(!window.wealthProductAnalytics)return;
+  try { _financialProductsAnalytics=await window.wealthProductAnalytics.getDashboardAnalytics(); if(target==='dashboard')renderFinancialProductsDashboard(_financialProductsAnalytics); else renderFinancialProductsAnalytics(_financialProductsAnalytics); }
+  catch(error){ const id=target==='dashboard'?'financial-products-dashboard-summary':'product-analytics-roi'; const el=document.getElementById(id); if(el)el.innerHTML=`<div class="contract-form-note">${escapeHTML(error.message||'Financial Products insights unavailable')}</div>`; }
+}
 
 function renderDashboard(d) {
   
@@ -3402,6 +3443,7 @@ async function loadDashboard() {
     if (data.error) { toast('Dashboard error: ' + data.error, 'error'); return; }
     _dashData = data;
     renderDashboard(data);
+    await loadFinancialProductsInsights('dashboard');
   } catch (error) {
     toast(error && error.message ? error.message : 'Failed to load dashboard', 'error');
   }
@@ -4639,6 +4681,7 @@ async function loadAnalytics(days, btn) {
   const d = await window.wealthData.getAnalyticsData(days);
   if (d.error) { toast(d.error,'error'); return; }
   renderAnalytics(d);
+  await loadFinancialProductsInsights('analytics');
 }
 
 window.addEventListener('load', async () => {

@@ -4,6 +4,7 @@ const path = require('node:path');
 globalThis.wealthPortfolio = require('../frontend/js/portfolio.service.js');
 globalThis.wealthPerformance = require('../frontend/js/performance.service.js');
 const analytics = require('../frontend/js/analytics.service.js');
+const productAnalytics = require('../frontend/js/financial-products.analytics.service.js');
 
 function test(name,fn){try{fn();console.log('PASS',name);}catch(error){console.error('FAIL',name);throw error;}}
 
@@ -96,6 +97,21 @@ test('frontend loads Analytics after its dependencies and before consumers',()=>
   assert.ok(html.indexOf('js/portfolio.service.js')<html.indexOf('js/analytics.service.js'));
   assert.ok(html.indexOf('js/analytics.service.js')<html.indexOf('js/assets.service.js'));
   assert.ok(html.indexOf('js/analytics.service.js')<html.indexOf('js/app.js'));
+});
+
+test('maps Financial Products dashboard, analytics, and lifecycle timeline without recalculation',()=>{
+  const model=productAnalytics.mapPayload({summary:{totalDps:2,totalFdr:1,projectedValue:'330000',currentValue:'280000',expectedProfit:'50000',upcomingDeposits:2,upcomingMaturity:'2027-01-01',monthlyCommitment:'10000',depositProgress:'92.5'},expectedVsActual:[{contractId:'c1',name:'DPS',productType:'dps',expected:'120000',actual:'117000',difference:'-3000',accuracy:'97.5'}],institutionDistribution:[{label:'Bank A',value:'280000',product_count:3}],monthlyDepositTrend:[{month:'2026-07-01',value:'10000',deposits:2}],maturityTimeline:[],cashCommitment:[],productAllocation:[{label:'dps',value:'180000',product_count:2}],interestEarned:'4500',roiSummary:{expectedProfit:'50000',investedValue:'280000',expectedRoi:'17.86',averageAccuracy:'97.5'},timeline:[{contract_id:'c1',name:'DPS',event_type:'upcoming_deposit',event_date:'2026-08-01',amount:'5000'}]});
+  assert.equal(model.summary.totalDps,2);assert.equal(model.summary.depositProgress,92.5);assert.equal(model.expectedVsActual[0].actual,117000);
+  assert.equal(model.institutionDistribution[0].count,3);assert.equal(model.interestEarned,4500);assert.equal(model.timeline[0].eventType,'upcoming_deposit');
+});
+
+test('Financial Products insights are read-only, canonical, and cover every requested module',()=>{
+  const sql=fs.readFileSync(path.join(__dirname,'..','supabase','migrations','20260717000054_054_financial_products_dashboard_analytics.sql'),'utf8').toLowerCase();
+  ['totaldps','totalfdr','projectedvalue','currentvalue','expectedprofit','upcomingdeposits','upcomingmaturity','monthlycommitment','depositprogress','expectedvsactual','institutiondistribution','monthlydeposittrend','maturitytimeline','cashcommitment','productallocation','interestearned','roisummary','upcoming_deposit','missed_deposit','maturity','renewal'].forEach(value=>assert.ok(sql.includes(value),value));
+  ['insert into','update public.','delete from','financial_product_drafts','financial_product_audit_log'].forEach(value=>assert.ok(!sql.includes(value),value));
+  const html=fs.readFileSync(path.join(__dirname,'..','frontend','index.html'),'utf8');
+  assert.ok(html.includes('financial-products-summary-card'));assert.ok(html.includes('financial-products.analytics.service.js'));
+  assert.ok(html.indexOf('financial-products.analytics.service.js')<html.indexOf('js/app.js'));
 });
 
 console.log('Analytics and Reporting Engine tests passed.');
