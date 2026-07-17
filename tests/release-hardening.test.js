@@ -71,6 +71,21 @@ test('Apps Script is a signed-in redirect bridge with one entry point', () => {
   assert(!/profit\s*=|roi\s*=|netWorth\s*=|SpreadsheetApp|doPost\s*\(/.test(code));
 });
 
+test('re-hardens SECURITY DEFINER functions created after the original release sweep', () => {
+  const migration = read('supabase/migrations/20260717000059_059_security_definer_anon_rehardening.sql').toLowerCase();
+  const verification = read('supabase/059_security_definer_anon_rehardening_verification.sql').toLowerCase();
+  assert(migration.includes("n.nspname='public' and p.prosecdef"));
+  assert(migration.includes("revoke execute on function %s from anon"));
+  assert(migration.includes("revoke execute on function %s from public"));
+  assert(migration.includes("grant execute on function %s to service_role"));
+  assert(!migration.includes('create or replace function public.'));
+  assert(verification.includes('direct_anon_execute'));
+  assert(verification.includes('direct_public_execute'));
+  assert(verification.includes("has_function_privilege('anon'"));
+  assert(verification.includes("has_function_privilege('authenticated'"));
+  assert(verification.includes("has_function_privilege('service_role'"));
+});
+
 test('canonical CRUD dialogs have unique DOM ownership and one transaction mode handler', () => {
   const html = read('frontend/index.html');
   const app = read('frontend/js/app.js');

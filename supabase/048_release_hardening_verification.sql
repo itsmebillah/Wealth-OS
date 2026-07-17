@@ -57,6 +57,11 @@ end;
 $$;
 
 select procedure.oid::regprocedure::text function_name,
+  exists(select 1 from aclexplode(coalesce(procedure.proacl, acldefault('f', procedure.proowner))) privilege
+    join pg_roles role on role.oid=privilege.grantee
+    where role.rolname='anon' and privilege.privilege_type='EXECUTE') direct_anon_execute,
+  exists(select 1 from aclexplode(coalesce(procedure.proacl, acldefault('f', procedure.proowner))) privilege
+    where privilege.grantee=0 and privilege.privilege_type='EXECUTE') direct_public_execute,
   has_function_privilege('anon', procedure.oid, 'EXECUTE') anon_execute,
   has_function_privilege('authenticated', procedure.oid, 'EXECUTE') authenticated_execute,
   has_function_privilege('service_role', procedure.oid, 'EXECUTE') service_role_execute,
