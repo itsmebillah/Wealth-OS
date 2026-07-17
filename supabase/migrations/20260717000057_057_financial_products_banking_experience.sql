@@ -53,8 +53,8 @@ begin
         count(*) filter(where display_status='paid') paid,count(*) filter(where display_status='pending') pending,
         count(*) filter(where display_status='missed') missed,count(*) filter(where display_status='late') late,
         count(*) filter(where display_status='skipped') skipped from schedule group by 1) x),'[]'::jsonb),
-    'yearlySchedule',coalesce((select jsonb_agg(to_jsonb(x) order by x.year) from (
-      select extract(year from due_date)::integer year,sum(deposit_amount) amount,count(*) entries,
+    'yearlySchedule',coalesce((select jsonb_agg(to_jsonb(x) order by x."year") from (
+      select extract(year from due_date)::integer as "year",sum(deposit_amount) amount,count(*) entries,
         count(*) filter(where display_status in ('paid','late')) completed,count(*) filter(where display_status in ('pending','missed')) remaining
       from schedule group by 1) x),'[]'::jsonb),
     'activityFeed',coalesce((select jsonb_agg(jsonb_build_object('id',x.id,'contractId',x.contract_id,'productName',x.product_name,

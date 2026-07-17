@@ -12,9 +12,10 @@ declare
   v_closure_value numeric(18,2); v_closure_impact numeric(18,2):=0; v_snapshot_id uuid;
   v_original_rate numeric(9,4); v_actual_rate numeric(9,4); v_actual_profit numeric(18,2);
 begin
-  select c,ct.code into v_contract,v_type from public.contracts c join public.contract_types ct on ct.id=c.contract_type_id
+  select c.* into v_contract from public.contracts c join public.contract_types ct on ct.id=c.contract_type_id
   where c.id=p_contract_id and c.user_id=v_user_id and ct.code in ('dps','fixed_deposit');
   if not found then raise exception 'Financial product not found'; end if;
+  select ct.code into v_type from public.contract_types ct where ct.id=v_contract.contract_type_id;
   select id into v_assumption_id from public.financial_product_assumption_versions where contract_id=p_contract_id order by version_number desc limit 1;
   if v_assumption_id is null then
     insert into public.financial_product_assumption_versions(contract_id,user_id,version_number,effective_from,assumptions,reason)

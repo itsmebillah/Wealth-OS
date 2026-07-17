@@ -108,10 +108,14 @@ declare
   v_closure_impact numeric(18,2);
   v_snapshot_id uuid;
 begin
-  select c, ct.code into v_contract, v_type from public.contracts c
+  select c.* into v_contract from public.contracts c
   join public.contract_types ct on ct.id=c.contract_type_id
   where c.id=p_contract_id and c.user_id=v_user_id and ct.code in ('dps','fixed_deposit');
   if not found then raise exception 'Financial product not found'; end if;
+
+  select ct.code into v_type
+  from public.contract_types ct
+  where ct.id=v_contract.contract_type_id;
 
   select id into v_assumption_id from public.financial_product_assumption_versions
   where contract_id=p_contract_id order by version_number desc limit 1;

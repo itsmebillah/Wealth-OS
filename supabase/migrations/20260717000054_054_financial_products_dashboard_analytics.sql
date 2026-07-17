@@ -41,14 +41,14 @@ begin
       'difference',coalesce(difference_amount,0),'accuracy',coalesce(projection_accuracy,100)) order by name) from products),'[]'::jsonb),
     'institutionDistribution',coalesce((select jsonb_agg(to_jsonb(x) order by x.value desc) from (
       select coalesce(nullif(institution_name,''),'Unspecified') label,sum(current_value) value,count(*) product_count from products group by 1) x),'[]'::jsonb),
-    'monthlyDepositTrend',coalesce((select jsonb_agg(to_jsonb(x) order by x.month) from (
-      select date_trunc('month',deposited_on)::date month,sum(amount) value,count(*) deposits from public.contract_deposit_events
+    'monthlyDepositTrend',coalesce((select jsonb_agg(to_jsonb(x) order by x."month") from (
+      select date_trunc('month',deposited_on)::date as "month",sum(amount) value,count(*) deposits from public.contract_deposit_events
       where user_id=v_user_id and deposited_on>=date_trunc('month',p_as_of_date)-interval '11 months' group by 1) x),'[]'::jsonb),
-    'maturityTimeline',coalesce((select jsonb_agg(to_jsonb(x) order by x.month) from (
-      select date_trunc('month',maturity_date)::date month,sum(coalesce(expected_maturity_value,expected_maturity_amount)) value,count(*) products
+    'maturityTimeline',coalesce((select jsonb_agg(to_jsonb(x) order by x."month") from (
+      select date_trunc('month',maturity_date)::date as "month",sum(coalesce(expected_maturity_value,expected_maturity_amount)) value,count(*) products
       from products where maturity_date>=p_as_of_date group by 1) x),'[]'::jsonb),
-    'cashCommitment',coalesce((select jsonb_agg(to_jsonb(x) order by x.month) from (
-      select date_trunc('month',due_date)::date month,sum(planned_amount) value,count(*) deposits from schedule
+    'cashCommitment',coalesce((select jsonb_agg(to_jsonb(x) order by x."month") from (
+      select date_trunc('month',due_date)::date as "month",sum(planned_amount) value,count(*) deposits from schedule
       where product_type='dps' and status='planned' and due_date>=p_as_of_date group by 1 order by 1 limit 12) x),'[]'::jsonb),
     'productAllocation',coalesce((select jsonb_agg(to_jsonb(x) order by x.value desc) from (
       select product_type label,sum(current_value) value,count(*) product_count from products group by product_type) x),'[]'::jsonb),
