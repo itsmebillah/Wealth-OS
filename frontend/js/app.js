@@ -3784,6 +3784,18 @@ function renderContractCard(contract) {
       </div>` : ''}
     </article>`;
 }
+let _financialProductReports=null;
+let _financialProductReportTab='dps';
+function productReportRow(label,value,meta){return `<div class="report-list-item product-report-row"><span><strong>${escapeHTML(label||'Product')}</strong>${meta?`<small>${escapeHTML(meta)}</small>`:''}</span><b>${value}</b></div>`;}
+function setProductReportTab(tab,button){_financialProductReportTab=tab;document.querySelectorAll('.product-report-tabs .filter-btn').forEach(x=>x.classList.remove('active'));if(button)button.classList.add('active');renderFinancialProductReport();}
+function renderFinancialProductReport(){const target=document.getElementById('financial-products-report-content');const r=_financialProductReports;if(!target||!r)return;
+  if(_financialProductReportTab==='dps')target.innerHTML=r.dpsStatements.map(x=>productReportRow(x.name,fmtCurrency(Number(x.actualValue||0)),`${x.institution||'Institution not set'} · ${x.completedDeposits||0} deposits · Maturity ${x.maturityDate||'—'}`)).join('')||'<div class="contract-form-note">No DPS statements for this account.</div>';
+  else if(_financialProductReportTab==='fdr')target.innerHTML=r.fdrStatements.map(x=>productReportRow(x.name,fmtCurrency(Number(x.actualValue||0)),`${x.institution||'Institution not set'} · Principal ${fmtCurrency(Number(x.principal||0))} · Maturity ${x.maturityDate||'—'}`)).join('')||'<div class="contract-form-note">No FDR statements for this account.</div>';
+  else if(_financialProductReportTab==='deposits')target.innerHTML=r.depositHistory.map(x=>productReportRow(x.productName,fmtCurrency(Number(x.amount||0)),`${x.depositedOn||''} · ${contractStatusLabel(x.status)}`)).join('')||'<div class="contract-form-note">No deposits in the selected report period.</div>';
+  else if(_financialProductReportTab==='interest')target.innerHTML=`<div class="product-kpi-grid"><div class="product-kpi"><span>Expected Interest</span><strong>${fmtCurrency(r.interestSummary.expectedInterest)}</strong></div><div class="product-kpi"><span>Actual Interest</span><strong>${fmtCurrency(r.interestSummary.actualInterest)}</strong></div></div>`+r.interestSummary.products.map(x=>productReportRow(x.name,fmtCurrency(Number(x.actualInterest||0)),`Expected ${fmtCurrency(Number(x.expectedInterest||0))}`)).join('');
+  else target.innerHTML=r.upcomingMaturities.map(x=>productReportRow(x.name,fmtCurrency(Number(x.expectedValue||0)),`${x.maturityDate||''} · ${Number(x.daysRemaining||0)} days · ${x.autoRenewal?'Auto renewal on':'Manual maturity'}`)).join('')||'<div class="contract-form-note">No upcoming maturities.</div>';
+}
+async function loadFinancialProductReports(year,month){const target=document.getElementById('financial-products-report-content');if(!window.wealthProductCompletion||!target)return;target.innerHTML='<div class="contract-form-note">Loading Financial Products reports...</div>';try{_financialProductReports=await window.wealthProductCompletion.getReports(year,month);renderFinancialProductReport();}catch(error){target.innerHTML=`<div class="contract-form-note">${escapeHTML(error.message||'Financial Products reports unavailable')}</div>`;}}
 
 function openProductWhatIf(contractId) {
   const contract = _contractsData.find(item => item.id === contractId);
@@ -4665,6 +4677,7 @@ async function loadMonthlyReport() {
     const r = await window.wealthData.generateMonthlyReport(year, month);
     if (r.error) throw new Error(r.error);
     renderReport(r);
+    await loadFinancialProductReports(year, month);
   } catch (error) {
     target.innerHTML = emptyStateHTML('fa-triangle-exclamation', 'Report generation failed', 'Try again in a moment. If the problem continues, check your report data sources.');
     toast(error && error.message ? error.message : 'Report generation failed', 'error');

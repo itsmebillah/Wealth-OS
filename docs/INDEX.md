@@ -32,6 +32,7 @@
 - [Services](SERVICES.md) — frontend service modules and ownership.
 - [Frontend](FRONTEND.md) — pages, navigation, components, and state.
 - [Security](SECURITY.md) — authentication, authorization, threats, secrets.
+- [Wealth OS v1.1 Financial Products Completion](wealth-os-v1.1-financial-products-completion.md) — implementation, architecture, deployment order, and future work.
 
 ## Operations and Governance
 

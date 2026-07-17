@@ -4,6 +4,7 @@ const path = require('path');
 
 const contracts = require('../frontend/js/contracts.service.js');
 const banking = require('../frontend/js/financial-products.banking.service.js');
+const completion = require('../frontend/js/financial-products.completion.service.js');
 
 function test(name, fn) {
   try {
@@ -339,6 +340,25 @@ test('premium banking experience is read-only and includes timeline, calendars, 
   const html=fs.readFileSync(path.join(__dirname,'..','frontend','index.html'),'utf8');
   ['Timeline','Deposit Calendar','Upcoming Deposits','Upcoming Maturities','Schedule','Activity Feed'].forEach(label=>assert.ok(html.includes(label),label));
   assert.ok(html.includes('financial-products.banking.service.js'));
+});
+
+test('maps final product statements and deterministic reminders', () => {
+  const reports=completion.mapReports({dpsStatements:[{name:'DPS'}],fdrStatements:[{name:'FDR'}],depositHistory:[{amount:5000}],interestSummary:{expectedInterest:'1000',actualInterest:'900',products:[]},upcomingMaturities:[{name:'FDR'}]});
+  assert.equal(reports.dpsStatements.length,1);assert.equal(reports.interestSummary.actualInterest,900);assert.equal(reports.upcomingMaturities.length,1);
+  const reminders=completion.mapNotifications([{id:'product-deposit-due-s1',category:'Due',title:'Due today',actionType:'page',targetId:'contracts',dueDate:'2026-07-17',createdAt:'2026-07-17'}]);
+  assert.equal(reminders[0].id,'product-deposit-due-s1');assert.equal(reminders[0].targetId,'contracts');assert.equal(reminders[0].readStatus,'Unread');
+});
+
+test('final Financial Products reports and notifications are canonical and non-accounting', () => {
+  const sql=fs.readFileSync(path.join(__dirname,'..','supabase','migrations','20260717000058_058_financial_products_reports_notifications.sql'),'utf8').toLowerCase();
+  ['dpsstatements','fdrstatements','deposithistory','interestsummary','upcomingmaturities','deposit is due today','deposit was missed','deposit reminder','maturity reminder','auto-renewal reminder'].forEach(value=>assert.ok(sql.includes(value),value));
+  ['update public.','delete from','insert into public.transactions','insert into public.financial_product_projection_snapshots'].forEach(value=>assert.ok(!sql.includes(value),value));
+  assert.ok(sql.includes('contract_deposit_events'));assert.ok(sql.includes('contract_schedule_entries'));assert.ok(sql.includes('current_financial_product_projection'));
+  const html=fs.readFileSync(path.join(__dirname,'..','frontend','index.html'),'utf8');
+  ['DPS Statement','FDR Statement','Deposit History','Interest Summary','Upcoming Maturity'].forEach(label=>assert.ok(html.includes(label),label));
+  assert.ok(html.includes('financial-products.completion.service.js'));
+  const docs=fs.readFileSync(path.join(__dirname,'..','docs','wealth-os-v1.1-financial-products-completion.md'),'utf8');
+  ['Implementation Summary','Architecture Summary','Remaining Future Work'].forEach(label=>assert.ok(docs.includes(label),label));
 });
 
 console.log('Contract Engine foundation tests passed.');

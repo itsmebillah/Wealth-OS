@@ -15,7 +15,7 @@
 
 ## Summary
 
-The current repository release candidate completes Sprints 1–7 and release hardening, establishing canonical account, contract, investment, valuation, performance, portfolio/net-worth, and analytics/reporting boundaries while retaining legacy wallet/asset compatibility.
+The current repository release candidate completes Sprints 1–7, release hardening, and the Wealth OS v1.1 Financial Products Engine, including product-native DPS/FDR, immutable projection-versus-reality history, banking schedules, reports, reminders, Dashboard, and Analytics integration.
 
 ## Features
 

@@ -1700,6 +1700,10 @@
       }
     });
 
+    if (window.wealthProductCompletion) {
+      try { notifications = notifications.concat(await window.wealthProductCompletion.getNotifications()); }
+      catch (error) { /* Product reminders require the final v1.1 migration; preserve existing notifications. */ }
+    }
     notifications = notifications.concat(buildAchievementNotifications(profile));
 
     var state = readNotificationState(profile);

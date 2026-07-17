@@ -985,6 +985,7 @@
     </div>
     <div class="modal-footer"><button class="btn-secondary" onclick="closeModal('modal-product-what-if')">Close</button></div>
   </div>
+  <div class="card-panel" style="margin-top:20px"><div class="panel-header"><span class="panel-title">Financial Products Reports</span></div><div class="panel-filters product-report-tabs"><button class="filter-btn active" onclick="setProductReportTab('dps',this)">DPS Statement</button><button class="filter-btn" onclick="setProductReportTab('fdr',this)">FDR Statement</button><button class="filter-btn" onclick="setProductReportTab('deposits',this)">Deposit History</button><button class="filter-btn" onclick="setProductReportTab('interest',this)">Interest Summary</button><button class="filter-btn" onclick="setProductReportTab('maturity',this)">Upcoming Maturity</button></div><div id="financial-products-report-content"></div></div>
 </div>
 
 <div class="modal-overlay" id="modal-product-history"><div class="modal" style="max-width:820px;"><div class="modal-header"><h3 id="product-history-title">Product Activity</h3><button class="modal-close" onclick="closeModal('modal-product-history')">&times;</button></div><div class="modal-body"><div class="form-grid"><div><h4>Timeline</h4><div id="product-timeline"></div></div><div><h4>Attachments</h4><div class="form-grid"><select class="form-input" id="product-document-type"><option value="pdf">PDF</option><option value="image">Image</option><option value="certificate">Certificate</option><option value="nominee_document">Nominee document</option><option value="receipt">Receipt</option></select><input class="form-input" id="product-document-file" type="file" accept="application/pdf,image/*"><button class="btn-secondary" onclick="uploadProductAttachment()">Attach</button></div><div id="product-attachments"></div><h4>Audit Log</h4><div id="product-audit-log"></div></div></div></div><div class="modal-footer"><button class="btn-secondary" onclick="closeModal('modal-product-history')">Close</button></div></div></div>
@@ -1575,6 +1576,7 @@
 <script src="js/contracts.service.js"></script>
 <script src="js/financial-products.analytics.service.js"></script>
 <script src="js/financial-products.banking.service.js"></script>
+<script src="js/financial-products.completion.service.js"></script>
 <script src="js/investments.service.js"></script>
 <script src="js/valuations.service.js"></script>
 <script src="js/performance.service.js"></script>
