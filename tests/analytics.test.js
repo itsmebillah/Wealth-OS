@@ -130,4 +130,22 @@ test('Phase 2A Dashboard uses one read-only canonical RPC and exposes all fiftee
   assert.ok(app.includes('getDashboardMetrics()'));
 });
 
+test('Phase 2B preserves projected and actual product analytics with immutable impacts',()=>{
+  const model=productAnalytics.mapPhase2B({summary:{},products:[{contractId:'d1',name:'DPS',productType:'dps',expectedValue:'120000',actualValue:'115000',difference:'-5000',projectionAccuracy:'95.83',depositHealth:'90',expectedProfit:'12000',actualProfit:'10500',missedDepositImpact:'-5000',partialDepositImpact:'-2000',earlyClosureImpact:'0',wealthContribution:'85000'}],roiTrend:[{snapshot_date:'2026-07-01',actual_profit:'10500',invested_value:'100000',roi:'10.5'}],wealthContribution:[{contractId:'d1',name:'DPS',productType:'dps',currentValue:'30000',futureWealthContribution:'85000'}]});
+  assert.equal(model.products[0].expectedValue,120000);assert.equal(model.products[0].actualValue,115000);
+  assert.equal(model.products[0].partialDepositImpact,-2000);assert.equal(model.roiTrend[0].roi,10.5);assert.equal(model.wealthContribution[0].futureWealthContribution,85000);
+});
+
+test('Phase 2B analytics read immutable history and expose every requested comparison and chart',()=>{
+  const sql=fs.readFileSync(path.join(__dirname,'..','supabase','migrations','20260717000056_056_financial_products_analytics_phase_2b.sql'),'utf8').toLowerCase();
+  ['expectedvalue','actualvalue','difference','projectionaccuracy','deposithealth','expectedprofit','actualprofit','misseddepositimpact','partialdepositimpact','earlyclosureimpact','roitrend','wealthcontribution'].forEach(value=>assert.ok(sql.includes(value),value));
+  assert.ok(sql.includes('financial_products_dashboard_analytics(p_as_of_date)'));
+  assert.ok(sql.includes('financial_product_projection_snapshots'));assert.ok(sql.includes('financial_product_events'));
+  ['update public.','delete from','insert into'].forEach(value=>assert.ok(!sql.includes(value),value));
+  const app=fs.readFileSync(path.join(__dirname,'..','frontend','js','app.js'),'utf8');
+  ['Expected Value','Actual Value','Difference','Deposit Health','Expected Profit','Actual Profit','Missed Deposit Impact','Partial Deposit Impact','Early Closure Impact'].forEach(label=>assert.ok(app.includes(label),label));
+  const html=fs.readFileSync(path.join(__dirname,'..','frontend','index.html'),'utf8');
+  ['Projection vs Reality','Monthly Deposit Trend','Institution Distribution','Cash Commitment','Product Allocation','Maturity Timeline','ROI Trend','Wealth Contribution'].forEach(label=>assert.ok(html.includes(label),label));
+});
+
 console.log('Analytics and Reporting Engine tests passed.');

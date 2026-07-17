@@ -34,6 +34,16 @@
       todaysDueDeposits:{count:Number((payload.todaysDueDeposits||{}).count||0),amount:number((payload.todaysDueDeposits||{}).amount)},
       missedDeposits:Number(payload.missedDeposits||0),depositHealthScore:number(payload.depositHealthScore)};
   }
+  function mapPhase2B(payload){
+    var model=mapPayload(payload);
+    model.products=rows(payload&&payload.products).map(function(row){return {contractId:row.contractId||'',name:row.name||'',productType:row.productType||'',institution:row.institution||'',
+      expectedValue:number(row.expectedValue),actualValue:number(row.actualValue),difference:number(row.difference),projectionAccuracy:number(row.projectionAccuracy),
+      depositHealth:number(row.depositHealth),expectedProfit:number(row.expectedProfit),actualProfit:number(row.actualProfit),
+      missedDepositImpact:number(row.missedDepositImpact),partialDepositImpact:number(row.partialDepositImpact),earlyClosureImpact:number(row.earlyClosureImpact),wealthContribution:number(row.wealthContribution)};});
+    model.roiTrend=rows(payload&&payload.roiTrend).map(function(row){return {date:row.snapshot_date||'',actualProfit:number(row.actual_profit),investedValue:number(row.invested_value),roi:row.roi==null?null:number(row.roi)};});
+    model.wealthContribution=rows(payload&&payload.wealthContribution).map(function(row){return {contractId:row.contractId||'',name:row.name||'',productType:row.productType||'',currentValue:number(row.currentValue),futureWealthContribution:number(row.futureWealthContribution)};});
+    return model;
+  }
   function authenticatedRuntime(){
     if(typeof window==='undefined'||!window.wealthServiceContext)throw new Error('Financial Products analytics requires the authenticated runtime.');
     return window.wealthServiceContext.ensureClient();
@@ -44,9 +54,9 @@
     return mapDashboardMetrics(response.data);
   }
   async function getDashboardAnalytics(asOfDate){
-    var response=await authenticatedRuntime().rpc('financial_products_dashboard_analytics',{p_as_of_date:asOfDate||new Date().toISOString().slice(0,10)});
+    var response=await authenticatedRuntime().rpc('financial_products_analytics_phase_2b',{p_as_of_date:asOfDate||new Date().toISOString().slice(0,10)});
     if(response.error)throw response.error;
-    return mapPayload(response.data);
+    return mapPhase2B(response.data);
   }
-  return Object.freeze({mapPayload:mapPayload,mapDashboardMetrics:mapDashboardMetrics,getDashboardMetrics:getDashboardMetrics,getDashboardAnalytics:getDashboardAnalytics});
+  return Object.freeze({mapPayload:mapPayload,mapDashboardMetrics:mapDashboardMetrics,mapPhase2B:mapPhase2B,getDashboardMetrics:getDashboardMetrics,getDashboardAnalytics:getDashboardAnalytics});
 });
