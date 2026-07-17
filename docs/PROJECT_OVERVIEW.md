@@ -3,7 +3,7 @@
 > **Purpose:** Define Wealth OS vision, scope, state, and principles  
 > **Last Updated:** 2026-07-17  
 > **Status:** Current  
-> **Related Documents:** [Architecture](ARCHITECTURE.md) · [Roadmap](ROADMAP.md) · [Index](INDEX.md)
+> **Related Documents:** [Architecture](ARCHITECTURE.md) · [Canonical Future Roadmap](FUTURE.md) · [Index](INDEX.md)
 
 ## Table of Contents
 
@@ -40,4 +40,4 @@ Database engines are canonical; transactions are the cash ledger; legacy assets/
 
 ## Future Direction
 
-Future work is [Planned](FUTURE_FEATURES.md): production rollout verification, expanded automation, historical series, and continued migration from compatibility projections only when explicit accounting contracts and tests exist.
+Future work is tracked in canonical [FUTURE.md](FUTURE.md): expanded automation, Bangladesh-first capabilities, wealth intelligence, integrations, and engineering backlog items remain Planned or In Progress until explicit contracts, tests, and release evidence exist.

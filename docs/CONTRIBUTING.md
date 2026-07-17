@@ -27,3 +27,5 @@ Pull requests should state problem, implementation, user impact, database/API ch
 ## Definition of Done
 
 Code and docs agree; unknowns are labeled; tests pass; migration and verification SQL are paired; responsive/error/empty states are checked; secrets and unrelated files are absent; backward compatibility and production drift are addressed; release notes/changelog are updated when material.
+
+Feature completion must follow [FUTURE.md](FUTURE.md): move the checklist item to Completed, record release version, commit hash, and migration version (or Not applicable), then synchronize Changelog, Release Notes, in-app About metadata, and User Guide before the final commit. Roadmap audits must use `FUTURE.md`, not compatibility indexes or prior reports.

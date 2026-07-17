@@ -41,7 +41,7 @@
 
 - [Developer Guide](DEVELOPER_GUIDE.md) · [Deployment](DEPLOYMENT.md) · [Testing](TESTING.md)
 - [Contributing](CONTRIBUTING.md) · [Coding Standards](CODING_STANDARDS.md)
-- [Roadmap](ROADMAP.md) · [Future Features](FUTURE_FEATURES.md)
+- [Canonical Future Roadmap](FUTURE.md) · [Roadmap compatibility index](ROADMAP.md) · [Future Features compatibility index](FUTURE_FEATURES.md)
 - [Changelog](CHANGELOG.md) · [Release Notes](RELEASE_NOTES.md) · [Known Issues](KNOWN_ISSUES.md)
 
 ## Historical References

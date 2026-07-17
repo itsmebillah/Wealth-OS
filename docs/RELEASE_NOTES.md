@@ -43,5 +43,5 @@ Corporate-action commands, market-data integration, deposit automation/reconcili
 - **v1.1:** Financial Products Engine, projection versus reality, premium CRUD, Dashboard, Analytics, banking UX, reports, and reminders.
 - **v1.0:** Canonical accounts, contracts, investments, valuations, performance, portfolio, analytics, and release hardening.
 
-See [Changelog](CHANGELOG.md), [Financial Products](FINANCIAL_PRODUCTS.md), and [Roadmap](ROADMAP.md).
+See [Changelog](CHANGELOG.md), [Financial Products](FINANCIAL_PRODUCTS.md), and the canonical [Future Roadmap](FUTURE.md).
 - **v1.1.1:** Simplified Financial Products creation and synchronized documentation.

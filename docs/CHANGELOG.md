@@ -3,7 +3,7 @@
 > **Purpose:** Summarize chronological project milestones  
 > **Last Updated:** 2026-07-17  
 > **Status:** Repository-derived  
-> **Related Documents:** [Roadmap](ROADMAP.md) · [Release Notes](RELEASE_NOTES.md)
+> **Related Documents:** [Canonical Future Roadmap](FUTURE.md) · [Release Notes](RELEASE_NOTES.md)
 
 ## Table of Contents
 

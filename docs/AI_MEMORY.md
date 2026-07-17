@@ -28,4 +28,4 @@ DB snake_case; UI camelCase. UUID keys; owner tables use `user_id`; auth maps th
 
 ## Pitfalls and Future
 
-Do not assume `public.transaction_type`, `transactions.reference_no`, or `goals.updated_at`. Documents and optional legacy tables can drift. Activity/notifications may be generated. Do not turn null/unavailable metrics into zero or duplicate canonical formulas. `app.js`/`supabase.js` are large and browser-global load order matters. Future sprint numbers and ideas are uncommitted; consult [Future Features](FUTURE_FEATURES.md).
+Do not assume `public.transaction_type`, `transactions.reference_no`, or `goals.updated_at`. Documents and optional legacy tables can drift. Activity/notifications may be generated. Do not turn null/unavailable metrics into zero or duplicate canonical formulas. `app.js`/`supabase.js` are large and browser-global load order matters. Future sprint numbers and ideas are uncommitted; audit against canonical [FUTURE.md](FUTURE.md).

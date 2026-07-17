@@ -60,7 +60,7 @@ The repository contains Vercel rewrites, ordered Supabase migrations with verifi
 
 ## Roadmap
 
-Sprints 1–7 and release hardening exist in the local migration/test chain. Future work must be treated as **Planned** until implemented. See [Roadmap](docs/ROADMAP.md) and [Future Features](docs/FUTURE_FEATURES.md).
+Sprints 1–7 and release hardening exist in the migration/test chain. Future work must be treated as **Planned** until repository evidence satisfies the completion policy. Use [FUTURE.md](docs/FUTURE.md) as the canonical roadmap checklist.
 
 ## Contributing and License
 

@@ -3,7 +3,7 @@
 > **Purpose:** Record verified limitations, drift risks, and technical debt  
 > **Last Updated:** 2026-07-17  
 > **Status:** Current  
-> **Related Documents:** [Production Schema](PRODUCTION_SCHEMA.md) · [Security](SECURITY.md) · [Future Features](FUTURE_FEATURES.md)
+> **Related Documents:** [Production Schema](PRODUCTION_SCHEMA.md) · [Security](SECURITY.md) · [Canonical Future Roadmap](FUTURE.md)
 
 ## Table of Contents
 
