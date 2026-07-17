@@ -74,7 +74,8 @@ test('calculates a deterministic DPS schedule and banking progress', () => {
     taxRate: 10,
     exciseDuty: 50,
     processingFee: 25,
-    depositMode: 'automatic'
+    depositMode: 'automatic',
+    currentDepositedAmount: 3000
   }, '2026-03-31');
   assert.strictEqual(projection.valid, true);
   assert.strictEqual(projection.tenureMonths, 12);
@@ -101,6 +102,8 @@ test('calculates FDR accrued value, maturity value, progress, and ROI', () => {
   assert.strictEqual(projection.daysRemaining, 183);
   assert.strictEqual(projection.expectedMaturityValue, 108500);
   assert.strictEqual(projection.projectedROI, 8.5);
+  assert.strictEqual(projection.totalDeposited, 100000);
+  assert.strictEqual(projection.schedule.length, 12);
   assert.ok(projection.currentValue > 104000 && projection.currentValue < 105000);
 });
 
@@ -283,10 +286,14 @@ test('premium CRUD persistence is additive, auditable, and preserves accounting'
   assert.ok(!migration.includes('insert into public.assets'));
 });
 
-test('premium product UI provides one five-step wizard and lifecycle tools', () => {
+test('premium product UI provides simplified live projections and lifecycle tools', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'frontend', 'index.html'), 'utf8');
   const app = fs.readFileSync(path.join(__dirname, '..', 'frontend', 'js', 'app.js'), 'utf8');
-  ['1 Institution','2 Financial Details','3 Schedule','4 Interest','5 Review'].forEach(label => assert.ok(html.includes(label), label));
+  ['Basic Information','Advanced Settings','Monthly Projection Schedule'].forEach(label => assert.ok(html.includes(label), label));
+  ['Total Deposit','Expected Profit','Expected Maturity Amount','Maturity Date','Remaining Deposits','Remaining Days'].forEach(label => assert.ok(app.includes(label), label));
+  assert.ok(html.includes('id="contract-expected-profit" value="0"'));
+  assert.ok(html.includes('type="hidden" id="contract-expected-maturity"'));
+  assert.ok(app.includes('function updateContractProjection'));
   assert.strictEqual((html.match(/id="modal-contract"/g) || []).length, 1);
   ['saveContractDraft','resumeContractDraft','duplicateContract','archiveContract','openProductHistory','uploadProductAttachment'].forEach(name => assert.ok(app.includes(`function ${name}`), name));
   ['PDF','Image','Certificate','Nominee document','Receipt'].forEach(label => assert.ok(html.includes(label), label));

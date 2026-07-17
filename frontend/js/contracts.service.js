@@ -206,6 +206,7 @@
     var balance = 0;
     var totalInterest = 0;
     var completed = 0;
+    var confirmedDeposits = Math.max(0, Math.min(tenureMonths, Math.floor(Number(source.currentDepositedAmount || 0) / monthlyDeposit)));
     var schedule = [];
     for (var index = 0; index < tenureMonths; index += 1) {
       var dueDate = dateAtDepositDay(startDate, index, depositDay);
@@ -215,7 +216,7 @@
         : (balance + deposit) * monthlyRate;
       balance += deposit + interest;
       totalInterest += interest;
-      var paid = dueDate <= today && String(source.depositMode || "automatic").toLowerCase() === "automatic";
+      var paid = index < confirmedDeposits;
       if (paid) completed += 1;
       schedule.push({
         sequence: index + 1,
@@ -230,6 +231,8 @@
     var deductions = tax + Math.max(0, Number(source.exciseDuty || 0)) + Math.max(0, Number(source.processingFee || 0));
     var expectedProfit = Math.max(0, totalInterest - deductions);
     var maturityDate = calculateMaturityDate(startDate, tenureMonths);
+    var maturityTime = new Date(maturityDate + "T00:00:00Z");
+    var todayTime = new Date(today + "T00:00:00Z");
     var next = schedule.find(function (entry) { return entry.status === "pending"; }) || null;
     return {
       valid: true,
@@ -238,6 +241,7 @@
       nextDepositDate: next ? next.dueDate : "",
       completedDeposits: completed,
       remainingDeposits: tenureMonths - completed,
+      daysRemaining: Math.max(0, Math.ceil((maturityTime - todayTime) / 86400000)),
       progressPercent: roundMoney(completed / tenureMonths * 100),
       totalDeposited: roundMoney(monthlyDeposit * tenureMonths),
       expectedProfit: roundMoney(expectedProfit),
@@ -268,15 +272,32 @@
     var tax = grossInterest * Math.max(0, Number(source.taxRate || 0)) / 100;
     var netInterest = Math.max(0, grossInterest - tax - Math.max(0, Number(source.exciseDuty || 0)) - Math.max(0, Number(source.processingFee || 0)));
     var accruedInterest = netInterest * elapsedDays / totalDays;
+    var tenureMonths = normalizeTenure(source.tenure, source.tenureUnit) || Math.max(1, Math.round(totalDays / (365 / 12)));
+    var schedule = [];
+    for (var index = 1; index <= tenureMonths; index += 1) {
+      var projectionDate = index === tenureMonths ? maturityDate : calculateMaturityDate(startDate, index);
+      var projectionDays = Math.max(0, Math.min(totalDays, Math.round((new Date(projectionDate + "T00:00:00Z") - start) / 86400000)));
+      var projectionYears = projectionDays / 365;
+      var projectedGrossInterest = String(source.interestType || "compound").toLowerCase() === "simple"
+        ? principal * annualRate / 100 * projectionYears
+        : principal * (Math.pow(1 + frequency.rate, frequency.count * projectionYears) - 1);
+      var projectedNetInterest = Math.max(0, projectedGrossInterest * (1 - Math.max(0, Number(source.taxRate || 0)) / 100)
+        - (Math.max(0, Number(source.exciseDuty || 0)) + Math.max(0, Number(source.processingFee || 0))) * projectionDays / totalDays);
+      schedule.push({ sequence: index, dueDate: projectionDate, deposit: index === 1 ? roundMoney(principal) : 0,
+        interest: roundMoney(projectedNetInterest), runningBalance: roundMoney(principal + projectedNetInterest), status: projectionDate <= asOf.toISOString().slice(0, 10) ? "current" : "projected" });
+    }
     return {
       valid: true,
       currentValue: roundMoney(principal + accruedInterest),
       accruedInterest: roundMoney(accruedInterest),
       expectedMaturityValue: roundMoney(principal + netInterest),
       expectedProfit: roundMoney(netInterest),
+      totalDeposited: roundMoney(principal),
+      remainingDeposits: 0,
       daysRemaining: Math.max(0, totalDays - elapsedDays),
       progressPercent: roundMoney(elapsedDays / totalDays * 100),
-      projectedROI: roundMoney(netInterest / principal * 100)
+      projectedROI: roundMoney(netInterest / principal * 100),
+      schedule: schedule
     };
   }
 
@@ -456,7 +477,7 @@
         interestType: value.interestType,
         compoundingFrequency: value.compoundingFrequency,
         taxRate: value.taxRate, exciseDuty: value.exciseDuty, processingFee: value.processingFee,
-        depositMode: value.depositMode
+        depositMode: value.depositMode, currentDepositedAmount: value.currentDepositedAmount
       });
       if (!dps.valid) return { success: false, message: dps.error, errors: [dps.error] };
       product = Object.assign({}, value, {
@@ -480,9 +501,14 @@
         principal: value.principal,
         startDate: value.startDate,
         maturityDate: maturityDate,
+        tenure: value.tenureMonths,
+        tenureUnit: "months",
         interestRate: value.expectedProfitRate,
-        interestType: "simple",
-        taxRate: 0
+        interestType: value.interestType,
+        compoundingFrequency: value.compoundingFrequency,
+        taxRate: value.taxRate,
+        exciseDuty: value.exciseDuty,
+        processingFee: value.processingFee
       }, value.startDate);
       if (!fdr.valid) return { success: false, message: fdr.error, errors: [fdr.error] };
       product = Object.assign({}, value, {

@@ -3873,23 +3873,35 @@ async function loadContractFundingAccounts() {
     : '<option value="">Create an active Savings Account first</option>';
 }
 
-function updateContractMaturityPreview() {
-  const startDate = document.getElementById('contract-start-date').value;
-  const tenure = Number(document.getElementById('contract-tenure').value || 0);
-  document.getElementById('contract-maturity-date').value = window.wealthContracts
-    ? window.wealthContracts.calculateMaturityDate(startDate, tenure)
-    : '';
+function updateContractProjection() {
+  if (!window.wealthContracts) return;
+  const type=document.getElementById('contract-type').value;
+  const startDate=document.getElementById('contract-start-date').value;
+  const tenure=Number(document.getElementById('contract-tenure').value||0);
+  const maturityDate=window.wealthContracts.calculateMaturityDate(startDate,tenure);
+  document.getElementById('contract-maturity-date').value=maturityDate;
+  const common={startDate,tenure,tenureUnit:'months',expectedInterestRate:document.getElementById('contract-profit-rate').value,
+    interestRate:document.getElementById('contract-profit-rate').value,interestType:document.getElementById('contract-interest-type').value,
+    compoundingFrequency:document.getElementById('contract-compounding').value,taxRate:document.getElementById('contract-tax-rate').value,
+    exciseDuty:document.getElementById('contract-excise-duty').value,processingFee:document.getElementById('contract-processing-fee').value};
+  const projection=type==='dps'
+    ? window.wealthContracts.calculateDpsProjection(Object.assign({},common,{monthlyDepositAmount:document.getElementById('contract-monthly-installment').value,
+      currentDepositedAmount:document.getElementById('contract-current-deposited').value,depositDay:document.getElementById('contract-deposit-day').value,
+      depositMode:document.getElementById('contract-deposit-mode').value}))
+    : window.wealthContracts.calculateFdrProjection(Object.assign({},common,{principal:document.getElementById('contract-principal').value,maturityDate}));
+  const summary=document.getElementById('contract-live-summary');
+  const schedule=document.getElementById('contract-live-schedule');
+  if(!projection.valid){document.getElementById('contract-expected-profit').value='';document.getElementById('contract-expected-maturity').value='';summary.innerHTML='<div><span>Live projection</span><strong>Enter the basic details</strong></div>';schedule.innerHTML='<div class="contract-form-note">The monthly schedule will appear automatically.</div>';return;}
+  const maturityValue=projection.expectedMaturityAmount==null?projection.expectedMaturityValue:projection.expectedMaturityAmount;
+  document.getElementById('contract-expected-profit').value=projection.expectedProfit.toFixed(2);
+  document.getElementById('contract-expected-maturity').value=maturityValue.toFixed(2);
+  if(type==='fixed_deposit'&&!document.getElementById('contract-id').value)document.getElementById('contract-current-carrying').value=Number(document.getElementById('contract-principal').value||0).toFixed(2);
+  summary.innerHTML=`<div><span>Total Deposit</span><strong>${fmtCurrency(projection.totalDeposited)}</strong></div><div><span>Expected Profit</span><strong>${fmtCurrency(projection.expectedProfit)}</strong></div><div><span>Expected Maturity Amount</span><strong>${fmtCurrency(maturityValue)}</strong></div><div><span>Maturity Date</span><strong>${escapeHTML(maturityDate)}</strong></div><div><span>Remaining Deposits</span><strong>${Number(projection.remainingDeposits||0)}</strong></div><div><span>Remaining Days</span><strong>${Number(projection.daysRemaining||0)}</strong></div>`;
+  schedule.innerHTML=(projection.schedule||[]).map(row=>`<div class="banking-schedule-summary"><strong>${escapeHTML(row.dueDate)}</strong><span>${type==='dps'?`Deposit ${fmtCurrency(row.deposit)} · ${escapeHTML(contractStatusLabel(row.status))}`:`Projected value · ${fmtCurrency(row.runningBalance)}`}</span><b>${fmtCurrency(row.interest)} interest</b></div>`).join('')||'<div class="contract-form-note">No monthly schedule available.</div>';
 }
 
-function updateFdrMaturityAmount() {
-  if (document.getElementById('contract-type').value !== 'fixed_deposit') return;
-  const principal = Number(document.getElementById('contract-principal').value || 0);
-  const profit = Number(document.getElementById('contract-expected-profit').value || 0);
-  if (principal > 0 && profit >= 0) document.getElementById('contract-expected-maturity').value = (principal + profit).toFixed(2);
-  if (!document.getElementById('contract-current-carrying').value && principal > 0) {
-    document.getElementById('contract-current-carrying').value = principal.toFixed(2);
-  }
-}
+function updateContractMaturityPreview(){updateContractProjection();}
+function updateFdrMaturityAmount(){updateContractProjection();}
 
 async function openContractForm(contractType, contractId) {
   try {
@@ -3936,23 +3948,15 @@ async function openContractForm(contractType, contractId) {
   });
   document.getElementById('contract-form-note').textContent = isEdit
     ? 'Funded principal, installments, start date, and tenure are accounting-linked and cannot be rewritten. Expected terms and FDR carrying value may be updated.'
-    : 'Expected maturity is contractual input. Wealth OS does not infer an interest formula from the stated rate.';
+    : 'Maturity, profit, totals, remaining tenure, and schedule are calculated live by the canonical projection engine.';
   document.getElementById('save-contract-btn').textContent = isEdit ? 'Save Changes' : 'Create Contract';
-  updateContractMaturityPreview();
-  showContractWizardStep();
+  document.getElementById('contract-advanced-settings').open=false;
+  updateContractProjection();
   openModal('modal-contract');
 }
 
 function showContractWizardStep() {
-  document.querySelectorAll('.contract-wizard-step').forEach(section => section.style.display = Number(section.dataset.step) === _contractWizardStep ? 'block' : 'none');
-  document.querySelectorAll('.wizard-steps span').forEach((step,index) => step.classList.toggle('active', index + 1 === _contractWizardStep));
-  document.getElementById('contract-back-btn').style.display = _contractWizardStep > 1 ? '' : 'none';
-  document.getElementById('contract-next-btn').style.display = _contractWizardStep < 5 ? '' : 'none';
-  document.getElementById('save-contract-btn').style.display = _contractWizardStep === 5 ? '' : 'none';
-  if (_contractWizardStep === 5) {
-    const p = contractFormPayload();
-    document.getElementById('contract-review').innerHTML = `<div><span>Institution</span><strong>${escapeHTML(p.institutionName || '—')}</strong></div><div><span>Product</span><strong>${escapeHTML(p.name || 'Untitled')}</strong></div><div><span>Start</span><strong>${escapeHTML(p.startDate || '—')}</strong></div><div><span>Maturity</span><strong>${escapeHTML(document.getElementById('contract-maturity-date').value || '—')}</strong></div><div><span>Expected maturity value</span><strong>${fmtCurrency(Number(p.expectedMaturityAmount || 0))}</strong></div>`;
-  }
+  updateContractProjection();
 }
 
 function moveContractWizard(direction) { _contractWizardStep = Math.max(1, Math.min(5, _contractWizardStep + direction)); showContractWizardStep(); }
@@ -4074,7 +4078,8 @@ async function submitContractClosure() {
 document.getElementById('contract-start-date') && document.getElementById('contract-start-date').addEventListener('change', updateContractMaturityPreview);
 document.getElementById('contract-tenure') && document.getElementById('contract-tenure').addEventListener('input', updateContractMaturityPreview);
 document.getElementById('contract-principal') && document.getElementById('contract-principal').addEventListener('input', updateFdrMaturityAmount);
-document.getElementById('contract-expected-profit') && document.getElementById('contract-expected-profit').addEventListener('input', updateFdrMaturityAmount);
+document.getElementById('contract-form-live') && document.getElementById('contract-form-live').addEventListener('input', event => { if(event.target.matches('input,select,textarea')) updateContractProjection(); });
+document.getElementById('contract-form-live') && document.getElementById('contract-form-live').addEventListener('change', event => { if(event.target.matches('input,select,textarea')) updateContractProjection(); });
 
 /* INVESTMENT ENGINE */
 let _positionsData = [];
