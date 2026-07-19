@@ -1,27 +1,28 @@
 # Wealth OS Release Notes
 
-> **Current Version:** v1.2.9<br>
+> **Current Version:** v1.2.10<br>
 > **Release Date:** 2026-07-19<br>
 > **Build:** 2026.07.19<br>
-> **Source Baseline:** `dd26425`<br>
+> **Source Baseline:** `0366979`<br>
 > **Status:** Stable source; production database synchronized through migration `20260719155907`.
 
 ## What's New
 
-- Initial Investment creation now satisfies the wallet-funded Asset purchase invariant with one linked ledger row.
+- A minimal executive Dashboard centered on Net Worth, Portfolio Value, Cash Available, Portfolio Performance, and Passive Income.
+- Upcoming Product Events summarizes DPS deposits, due/missed deposits, and DPS/FDR maturities and opens Financial Products when selected.
 
 ## Fixed
 
-- Fixed new Investments failing with `wallet_funded assets require an asset_purchase transaction with wallet_id`.
-- Preserved `buy` classification for later lots without creating duplicate transactions.
+- No defect fix is included in this presentation-only release.
 
 ## Improved
 
-- Verification now guards Funding Account→Wallet resolution, the deferred Asset constraint, and Investment Trade linkage.
+- Product totals, allocation, ROI, distributions, health, deposit statistics, breakdowns, and history stay in their purpose-built Financial Products Analytics and Reports views instead of occupying Dashboard space.
+- Recent Activity and Goals Progress share a compact responsive row, while Asset Allocation remains prominent.
 
 ## Database and Breaking Changes
 
-Migration `20260719155907` classifies only a new Position's transaction as `asset_purchase`. Existing public signatures, canonical calculations, accounting amounts, ownership, holdings, Portfolio, and compatibility architecture are unchanged.
+No migration is required. Existing public signatures, canonical calculations, accounting amounts, ownership, holdings, Portfolio, Financial Products, and compatibility architecture are unchanged.
 
 ## Known Issues
 
@@ -35,6 +36,7 @@ Canonical Ownership Refactor, market-data integration, and authenticated browser
 
 ## Older Releases
 
+- **v1.2.9:** Wallet-funded Asset Purchase Recovery.
 - **v1.2.8:** Investment Buy Recovery.
 - **v1.2.7:** Investment & Asset Valuation UX.
 - **v1.2.6:** Native Browser/PWA Notifications.

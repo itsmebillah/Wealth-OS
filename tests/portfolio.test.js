@@ -107,7 +107,7 @@ test('product-native DPS and FDR enter canonical wealth exactly once',()=>{
   assert.ok(sql.includes("'financial_product'::text subject_type"));
   assert.ok(!sql.includes('insert into public.assets'));
   const app=fs.readFileSync(path.join(__dirname,'..','frontend','js','app.js'),'utf8');
-  for(const value of ["breakdown: 'financialProducts'",'renderFinancialProductsDrilldown','Current','Expected maturity','Actual projection','Next deposit'])assert.ok(app.includes(value),value);
+  for(const value of ["type === 'financialProducts'",'renderFinancialProductsDrilldown','Current','Expected maturity','Actual projection','Next deposit'])assert.ok(app.includes(value),value);
 });
 
 test('Dashboard drill-down reuses canonical engines and professional labels', () => {
@@ -122,7 +122,7 @@ test('Dashboard drill-down reuses canonical engines and professional labels', ()
   for(const group of ['stocks','mutual funds','etfs','gold','land','rental property','business','dairy farm','fish farm','financial products (dps/fdr)','others']) assert.ok(sql.includes(group),group);
   for(const type of ["breakdown: 'networth'","breakdown: 'portfolio'","breakdown: 'cash'"]) assert.ok(app.toLowerCase().includes(type),type);
   assert.ok(html.includes('Lowest Performer'));
-  assert.ok(html.includes('Lowest Performers'));
+  assert.ok(!html.includes('Lowest Performers'));
   assert.ok(!html.includes('Worst Asset'));
   assert.ok(!html.includes('Worst Performers'));
   assert.ok(app.includes('renderKpiDrilldownChart'));

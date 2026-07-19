@@ -110,7 +110,7 @@ test('Financial Products insights are read-only, canonical, and cover every requ
   ['totaldps','totalfdr','projectedvalue','currentvalue','expectedprofit','upcomingdeposits','upcomingmaturity','monthlycommitment','depositprogress','expectedvsactual','institutiondistribution','monthlydeposittrend','maturitytimeline','cashcommitment','productallocation','interestearned','roisummary','upcoming_deposit','missed_deposit','maturity','renewal'].forEach(value=>assert.ok(sql.includes(value),value));
   ['insert into','update public.','delete from','financial_product_drafts','financial_product_audit_log'].forEach(value=>assert.ok(!sql.includes(value),value));
   const html=fs.readFileSync(path.join(__dirname,'..','frontend','index.html'),'utf8');
-  assert.ok(html.includes('financial-products-summary-card'));assert.ok(html.includes('financial-products.analytics.service.js'));
+  assert.ok(html.includes('upcoming-product-events-card'));assert.ok(!html.includes('financial-products-summary-card'));assert.ok(html.includes('financial-products.analytics.service.js'));
   assert.ok(html.indexOf('financial-products.analytics.service.js')<html.indexOf('js/app.js'));
 });
 
@@ -120,14 +120,25 @@ test('Phase 2A maps every canonical Financial Products Dashboard metric',()=>{
   assert.equal(model.maturityProgress,48.25);assert.equal(model.todaysDueDeposits.count,2);assert.equal(model.depositHealthScore,95);
 });
 
-test('Phase 2A Dashboard uses one read-only canonical RPC and exposes all fifteen widgets',()=>{
+test('Phase 2A keeps all canonical product metrics while the executive Dashboard exposes only events',()=>{
   const sql=fs.readFileSync(path.join(__dirname,'..','supabase','migrations','20260717000055_055_financial_products_dashboard_phase_2a.sql'),'utf8').toLowerCase();
   ['totaldpsvalue','totalfdrvalue','totalmonthlycommitment','currentprojectedvalue','currentactualvalue','totalexpectedprofit','upcomingdeposit','upcomingmaturity','depositprogress','maturityprogress','remainingdepositcount','remainingdays','todaysduedeposits','misseddeposits','deposithealthscore'].forEach(value=>assert.ok(sql.includes(value),value));
   ['insert into','update public.','delete from'].forEach(value=>assert.ok(!sql.includes(value),value));
   assert.ok(sql.includes('current_financial_product_projection'));assert.ok(sql.includes('financial_product_snapshot'));assert.ok(sql.includes('contract_schedule_entries'));
   const app=fs.readFileSync(path.join(__dirname,'..','frontend','js','app.js'),'utf8');
-  ['Total DPS Value','Total FDR Value','Total Monthly Commitment','Current Projected Value','Current Actual Value','Total Expected Profit','Upcoming Deposit','Upcoming Maturity','Deposit Progress','Maturity Progress','Remaining Deposit Count','Remaining Days',"Today's Due Deposits",'Missed Deposits','Deposit Health Score'].forEach(label=>assert.ok(app.includes(label),label));
+  const html=fs.readFileSync(path.join(__dirname,'..','frontend','index.html'),'utf8');
+  ['DPS Deposit','Deposit Due Today','Missed Deposit','Product Maturity'].forEach(label=>assert.ok(app.includes(label),label));
+  ['Upcoming Product Events','Portfolio Allocation','Recent Activity','Goals Progress'].forEach(label=>assert.ok(html.includes(label),label));
+  ['financial-products-dashboard-summary','financial-products-progress','financial-products-dashboard-timeline'].forEach(id=>assert.ok(!html.includes(id),id));
   assert.ok(app.includes('getDashboardMetrics()'));
+});
+
+test('Dashboard presents only the five executive KPIs and preserves product drill-down code',()=>{
+  const app=fs.readFileSync(path.join(__dirname,'..','frontend','js','app.js'),'utf8');
+  const dashboard=app.slice(app.indexOf('function renderDashboard(d)'),app.indexOf('function filterTrend'));
+  ['Net Worth','Portfolio Value','Cash Available','Portfolio Performance','Passive Income'].forEach(label=>assert.ok(dashboard.includes(`label: '${label}'`),label));
+  ['Financial Products','Total Invested','Total Profit','Withdrawn'].forEach(label=>assert.ok(!dashboard.includes(`label: '${label}'`),label));
+  assert.ok(app.includes("type === 'financialProducts'"));
 });
 
 test('Phase 2B preserves projected and actual product analytics with immutable impacts',()=>{

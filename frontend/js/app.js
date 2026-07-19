@@ -49,8 +49,8 @@ const SETTINGS_SECTIONS = [
 ];
 
 const APP_METADATA = Object.freeze({
-  appName: 'Wealth OS', version: 'v1.2.9', buildVersion: '2026.07.19', sourceCommit: 'dd26425',
-  lastUpdated: '2026-07-19', releaseDate: '2026-07-19', releaseStatus: 'Stable', releaseName: 'Wallet-funded Asset Purchase Recovery',
+  appName: 'Wealth OS', version: 'v1.2.10', buildVersion: '2026.07.19', sourceCommit: '0366979',
+  lastUpdated: '2026-07-19', releaseDate: '2026-07-19', releaseStatus: 'Stable', releaseName: 'Executive Dashboard Simplification',
   architecture: 'Static modular SPA with canonical Supabase PostgreSQL engines, Auth, PostgREST, RPC, RLS, and Storage.',
   technologyStack: 'HTML, CSS, JavaScript, Supabase, PostgreSQL, Vercel, Font Awesome, Chart.js',
   developer: 'Md. Masum Billah', repository: 'https://github.com/itsmebillah/Wealth-OS',
@@ -60,17 +60,17 @@ const APP_METADATA = Object.freeze({
 });
 
 const RELEASE_NOTES = Object.freeze({
-  whatsNew: ['New Investment Positions now satisfy the wallet-funded Asset purchase invariant with one linked ledger row.'],
-  fixed: ['Initial Investment creation no longer fails because its transaction is classified as buy instead of asset_purchase.', 'Later Investment lots remain buy transactions without duplicate accounting.'],
-  improved: ['Optional source and notes add evidence context without changing price accounting or public RPC signatures.'],
+  whatsNew: ['The Dashboard now uses a minimal executive layout centered on wealth, liquidity, portfolio performance, and today’s priorities.'],
+  fixed: ['Financial Products totals and analytics no longer compete with the primary Dashboard KPIs.'],
+  improved: ['Upcoming Product Events consolidates DPS deposits, due and missed deposits, and DPS/FDR maturities with one-click navigation to Financial Products.'],
   knownIssues: ['Canonical ownership compatibility blockers remain intentionally unchanged.', 'Authenticated browser E2E automation is not configured.', 'Automated market-price feeds remain planned.'],
   upcoming: ['Canonical Ownership Refactor.', 'Market-data integration.', 'Authenticated browser regression coverage.'],
-  older: ['v1.2.6 — Native Browser/PWA Notifications.', 'v1.2.5 — Dashboard Financial Products Integration.', 'v1.2.4 — Mutual Fund Creation Recovery.', 'v1.2.3 — Dashboard KPI Drill-downs.', 'v1.2.2 — Smart Valuation Engine.', 'v1.2.1 — Asset-aware Valuation UX.', 'v1.2.0 — Brokerage-style Investment Position Engine Upgrade.', 'v1.1.1 — Simplified Financial Products creation and synchronized documentation.', 'v1.1 — Financial Products Engine, projection-versus-reality, premium CRUD, Dashboard, Analytics, banking UX, reports, and reminders.', 'v1.0 — Canonical accounts, contracts, investments, valuations, performance, portfolio, analytics, and release hardening.']
+  older: ['v1.2.9 — Wallet-funded Asset Purchase Recovery.', 'v1.2.8 — Investment Buy Recovery.', 'v1.2.7 — Investment & Asset Valuation UX.', 'v1.2.6 — Native Browser/PWA Notifications.', 'v1.2.5 — Dashboard Financial Products Integration.', 'v1.2.4 — Mutual Fund Creation Recovery.', 'v1.2.3 — Dashboard KPI Drill-downs.', 'v1.2.2 — Smart Valuation Engine.', 'v1.2.1 — Asset-aware Valuation UX.', 'v1.2.0 — Brokerage-style Investment Position Engine Upgrade.', 'v1.1.1 — Simplified Financial Products creation and synchronized documentation.', 'v1.1 — Financial Products Engine, projection-versus-reality, premium CRUD, Dashboard, Analytics, banking UX, reports, and reminders.', 'v1.0 — Canonical accounts, contracts, investments, valuations, performance, portfolio, analytics, and release hardening.']
 });
 
 const HELP_MANUAL = {
   en: [
-    { key: 'getting-started', title: 'Getting Started', tags: ['start', 'setup', 'dashboard'], body: 'Start with wallets, then add assets and transactions. The dashboard summarizes net worth, cash, portfolio value, goals, alerts, and recent activity.' },
+    { key: 'getting-started', title: 'Getting Started', tags: ['start', 'setup', 'dashboard'], body: 'Start with Financial Accounts, then add assets and transactions. The executive Dashboard summarizes Net Worth, Portfolio Value, Cash Available, Portfolio Performance, Passive Income, allocation, upcoming product events, recent activity, and goals.' },
     { key: 'wallets', title: 'Financial Accounts', tags: ['account', 'wallet', 'cash', 'savings', 'bank', 'mfs', 'broker'], body: 'Financial Accounts represent cash locations such as savings, mobile financial service, cash, or broker accounts. Deposits increase cash, expenses reduce cash, and transfers move money between accounts without changing wealth except for fees.' },
     { key: 'assets', title: 'Assets', tags: ['asset', 'portfolio', 'investment', 'valuation'], body: 'Assets are holdings such as DPS, FDR, stocks, land, gold, livestock, or business investments. Current value drives portfolio value, while purchase value and activity drive profitability.' },
     { key: 'valuations', title: 'Valuations', tags: ['valuation', 'price', 'nav', 'gold', 'bond', 'crypto', 'property', 'business', 'history'], body: 'Enter share price, Mutual Fund NAV, unit price, Gold price per gram, or Crypto coin price. The backend uses canonical quantity and cost basis to preview value, profit, ROI, gain, and portfolio contribution. Investment Price History and Asset Valuation History show previous/current values, movement, source, notes, and elapsed time.' },
@@ -1048,29 +1048,19 @@ let _financialProductsAnalytics = null;
 const _fpCharts = {};
 
 function productTimelineHTML(items) {
-  const icons={upcoming_deposit:'fa-calendar-plus',missed_deposit:'fa-triangle-exclamation',maturity:'fa-flag-checkered',renewal:'fa-rotate'};
-  const labels={upcoming_deposit:'Upcoming Deposit',missed_deposit:'Missed Deposit',maturity:'Maturity',renewal:'Renewal'};
+  const icons={upcoming_deposit:'fa-calendar-plus',due_deposit:'fa-clock',missed_deposit:'fa-triangle-exclamation',maturity:'fa-flag-checkered',renewal:'fa-rotate'};
+  const labels={upcoming_deposit:'DPS Deposit',due_deposit:'Deposit Due Today',missed_deposit:'Missed Deposit',maturity:'Product Maturity',renewal:'Renewal'};
   return items.length ? items.map(item=>`<div class="product-timeline-row ${escapeHTML(item.eventType)}"><i class="fa-solid ${icons[item.eventType]||'fa-circle'}"></i><div><strong>${escapeHTML(labels[item.eventType]||contractStatusLabel(item.eventType))}</strong><span>${escapeHTML(item.name)} · ${escapeHTML(item.eventDate||'')}</span></div><b>${fmtCurrency(item.amount)}</b></div>`).join('') : '<div class="contract-form-note">No upcoming product events.</div>';
 }
 
 function renderFinancialProductsDashboard(m) {
-  const displayDate=value=>value?escapeHTML(value):'None';
-  const cards=[
-    ['Total DPS Value',fmtCurrency(m.totalDpsValue)],['Total FDR Value',fmtCurrency(m.totalFdrValue)],
-    ['Total Monthly Commitment',fmtCurrency(m.totalMonthlyCommitment)],['Current Projected Value',fmtCurrency(m.currentProjectedValue)],
-    ['Current Actual Value',fmtCurrency(m.currentActualValue)],['Total Expected Profit',fmtCurrency(m.totalExpectedProfit)],
-    ['Upcoming Deposit',m.upcomingDeposit?displayDate(m.upcomingDeposit.date):'None'],['Upcoming Maturity',m.upcomingMaturity?displayDate(m.upcomingMaturity.date):'None'],
-    ['Deposit Progress',m.depositProgress.toFixed(1)+'%'],['Maturity Progress',m.maturityProgress.toFixed(1)+'%'],
-    ['Remaining Deposit Count',String(m.remainingDepositCount)],['Remaining Days',String(m.remainingDays)],
-    ["Today's Due Deposits",`${m.todaysDueDeposits.count} · ${fmtCurrency(m.todaysDueDeposits.amount)}`],
-    ['Missed Deposits',String(m.missedDeposits)],['Deposit Health Score',m.depositHealthScore.toFixed(1)+'%']
-  ];
-  document.getElementById('financial-products-dashboard-summary').innerHTML=cards.map(row=>`<div class="product-kpi"><span>${row[0]}</span><strong>${row[1]}</strong></div>`).join('');
-  document.getElementById('financial-products-progress').innerHTML=`<div class="contract-form-note">Deposit progress · ${m.depositProgress.toFixed(1)}%</div><div class="progress-bar"><div class="progress-fill" style="width:${Math.max(0,Math.min(100,m.depositProgress))}%"></div></div><div class="contract-form-note">Maturity progress · ${m.maturityProgress.toFixed(1)}%</div><div class="progress-bar"><div class="progress-fill" style="width:${Math.max(0,Math.min(100,m.maturityProgress))}%"></div></div>`;
-  const events=[];
-  if(m.upcomingDeposit)events.push({eventType:'upcoming_deposit',name:m.upcomingDeposit.name,eventDate:m.upcomingDeposit.date,amount:m.upcomingDeposit.amount});
-  if(m.upcomingMaturity)events.push({eventType:'maturity',name:m.upcomingMaturity.name,eventDate:m.upcomingMaturity.date,amount:m.upcomingMaturity.amount});
-  document.getElementById('financial-products-dashboard-timeline').innerHTML=productTimelineHTML(events);
+  const executiveEvents=[];
+  if(m.upcomingDeposit)executiveEvents.push({eventType:'upcoming_deposit',name:m.upcomingDeposit.name,eventDate:m.upcomingDeposit.date,amount:m.upcomingDeposit.amount});
+  if(m.todaysDueDeposits.count)executiveEvents.push({eventType:'due_deposit',name:`${m.todaysDueDeposits.count} DPS deposit${m.todaysDueDeposits.count===1?'':'s'}`,eventDate:m.asOfDate,amount:m.todaysDueDeposits.amount});
+  if(m.missedDeposits)executiveEvents.push({eventType:'missed_deposit',name:`${m.missedDeposits} missed DPS deposit${m.missedDeposits===1?'':'s'}`,eventDate:'Needs attention',amount:0});
+  if(m.upcomingMaturity){const product=String(m.upcomingMaturity.productType||'').toLowerCase();const prefix=product==='dps'?'DPS':product==='fixed_deposit'||product==='fdr'?'FDR':'Product';executiveEvents.push({eventType:'maturity',name:`${prefix} · ${m.upcomingMaturity.name}`,eventDate:m.upcomingMaturity.date,amount:m.upcomingMaturity.amount});}
+  const executiveList=document.getElementById('upcoming-product-events-list');
+  if(executiveList)executiveList.innerHTML=productTimelineHTML(executiveEvents);
 }
 
 function productChart(key,id,type,labels,datasets,unit) {
@@ -1098,7 +1088,7 @@ function renderFinancialProductsAnalytics(model) {
 async function loadFinancialProductsInsights(target) {
   if(!window.wealthProductAnalytics)return;
   try { _financialProductsAnalytics=target==='dashboard'?await window.wealthProductAnalytics.getDashboardMetrics():await window.wealthProductAnalytics.getDashboardAnalytics(); if(target==='dashboard')renderFinancialProductsDashboard(_financialProductsAnalytics); else renderFinancialProductsAnalytics(_financialProductsAnalytics); }
-  catch(error){ const id=target==='dashboard'?'financial-products-dashboard-summary':'product-analytics-roi'; const el=document.getElementById(id); if(el)el.innerHTML=`<div class="contract-form-note">${escapeHTML(error.message||'Financial Products insights unavailable')}</div>`; }
+  catch(error){ const id=target==='dashboard'?'upcoming-product-events-list':'product-analytics-roi'; const el=document.getElementById(id); if(el)el.innerHTML=`<div class="contract-form-note">${escapeHTML(error.message||'Financial Products insights unavailable')}</div>`; }
 }
 
 function renderDashboard(d) {
@@ -1135,12 +1125,8 @@ function renderDashboard(d) {
     { label: 'Net Worth',      val: kpi.netWorth,      icon: '💎', color: '#6366F1', change: 'View breakdown', up: !hasMonthlyGrowth || mg >= 0, breakdown: 'netWorth' },
     { label: 'Portfolio Value',val: kpi.totalPortfolio, icon: '📊', color: '#8B5CF6', change: 'View breakdown', up: true, breakdown: 'portfolio' },
     { label: 'Cash Available', val: kpi.totalCash,      icon: '💵', color: '#22C55E', change: 'View breakdown', up: true, breakdown: 'cash' },
-    { label: 'Financial Products', val: d.dashboardDrilldown ? d.dashboardDrilldown.financialProducts.total : 0, icon: '🏦', color: '#06B6D4', change: 'View breakdown', up: true, breakdown: 'financialProducts' },
-    { label: 'Total Invested', val: kpi.totalInvested,  icon: '💰', color: '#F59E0B', change: '', up: true },
-    { label: 'Total Profit', val: kpi.totalProfit, icon: '📈', color: '#22C55E', change: 'View breakdown', up: kpi.totalProfit >= 0, breakdown: 'profit' },
-    { label: 'ROI', val: kpi.roi == null ? 'N/A' : Number(kpi.roi).toFixed(2) + '%', icon: '🎯', color: '#EF4444', change: 'View breakdown', up: kpi.roi == null || kpi.roi >= 0, raw: true, breakdown: 'roi' },
-    { label: 'Passive Income', val: kpi.passiveIncome,  icon: '🔄', color: '#06B6D4', change: '', up: true },
-    { label: 'Withdrawn',      val: kpi.totalWithdrawn, icon: '📤', color: '#94A3B8', change: '', up: true }
+    { label: 'Portfolio Performance', val: kpi.roi == null ? 'N/A' : Number(kpi.roi).toFixed(2) + '%', icon: '🎯', color: '#EF4444', change: 'View breakdown', up: kpi.roi == null || kpi.roi >= 0, raw: true, breakdown: 'roi' },
+    { label: 'Passive Income', val: kpi.passiveIncome,  icon: '🔄', color: '#06B6D4', change: '', up: true }
   ];
   const grid = document.getElementById('kpi-grid');
   grid.innerHTML = kpis.map(k => `

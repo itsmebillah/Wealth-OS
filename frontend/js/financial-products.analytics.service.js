@@ -24,7 +24,7 @@
   }
   function mapDashboardMetrics(payload){
     payload=payload||{};
-    function event(value,dateKey){if(!value||typeof value!=='object')return null;return {contractId:value.contract_id||'',name:value.name||'',date:value[dateKey]||'',amount:number(value.amount||value.planned_amount)};}
+    function event(value,dateKey){if(!value||typeof value!=='object')return null;return {contractId:value.contract_id||'',name:value.name||'',productType:value.product_type||value.productType||'',date:value[dateKey]||'',amount:number(value.amount||value.planned_amount)};}
     return {asOfDate:payload.asOfDate||'',totalDpsValue:number(payload.totalDpsValue),totalFdrValue:number(payload.totalFdrValue),
       totalMonthlyCommitment:number(payload.totalMonthlyCommitment),currentProjectedValue:number(payload.currentProjectedValue),
       currentActualValue:number(payload.currentActualValue),totalExpectedProfit:number(payload.totalExpectedProfit),

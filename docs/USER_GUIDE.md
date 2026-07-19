@@ -1,6 +1,6 @@
 # Wealth OS User Guide
 
-> **Version:** v1.2.9
+> **Version:** v1.2.10
 > **Last Updated:** 2026-07-19
 > **Status:** Current
 
@@ -16,7 +16,7 @@ Sign in, create Financial Accounts for cash locations, then record assets, inves
 - **Financial Accounts:** Cash, savings, MFS, and broker cash locations.
 - **Contracts:** DPS/FDR creation, deposits, attachments, history, archive, and closure.
 - **Transactions:** Income, expenses, transfers, purchases, sales, and confirmed funding.
-- **Dashboard:** Select **Portfolio Value** for investable-wealth allocation, **Net Worth** for Assets/Cash/Financial Products/Liabilities reconciliation, **Cash Available** for liquid account balances, or **Financial Products** for DPS/FDR institution, current value, expected maturity, actual projection, health, remaining tenure, next deposit, ROI, and status. Locked DPS/FDR values never enter Cash Available.
+- **Dashboard:** The executive view answers how much wealth and liquid cash you have, how the portfolio is performing, and what needs attention today. Select **Portfolio Value**, **Net Worth**, or **Cash Available** for canonical drill-downs. **Portfolio Performance**, **Passive Income**, allocation, recent activity, and goals remain visible. **Upcoming Product Events** shows DPS deposits, due/missed deposits, and DPS/FDR maturities; select it to open Financial Products. Product totals, ROI, institution/product distribution, health, deposit statistics, and history remain in Financial Products Analytics and Reports. Locked DPS/FDR values never enter Cash Available.
 - **Analytics:** Expected versus actual, trends, allocation, ROI, maturity, interest, and wealth contribution.
 - **Financial Products:** Enter Basic Information; maturity date/value, expected profit, total deposit, remaining deposits/days, and monthly schedules calculate live. Optional values are under **Advanced Settings**.
 - **Reports:** Product statements, deposit history, interest summaries, maturity reports, and general reports.

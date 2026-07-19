@@ -216,15 +216,11 @@
   <div class="kpi-card skeleton-card"><div class="skeleton" style="height:80px;border-radius:12px;"></div></div>
   <div class="kpi-card skeleton-card"><div class="skeleton" style="height:80px;border-radius:12px;"></div></div>
   <div class="kpi-card skeleton-card"><div class="skeleton" style="height:80px;border-radius:12px;"></div></div>
-  <div class="kpi-card skeleton-card"><div class="skeleton" style="height:80px;border-radius:12px;"></div></div>
-  <div class="kpi-card skeleton-card"><div class="skeleton" style="height:80px;border-radius:12px;"></div></div>
-  <div class="kpi-card skeleton-card"><div class="skeleton" style="height:80px;border-radius:12px;"></div></div>
 </div>
 
-<div class="card-panel product-dashboard-card" id="financial-products-summary-card" style="margin-bottom:20px;">
-  <div class="panel-header"><span class="panel-title">Financial Products</span><button class="btn-secondary btn-sm" onclick="showPage('contracts')">View products</button></div>
-  <div id="financial-products-dashboard-summary" class="product-kpi-grid"><div class="skeleton" style="height:90px"></div></div>
-  <div class="dash-row product-dashboard-lower"><div><div class="panel-title">Product Progress</div><div id="financial-products-progress"></div></div><div><div class="panel-title">Next Product Events</div><div id="financial-products-dashboard-timeline"></div></div></div>
+<div class="card-panel upcoming-product-events-card" id="upcoming-product-events-card" style="margin-bottom:20px;" onclick="showPage('contracts')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showPage('contracts');}">
+  <div class="panel-header"><div><span class="panel-title">Upcoming Product Events</span><div class="panel-subtitle">DPS deposits, missed payments, and DPS/FDR maturities that need attention.</div></div><span class="btn-secondary btn-sm">View Financial Products</span></div>
+  <div id="upcoming-product-events-list"><div class="skeleton" style="height:90px"></div></div>
 </div>
 
 <div class="dash-row">
@@ -236,64 +232,23 @@
       <canvas id="chart-alloc"></canvas>
     </div>
   </div>
-  <div class="dash-col card-panel">
-    <div class="panel-header"><span class="panel-title">Financial Accounts</span></div>
-    <div id="wallet-list"></div>
-  </div>
 </div>
 
 <div class="dash-row">
-  <div class="dash-col card-panel">
-    <div class="panel-header"><span class="panel-title">Broker & Custody Exposure</span></div>
-    <div id="broker-exposure-list"></div>
-  </div>
-  <div class="dash-col card-panel">
-    <div class="panel-header"><span class="panel-title">Custody Exceptions</span></div>
-    <div id="custody-gap-list"></div>
-  </div>
-</div>
-
-<div class="card-panel" style="margin-bottom:20px;">
-  <div class="panel-header">
-    <span class="panel-title">Net Worth Trend</span>
-    <div class="panel-filters">
-      <button class="filter-btn active" onclick="filterTrend(this,'6m')">6M</button>
-      <button class="filter-btn" onclick="filterTrend(this,'3m')">3M</button>
-      <button class="filter-btn" onclick="filterTrend(this,'1m')">1M</button>
-    </div>
-  </div>
-  <div class="chart-wrap" style="height:220px;">
-    <canvas id="chart-trend"></canvas>
-  </div>
-</div>
-
-<div class="dash-row">
-  <div class="dash-col card-panel">
-    <div class="panel-header"><span class="panel-title">Income vs Expense</span></div>
-    <div class="chart-wrap" style="height:220px;">
-      <canvas id="chart-incexp"></canvas>
-    </div>
-  </div>
   <div class="dash-col card-panel">
     <div class="panel-header"><span class="panel-title">Recent Activity</span></div>
     <div id="recent-txn-list"></div>
   </div>
-</div>
-
-<div class="dash-row">
   <div class="dash-col card-panel">
-      <div class="panel-header"><span class="panel-title">Top Performers</span></div>
-    <div id="top-assets-list"></div>
-  </div>
-  <div class="dash-col card-panel">
-      <div class="panel-header"><span class="panel-title">Lowest Performers</span></div>
-    <div id="worst-assets-list"></div>
+    <div class="panel-header"><span class="panel-title">Goals Progress</span></div>
+    <div id="goals-list" class="goals-grid"></div>
   </div>
 </div>
 
-<div class="card-panel" style="margin-bottom:20px;">
-  <div class="panel-header"><span class="panel-title">Goals Progress</span></div>
-  <div id="goals-list" class="goals-grid"></div>
+<div hidden aria-hidden="true">
+  <canvas id="chart-trend"></canvas><canvas id="chart-incexp"></canvas>
+  <div id="wallet-list"></div><div id="broker-exposure-list"></div><div id="custody-gap-list"></div>
+  <div id="top-assets-list"></div><div id="worst-assets-list"></div>
 </div>
 
 </div>

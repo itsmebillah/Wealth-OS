@@ -7,6 +7,7 @@
 
 ## Table of Contents
 
+- [v1.2.10 — 2026-07-19](#v1210--2026-07-19)
 - [v1.2.9 — 2026-07-19](#v129--2026-07-19)
 - [v1.2.8 — 2026-07-19](#v128--2026-07-19)
 - [v1.2.7 — 2026-07-19](#v127--2026-07-19)
@@ -21,6 +22,39 @@
 - [2026-07-15](#2026-07-15)
 - [Earlier Phases](#earlier-phases)
 - [Breaking and Compatibility Notes](#breaking-and-compatibility-notes)
+
+## v1.2.10 — 2026-07-19
+
+**Summary:** Simplified the Dashboard into an executive view without changing canonical calculations or Financial Products capabilities.
+
+### Features
+
+- Added a focused Upcoming Product Events card for DPS deposits, due/missed deposits, and DPS/FDR maturities.
+- The complete card is keyboard accessible and opens the Financial Products workspace.
+
+### Bug Fixes
+
+None.
+
+### Database Changes
+
+None. Existing Dashboard and Financial Products RPCs remain unchanged.
+
+### Breaking Changes
+
+None. Product analytics, reports, calculations, drill-down rendering, ownership, and accounting remain available.
+
+### Migration Notes
+
+No migration is required.
+
+### Known Limitations
+
+Authenticated browser E2E automation still requires an authorized test session.
+
+### Future Work
+
+Continue Dashboard evolution only through the canonical roadmap after the Ownership Refactor.
 
 ## v1.2.9 — 2026-07-19
 
