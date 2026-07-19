@@ -49,8 +49,8 @@ const SETTINGS_SECTIONS = [
 ];
 
 const APP_METADATA = Object.freeze({
-  appName: 'Wealth OS', version: 'v1.2.11', buildVersion: '2026.07.19', sourceCommit: 'b0ab4cf',
-  lastUpdated: '2026-07-19', releaseDate: '2026-07-19', releaseStatus: 'Stable', releaseName: 'Canonical Number Display',
+  appName: 'Wealth OS', version: 'v1.2.12', buildVersion: '2026.07.19', sourceCommit: '3a083e5',
+  lastUpdated: '2026-07-19', releaseDate: '2026-07-19', releaseStatus: 'Stable', releaseName: 'Native Notification Completion',
   architecture: 'Static modular SPA with canonical Supabase PostgreSQL engines, Auth, PostgREST, RPC, RLS, and Storage.',
   technologyStack: 'HTML, CSS, JavaScript, Supabase, PostgreSQL, Vercel, Font Awesome, Chart.js',
   developer: 'Md. Masum Billah', repository: 'https://github.com/itsmebillah/Wealth-OS',
@@ -60,12 +60,12 @@ const APP_METADATA = Object.freeze({
 });
 
 const RELEASE_NOTES = Object.freeze({
-  whatsNew: ['Number Display in Settings offers Full Numbers, Compact, and Auto preferences for financial amounts.'],
-  fixed: ['Amounts below BDT 100,000 no longer collapse into ambiguous K abbreviations or lose useful decimal precision.'],
-  improved: ['Dashboard, tables, reports, analytics, charts, drill-downs, Investments, Financial Products, Assets, liabilities, and goals now share one canonical presentation formatter.'],
+  whatsNew: ['Authenticated first-run notification education, complete permission-state settings, test delivery, and the latest 30 device delivery records.'],
+  fixed: ['Failed native deliveries are retained and retried on the next canonical notification session without duplicating successful notifications.'],
+  improved: ['Sound, vibration, enable/disable controls, service-worker health, click/read tracking, and shared-device owner isolation complete the existing native delivery channel.'],
   knownIssues: ['Canonical ownership compatibility blockers remain intentionally unchanged.', 'Authenticated browser E2E automation is not configured.', 'Automated market-price feeds remain planned.'],
   upcoming: ['Canonical Ownership Refactor.', 'Market-data integration.', 'Authenticated browser regression coverage.'],
-  older: ['v1.2.10 — Executive Dashboard Simplification.', 'v1.2.9 — Wallet-funded Asset Purchase Recovery.', 'v1.2.8 — Investment Buy Recovery.', 'v1.2.7 — Investment & Asset Valuation UX.', 'v1.2.6 — Native Browser/PWA Notifications.', 'v1.2.5 — Dashboard Financial Products Integration.', 'v1.2.4 — Mutual Fund Creation Recovery.', 'v1.2.3 — Dashboard KPI Drill-downs.', 'v1.2.2 — Smart Valuation Engine.', 'v1.2.1 — Asset-aware Valuation UX.', 'v1.2.0 — Brokerage-style Investment Position Engine Upgrade.', 'v1.1.1 — Simplified Financial Products creation and synchronized documentation.', 'v1.1 — Financial Products Engine, projection-versus-reality, premium CRUD, Dashboard, Analytics, banking UX, reports, and reminders.', 'v1.0 — Canonical accounts, contracts, investments, valuations, performance, portfolio, analytics, and release hardening.']
+  older: ['v1.2.11 — Canonical Number Display.', 'v1.2.10 — Executive Dashboard Simplification.', 'v1.2.9 — Wallet-funded Asset Purchase Recovery.', 'v1.2.8 — Investment Buy Recovery.', 'v1.2.7 — Investment & Asset Valuation UX.', 'v1.2.6 — Native Browser/PWA Notifications.', 'v1.2.5 — Dashboard Financial Products Integration.', 'v1.2.4 — Mutual Fund Creation Recovery.', 'v1.2.3 — Dashboard KPI Drill-downs.', 'v1.2.2 — Smart Valuation Engine.', 'v1.2.1 — Asset-aware Valuation UX.', 'v1.2.0 — Brokerage-style Investment Position Engine Upgrade.', 'v1.1.1 — Simplified Financial Products creation and synchronized documentation.', 'v1.1 — Financial Products Engine, projection-versus-reality, premium CRUD, Dashboard, Analytics, banking UX, reports, and reminders.', 'v1.0 — Canonical accounts, contracts, investments, valuations, performance, portfolio, analytics, and release hardening.']
 });
 
 const HELP_MANUAL = {
@@ -535,7 +535,11 @@ function renderSettingsNotifications(target){
   const native = window.wealthNativeNotifications;
   const supported = native && native.supported();
   const permission = supported ? native.permission() : 'unsupported';
-  const status = permission === 'granted' ? 'Enabled' : permission === 'denied' ? 'Blocked by browser' : permission === 'default' ? 'Permission required' : 'Unsupported';
+  const prefs = native ? native.preferences() : {enabled:false,sound:true,vibration:true};
+  const history = native ? native.history(_userId) : [];
+  const last = history[0];
+  const status = permission === 'granted' ? (prefs.enabled ? 'Enabled' : 'Disabled in Wealth OS') : permission === 'denied' ? 'Blocked by browser' : permission === 'default' ? 'Permission required' : 'Unsupported';
+  const historyRows=history.map(row=>`<tr><td><strong>${escapeHTML(row.title)}</strong></td><td>${escapeHTML(new Date(row.date).toLocaleString())}</td><td class="status-${escapeHTML(row.status)}">${row.delivered?'Yes':'No'}</td><td>${row.read?'Yes':'No'}</td><td>${row.clicked?'Yes':'No'}</td></tr>`).join('');
   target.innerHTML = `
     ${settingsSectionHeader('Notifications', 'In-app alerts and native browser/PWA delivery controls.')}
     <div class="settings-card">
@@ -543,13 +547,27 @@ function renderSettingsNotifications(target){
         <div class="settings-section-title">Browser & PWA Notifications</div>
         <div class="settings-copy">Wealth OS uses each existing in-app alert once and also delivers it through your operating system. Sound and vibration follow device settings and browser support.</div>
       </div>
-      <div class="settings-pref-placeholder">
-        <span>Status</span>
-        <strong>${status}</strong>
-        ${permission === 'default' ? '<button class="btn-primary btn-sm" type="button" onclick="enableNativeNotifications()">Enable</button>' : ''}
+      <div class="notification-settings-grid">
+        <div class="notification-status-card"><span>Permission Status</span><strong>${status}</strong></div>
+        <div class="notification-status-card"><span>Browser Support</span><strong>${supported?'Supported':'Not supported'}</strong></div>
+        <div class="notification-status-card"><span>Service Worker Status</span><strong id="notification-sw-status">Checking…</strong></div>
+        <div class="notification-status-card"><span>Last Notification</span><strong>${last?escapeHTML(new Date(last.lastAttempt||last.date).toLocaleString()):'None delivered yet'}</strong></div>
+      </div>
+      ${permission==='denied'?'<div class="contract-form-note">Notifications are blocked by your browser.</div>':''}
+      <div class="notification-settings-actions">
+        ${permission==='default'?'<button class="btn-primary btn-sm" type="button" onclick="enableNativeNotifications()">Enable</button>':''}
+        ${permission==='granted'?`<button class="btn-secondary btn-sm" type="button" onclick="setNativeNotificationEnabled(${prefs.enabled?'false':'true'})">${prefs.enabled?'Disable':'Enable'}</button>`:''}
+        ${permission==='denied'?'<button class="btn-secondary btn-sm" type="button" onclick="openBrowserNotificationSettings()">Open Browser Settings</button><button class="btn-secondary btn-sm" type="button" onclick="showNotificationHelp()">Learn More</button>':''}
+        <button class="btn-primary btn-sm" type="button" onclick="sendNativeTestNotification()" ${permission!=='granted'||!prefs.enabled?'disabled':''}>Send Test Notification</button>
+      </div>
+      <div class="settings-theme-options" role="group" aria-label="Notification preferences" style="margin-top:16px;">
+        <button class="settings-theme-option ${prefs.sound?'active':''}" onclick="toggleNativeNotificationPreference('sound',${prefs.sound?'false':'true'})"><i class="fa-solid fa-volume-high"></i><span>Sound ${prefs.sound?'On':'Off'}</span></button>
+        <button class="settings-theme-option ${prefs.vibration?'active':''}" onclick="toggleNativeNotificationPreference('vibration',${prefs.vibration?'false':'true'})"><i class="fa-solid fa-mobile-screen"></i><span>Vibration ${prefs.vibration?'On':'Off'}</span></button>
       </div>
     </div>
+    <div class="settings-card"><div><div class="settings-section-title">Delivery History</div><div class="settings-copy">The latest 30 native delivery attempts on this device. Failed items retry during the next canonical notification session.</div></div><div class="table-wrap"><table class="data-table notification-history-table"><thead><tr><th>Title</th><th>Date</th><th>Delivered</th><th>Read</th><th>Clicked</th></tr></thead><tbody>${historyRows||'<tr><td colspan="5">No native delivery history yet.</td></tr>'}</tbody></table></div></div>
   `;
+  if(native)native.serviceWorkerStatus().then(value=>{const el=document.getElementById('notification-sw-status');if(el)el.textContent=value==='active'?'Active':value==='registered'?'Registered':'Unavailable';});
 }
 function updateNumberDisplayControl(){
   const mode=numberDisplayMode();
@@ -3575,6 +3593,7 @@ function bootApp(profile){
   updateTopbarDate();
   checkMobile();
   showPage('dashboard');
+  setTimeout(()=>{if(typeof maybeShowNotificationOnboarding==='function')maybeShowNotificationOnboarding();},500);
 }
 
 function toggleTheme(){

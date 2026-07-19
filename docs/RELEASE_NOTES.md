@@ -1,28 +1,28 @@
 # Wealth OS Release Notes
 
-> **Current Version:** v1.2.11<br>
+> **Current Version:** v1.2.12<br>
 > **Release Date:** 2026-07-19<br>
 > **Build:** 2026.07.19<br>
-> **Source Baseline:** `b0ab4cf`<br>
+> **Source Baseline:** `3a083e5`<br>
 > **Status:** Stable source; production database synchronized through migration `20260719155907`.
 
 ## What's New
 
-- Number Display settings for Full Numbers, Compact, and Auto presentation.
-- One canonical formatter across Dashboard, tables, reports, Analytics, charts, drill-downs, Portfolio, Investments, Financial Products, Assets, liabilities, and goals.
+- First-run native-notification education and a complete Notification Settings experience.
+- Test notification, delivery history, retry, enable/disable, sound, vibration, permission, browser, service-worker, read, and click status.
 
 ## Fixed
 
-- Amounts below BDT 100,000 no longer use K abbreviations.
-- Decimal prices and NAVs retain up to two visible decimal places.
+- Failed native deliveries are no longer silently lost and retry next session.
+- Shared-device history and retries are owner-scoped; successful canonical IDs remain deduplicated.
 
 ## Improved
 
-- Full Numbers always expands values, Compact abbreviates values from one lakh, and Auto abbreviates only from one crore.
+- Notification clicks focus an existing Wealth OS tab when possible and retain canonical related-page routing.
 
 ## Database and Breaking Changes
 
-No migration is required. Existing public signatures, canonical calculations, accounting amounts, ownership, and compatibility architecture are unchanged.
+No migration is required. The canonical notification generator, payload, public signatures, calculations, accounting, ownership, and compatibility architecture are unchanged.
 
 ## Known Issues
 
@@ -36,6 +36,7 @@ Canonical Ownership Refactor, market-data integration, and authenticated browser
 
 ## Older Releases
 
+- **v1.2.11:** Canonical Number Display.
 - **v1.2.10:** Executive Dashboard Simplification.
 - **v1.2.9:** Wallet-funded Asset Purchase Recovery.
 - **v1.2.8:** Investment Buy Recovery.

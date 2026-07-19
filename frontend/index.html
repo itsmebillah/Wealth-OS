@@ -1550,6 +1550,20 @@
   </div>
 </div>
 
+<div class="modal-overlay" id="modal-notification-permission">
+  <div class="modal-box notification-permission-modal">
+    <div class="modal-header"><div><h3>Stay Updated</h3><p>Receive important Wealth OS reminders on this device.</p></div><button class="modal-close" onclick="dismissNotificationOnboarding('later')">&times;</button></div>
+    <div class="notification-permission-list">
+      <span><i class="fa-solid fa-building-columns"></i>DPS deposits and FDR maturity</span>
+      <span><i class="fa-solid fa-cake-candles"></i>Birthdays and goals</span>
+      <span><i class="fa-solid fa-scale-balanced"></i>Budget alerts</span>
+      <span><i class="fa-solid fa-chart-line"></i>Investment updates</span>
+      <span><i class="fa-solid fa-shield-halved"></i>Important account activity</span>
+    </div>
+    <div class="modal-footer"><button class="btn-secondary" onclick="dismissNotificationOnboarding('later')">Maybe Later</button><button class="btn-primary" onclick="acceptNotificationOnboarding()"><i class="fa-solid fa-bell"></i> Enable Notifications</button></div>
+  </div>
+</div>
+
 <script src="js/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="js/asset-ranking.js"></script>

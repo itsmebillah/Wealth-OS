@@ -1,4 +1,4 @@
-const WEALTH_OS_CACHE = 'wealth-os-shell-v12-native-notifications';
+const WEALTH_OS_CACHE = 'wealth-os-shell-v13-notification-completion';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -10,6 +10,7 @@ const SHELL_ASSETS = [
   './js/contracts.service.js',
   './js/investments.service.js',
   './js/valuations.service.js',
+  './js/number-format.service.js',
   './js/performance.service.js',
   './js/portfolio.service.js',
   './js/analytics.service.js',

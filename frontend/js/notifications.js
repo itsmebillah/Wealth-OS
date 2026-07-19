@@ -34,6 +34,46 @@ async function enableNativeNotifications() {
     renderSettingsNotifications(document.getElementById('settings-content'));
   }
 }
+function maybeShowNotificationOnboarding(){
+  const native=window.wealthNativeNotifications;
+  if(!native||!native.supported()||native.permission()!=='default'||native.onboardingStatus(_userId)!=='new')return;
+  if(typeof isFeatureEnabled==='function'&&!isFeatureEnabled('notifications'))return;
+  openModal('modal-notification-permission');
+}
+function dismissNotificationOnboarding(status){
+  if(window.wealthNativeNotifications)window.wealthNativeNotifications.setOnboardingStatus(status||'later',_userId);
+  closeModal('modal-notification-permission');
+}
+async function acceptNotificationOnboarding(){
+  dismissNotificationOnboarding('accepted');
+  await enableNativeNotifications();
+}
+function setNativeNotificationEnabled(enabled){
+  if(!window.wealthNativeNotifications)return;
+  window.wealthNativeNotifications.setPreferences({enabled:!!enabled});
+  toast(enabled?'Native notification delivery enabled':'Native notification delivery disabled','success');
+  renderSettingsNotifications(document.getElementById('settings-content'));
+}
+function toggleNativeNotificationPreference(key,value){
+  if(!window.wealthNativeNotifications||!['sound','vibration'].includes(key))return;
+  window.wealthNativeNotifications.setPreferences({[key]:!!value});
+  renderSettingsNotifications(document.getElementById('settings-content'));
+}
+async function sendNativeTestNotification(){
+  if(!window.wealthNativeNotifications)return;
+  const result=await window.wealthNativeNotifications.sendTest(_userId);
+  if(result.delivered)toast('Test notification sent','success');
+  else toast(result.permission==='denied'?'Notifications are blocked by your browser':'Test notification could not be delivered','error');
+  renderSettingsNotifications(document.getElementById('settings-content'));
+}
+function openBrowserNotificationSettings(){
+  const origin=window.location.origin;
+  navigator.clipboard&&navigator.clipboard.writeText(origin).catch(()=>null);
+  alert(`Browser security prevents websites from opening permission settings directly. Open the site controls beside the address bar, select Notifications, and choose Allow.\n\nSite: ${origin}`);
+}
+function showNotificationHelp(){
+  alert('Allow notifications in your browser site settings, keep operating-system notifications enabled for the browser or installed PWA, then return here and send a test notification. Sound and vibration follow OS and device support.');
+}
 function openNotificationsCenter(tab) {
   if (typeof isFeatureEnabled === 'function' && !isFeatureEnabled('notifications')) {
     toast('Notifications are turned off in Settings', 'info');
@@ -326,11 +366,11 @@ async function loadNotificationsPage() {
 
 async function markRead(id) {
   const r = await window.wealthData.markNotificationRead(id);
-  if(r.success) { await loadNotificationsPage(); _dashData=null; } else if(r.message) toast(r.message,'error');
+  if(r.success) { if(window.wealthNativeNotifications)window.wealthNativeNotifications.markRead(id);await loadNotificationsPage(); _dashData=null; } else if(r.message) toast(r.message,'error');
 }
 async function markAllNotifRead() {
   const r = await window.wealthData.markAllRead();
-  if(r.success){ toast('All marked read','success'); loadNotificationsPage(); _dashData=null;} else if(r.message) toast(r.message,'error');
+  if(r.success){if(window.wealthNativeNotifications)(_notifData||[]).forEach(item=>window.wealthNativeNotifications.markRead(item.id));toast('All marked read','success'); loadNotificationsPage(); _dashData=null;} else if(r.message) toast(r.message,'error');
 }
 async function removeNotif(id) {
   const r = await window.wealthData.deleteNotification(id);
@@ -354,6 +394,7 @@ if (window.wealthNativeNotifications) {
       fallbackPage: query.get('fallbackPage') || 'notifications',
       periodType: query.get('periodType') || ''
     };
+    window.wealthNativeNotifications.markClicked(pending.id);
     window.addEventListener('load', () => setTimeout(() => handleRoutedAction(pending), 500));
     history.replaceState({}, document.title, window.location.pathname);
   }

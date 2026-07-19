@@ -7,6 +7,7 @@
 
 ## Table of Contents
 
+- [v1.2.12 — 2026-07-19](#v1212--2026-07-19)
 - [v1.2.11 — 2026-07-19](#v1211--2026-07-19)
 - [v1.2.10 — 2026-07-19](#v1210--2026-07-19)
 - [v1.2.9 — 2026-07-19](#v129--2026-07-19)
@@ -23,6 +24,42 @@
 - [2026-07-15](#2026-07-15)
 - [Earlier Phases](#earlier-phases)
 - [Breaking and Compatibility Notes](#breaking-and-compatibility-notes)
+
+## v1.2.12 — 2026-07-19
+
+**Summary:** Completed the existing native browser/PWA delivery channel without changing canonical notification generation.
+
+### Features
+
+- Added authenticated first-run education before the browser permission prompt.
+- Added complete permission, browser, service-worker, last-delivery, enable/disable, sound, vibration, and test-notification controls.
+- Added an owner-scoped latest-30 delivery history with delivered/read/clicked states.
+
+### Bug Fixes
+
+- Failed deliveries are retained and retried during the next canonical notification session.
+- Successful canonical notification IDs remain deduplicated across repeated loads and multiple tabs.
+- Shared-device pending/history records are isolated by authenticated owner.
+
+### Database Changes
+
+None. Device delivery state remains local presentation infrastructure.
+
+### Breaking Changes
+
+None. The canonical generator, payload actions, business logic, accounting, RPCs, and database remain unchanged.
+
+### Migration Notes
+
+No migration is required. The service-worker cache version advances so clients receive the completed delivery channel.
+
+### Known Limitations
+
+Closed-app remote delivery still requires future Web Push subscription infrastructure. Browser security requires users to change denied/revoked permission through browser site controls. Physical OS-tray, sound, and vibration checks remain device QA.
+
+### Future Work
+
+Web Push subscriptions for delivery while Wealth OS is completely closed remain planned.
 
 ## v1.2.11 — 2026-07-19
 
