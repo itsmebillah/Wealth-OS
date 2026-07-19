@@ -54,6 +54,26 @@ Every completed item must be moved from Planned or In Progress to Completed and 
 | Reports | 🟡 In Progress | General and Financial Products reports exist; PDF/Excel Financial Products export remains planned. |
 | Settings | 🟡 In Progress | Profile, security, preferences, About, manual, and release notes exist; complete UX/mobile audit remains. |
 
+### Dashboard Evolution
+
+This is the canonical Dashboard presentation backlog. Completed rows reuse their original release evidence; planned Dashboard experiences are distinct from any underlying backend engine. For example, the canonical Cash Flow Forecast engine is complete, while its dedicated Dashboard experience remains planned. These presentation rows are reported separately from the cross-product audit totals below to avoid double-counting shared engines and completed capabilities.
+
+| Capability | Status | Evidence / remaining work |
+|---|---|---|
+| KPI Drilldowns | ✅ Completed | Portfolio, Net Worth, Cash Available, and Financial Products drill-downs shipped through [v1.2.5](CHANGELOG.md#v125--2026-07-19) · commit `5aa2a47` with follow-up commit `c25eccd` · migration `20260719133955` with follow-ups `20260719134905` and `20260719143546`. |
+| Financial Products KPI | ✅ Completed | Dedicated DPS/FDR KPI and canonical product detail panel. Release [v1.2.5](CHANGELOG.md#v125--2026-07-19) · commit `c25eccd` · migration `20260719143546`. |
+| Smart Brokerage Valuation | ✅ Completed | Backend-derived quantity, cost basis, value, profit, ROI, gain, and contribution previews. Release [v1.2.2](CHANGELOG.md#v122--2026-07-17) · commit `2c645f0` · migration `20260717065001`. |
+| Portfolio Breakdown | ✅ Completed | Canonical asset-class groups, holding facts, allocation chart, smart summaries, and row navigation. Release [v1.2.3](CHANGELOG.md#v123--2026-07-19) · commit `5aa2a47` · migration `20260719133955`. |
+| Historical Wealth Timeline | ⬜ Planned | Immutable portfolio snapshots exist, but the requested dedicated historical Dashboard experience has not been completed. |
+| Allocation Heatmap | ⬜ Planned | No Dashboard heatmap component or acceptance coverage exists. |
+| Monthly Wealth Growth | ⬜ Planned | Monthly comparison foundations exist, but no dedicated Dashboard growth experience is completed. |
+| Income Source Breakdown | ⬜ Planned | Canonical income analytics exists; the requested Dashboard breakdown is not implemented. |
+| Passive Income Dashboard | ⬜ Planned | Passive-income metrics exist in reports/ranking, but no dedicated Dashboard experience exists. |
+| Financial Independence Tracker | ⬜ Planned | No governed tracker model, targets, or Dashboard UI exists. |
+| FIRE Progress | ⬜ Planned | No FIRE assumptions, calculation policy, or Dashboard UI exists. |
+| Asset Health Score | ⬜ Planned | Financial Products have deposit health; no cross-asset governed health score exists. |
+| Cash Flow Forecast | ⬜ Planned | The canonical forecast engine shipped in v1.0; dedicated Dashboard visualization and interaction remain planned. |
+
 ## v1.2 — Bangladesh First
 
 **Status:** 🟡 In Progress
