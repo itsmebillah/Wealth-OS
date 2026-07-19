@@ -65,6 +65,8 @@ Migration `20260719151742` adds optional `source_label` and `notes` evidence fie
 
 Migration `20260719153941` repairs Investment posting so it never assigns `assets.total_cost_basis`, a stored generated column since migration 007. Its expression remains `purchase_price + acquisition_costs`; no table, constraint, accounting formula, or RPC signature changes.
 
+Migration `20260719155907` classifies the single transaction for a newly opened Investment Position as `asset_purchase`, while additional lots remain `buy`. The Financial Account ID is still resolved to its compatibility Wallet ID, `investment_trade_id` remains linked, and no second ledger row is created.
+
 ## Relationships
 
 All owner data converges on `users`. Transactions connect cash (`wallets`) and wealth (`assets`). Canonical accounts may project to wallets; contracts and investment positions may project to assets. Those links are enrichment/compatibility links and must not cause double counting. Allocation lines, lots, schedules, histories, and valuations are children of their master records.

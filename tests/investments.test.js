@@ -123,6 +123,18 @@ test('generated Asset cost basis is never written by canonical investment postin
   assert.ok(verification.includes('sync_position_asset_projection still updates assets.total_cost_basis'));
 });
 
+test('initial Investment satisfies the wallet-funded Asset purchase invariant once', () => {
+  const migration=fs.readFileSync(path.join(__dirname,'..','supabase','migrations','20260719155907_fix_initial_investment_asset_purchase_classification.sql'),'utf8').toLowerCase();
+  const verification=fs.readFileSync(path.join(__dirname,'..','supabase','067_wallet_funded_asset_purchase_verification.sql'),'utf8').toLowerCase();
+  assert.ok(migration.includes("case when v_asset_id is not null then ''asset_purchase'' else ''buy'' end"));
+  assert.ok(migration.includes('single linked ledger row'));
+  assert.ok(!migration.includes('insert into public.transactions'));
+  assert.ok(verification.includes("transaction_type = ''asset_purchase''"));
+  assert.ok(verification.includes('t.wallet_id is not null'));
+  assert.ok(verification.includes('investment_trade_id'));
+  assert.ok(verification.includes('p_funding_wallet_id'));
+});
+
 test('Mutual Fund fallback derives identity before canonical accounting delegation', () => {
   const sql=fs.readFileSync(path.join(__dirname,'..','supabase','migrations','20260719142121_mutual_fund_identifier_fallback.sql'),'utf8').toLowerCase();
   const html=fs.readFileSync(path.join(__dirname,'..','frontend','index.html'),'utf8');

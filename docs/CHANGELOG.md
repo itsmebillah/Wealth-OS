@@ -7,6 +7,7 @@
 
 ## Table of Contents
 
+- [v1.2.9 — 2026-07-19](#v129--2026-07-19)
 - [v1.2.8 — 2026-07-19](#v128--2026-07-19)
 - [v1.2.7 — 2026-07-19](#v127--2026-07-19)
 - [v1.2.6 — 2026-07-19](#v126--2026-07-19)
@@ -20,6 +21,39 @@
 - [2026-07-15](#2026-07-15)
 - [Earlier Phases](#earlier-phases)
 - [Breaking and Compatibility Notes](#breaking-and-compatibility-notes)
+
+## v1.2.9 — 2026-07-19
+
+**Summary:** Restored new Investment creation by aligning its single ledger transaction with the wallet-funded Asset compatibility invariant.
+
+### Features
+
+None.
+
+### Bug Fixes
+
+- New Investment Positions now classify their linked transaction as `asset_purchase`, satisfying the deferred Wallet requirement.
+- Additional purchases remain `buy` transactions and no duplicate accounting row is created.
+
+### Database Changes
+
+Migration `20260719155907` changes only the initial transaction classification inside `execute_investment_buy(jsonb)`. It preserves the Financial Account-to-Wallet resolution, Investment Trade linkage, amount, fee, tax, cost basis, and public signature.
+
+### Breaking Changes
+
+None.
+
+### Migration Notes
+
+Apply migration `20260719155907`, then run `supabase/067_wallet_funded_asset_purchase_verification.sql`.
+
+### Known Limitations
+
+Authenticated browser CRUD automation still requires an authorized test session.
+
+### Future Work
+
+Replace compatibility projections only through the planned Canonical Ownership Refactor.
 
 ## v1.2.8 — 2026-07-19
 

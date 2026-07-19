@@ -49,8 +49,8 @@ const SETTINGS_SECTIONS = [
 ];
 
 const APP_METADATA = Object.freeze({
-  appName: 'Wealth OS', version: 'v1.2.8', buildVersion: '2026.07.19', sourceCommit: '8d183e9',
-  lastUpdated: '2026-07-19', releaseDate: '2026-07-19', releaseStatus: 'Stable', releaseName: 'Investment Buy Recovery',
+  appName: 'Wealth OS', version: 'v1.2.9', buildVersion: '2026.07.19', sourceCommit: 'dd26425',
+  lastUpdated: '2026-07-19', releaseDate: '2026-07-19', releaseStatus: 'Stable', releaseName: 'Wallet-funded Asset Purchase Recovery',
   architecture: 'Static modular SPA with canonical Supabase PostgreSQL engines, Auth, PostgREST, RPC, RLS, and Storage.',
   technologyStack: 'HTML, CSS, JavaScript, Supabase, PostgreSQL, Vercel, Font Awesome, Chart.js',
   developer: 'Md. Masum Billah', repository: 'https://github.com/itsmebillah/Wealth-OS',
@@ -60,8 +60,8 @@ const APP_METADATA = Object.freeze({
 });
 
 const RELEASE_NOTES = Object.freeze({
-  whatsNew: ['Canonical Investment posting now honors PostgreSQL-generated Asset cost basis.'],
-  fixed: ['Initial Investment creation no longer writes a non-default generated total_cost_basis.', 'Additional buys, sells, and price updates use the same repaired compatibility projection sync.'],
+  whatsNew: ['New Investment Positions now satisfy the wallet-funded Asset purchase invariant with one linked ledger row.'],
+  fixed: ['Initial Investment creation no longer fails because its transaction is classified as buy instead of asset_purchase.', 'Later Investment lots remain buy transactions without duplicate accounting.'],
   improved: ['Optional source and notes add evidence context without changing price accounting or public RPC signatures.'],
   knownIssues: ['Canonical ownership compatibility blockers remain intentionally unchanged.', 'Authenticated browser E2E automation is not configured.', 'Automated market-price feeds remain planned.'],
   upcoming: ['Canonical Ownership Refactor.', 'Market-data integration.', 'Authenticated browser regression coverage.'],

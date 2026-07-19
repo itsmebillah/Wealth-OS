@@ -10,6 +10,8 @@ Investments owns Stock, Mutual Fund, ETF, and Gold positions. A buy or sell reco
 
 Investment posting writes the generated cost-basis inputs (`purchase_price` and `acquisition_costs`) on the compatibility Asset projection. PostgreSQL alone derives `total_cost_basis`; canonical buy and synchronization RPCs never assign that generated column. Migration `20260719153941` enforces this boundary without changing trade arithmetic.
 
+For a newly opened Position, the one canonical transaction is classified as `asset_purchase` so the required wallet-funded Asset compatibility projection has a funded purchase link. Its `investment_trade_id` still owns brokerage identity and subsequent lots remain `buy`; Wealth OS never posts a duplicate purchase transaction.
+
 The mandatory ownership matrix assigns Investments only Stocks, Mutual Funds, ETFs, Bonds, tradeable Sukuk, and Crypto; physical Gold belongs to Assets. The current Position engine’s required `legacy_asset_id` Asset projection and its operational generic Gold type are recorded compatibility blockers. Do not extend these paths until Positions become the sole Investment entity and Gold ownership is explicitly separated without losing trades, lots, valuations, or ledger links.
 
 Exchange-traded products require their real symbol. Mutual Funds may instead provide an optional fund code because many funds have no exchange ticker. When omitted, `record_investment_buy(jsonb)` derives a deterministic `MF-…` internal identifier from the normalized fund name, then delegates the unchanged trade to `execute_investment_buy(jsonb)`. The identifier is an identity fallback only; it does not calculate or alter accounting.

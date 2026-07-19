@@ -1,27 +1,27 @@
 # Wealth OS Release Notes
 
-> **Current Version:** v1.2.8<br>
+> **Current Version:** v1.2.9<br>
 > **Release Date:** 2026-07-19<br>
 > **Build:** 2026.07.19<br>
-> **Source Baseline:** `8d183e9`<br>
-> **Status:** Stable source; production database synchronized through migration `20260719153941`.
+> **Source Baseline:** `dd26425`<br>
+> **Status:** Stable source; production database synchronized through migration `20260719155907`.
 
 ## What's New
 
-- Canonical Investment creation now honors the generated Asset cost-basis contract.
+- Initial Investment creation now satisfies the wallet-funded Asset purchase invariant with one linked ledger row.
 
 ## Fixed
 
-- Fixed initial Investment buys failing with `cannot insert a non-DEFAULT value into column "total_cost_basis"`.
-- Fixed the same invalid assignment in compatibility projection synchronization used after additional buys, sells, and price updates.
+- Fixed new Investments failing with `wallet_funded assets require an asset_purchase transaction with wallet_id`.
+- Preserved `buy` classification for later lots without creating duplicate transactions.
 
 ## Improved
 
-- Verification now guards the generated expression and both canonical posting functions against regression.
+- Verification now guards Funding Account→Wallet resolution, the deferred Asset constraint, and Investment Trade linkage.
 
 ## Database and Breaking Changes
 
-Migration `20260719153941` removes explicit writes to generated `assets.total_cost_basis`. Existing public signatures, canonical calculations, accounting, ownership, holdings, Portfolio, and compatibility architecture are unchanged.
+Migration `20260719155907` classifies only a new Position's transaction as `asset_purchase`. Existing public signatures, canonical calculations, accounting amounts, ownership, holdings, Portfolio, and compatibility architecture are unchanged.
 
 ## Known Issues
 
@@ -35,6 +35,7 @@ Canonical Ownership Refactor, market-data integration, and authenticated browser
 
 ## Older Releases
 
+- **v1.2.8:** Investment Buy Recovery.
 - **v1.2.7:** Investment & Asset Valuation UX.
 - **v1.2.6:** Native Browser/PWA Notifications.
 - **v1.2.5:** Dashboard Financial Products Integration.

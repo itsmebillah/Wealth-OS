@@ -2,7 +2,7 @@
 
 > **Purpose:** Canonical checklist and single source of truth for all planned Wealth OS features
 > **Last Updated:** 2026-07-19
-> **Audit Baseline:** Repository and production migrations through `20260719153941`
+> **Audit Baseline:** Repository and production migrations through `20260719155907`
 > **Related Documents:** [Changelog](CHANGELOG.md) · [Release Notes](RELEASE_NOTES.md) · [Known Issues](KNOWN_ISSUES.md)
 
 Every completed item must be moved from Planned or In Progress to Completed and record its release version, implementing commit hash, and migration version when applicable. Every roadmap audit must compare the current repository against this document. Repository evidence—not prior reports or intent—determines status.
@@ -39,6 +39,7 @@ Every completed item must be moved from Planned or In Progress to Completed and 
 | Tickerless Mutual Fund creation | ✅ Completed | Mutual Fund Code is optional; a deterministic internal identifier preserves canonical creation without changing accounting. Release [v1.2.4](CHANGELOG.md#v124--2026-07-19) · commit `718fa67` · migration `20260719142121`. |
 | Dashboard Financial Products canonical integration | ✅ Completed | Product-native DPS/FDR enter Portfolio, Net Worth, allocation, Analytics, and Reports once; Cash stays liquid-only and the dedicated KPI exposes canonical details. Release [v1.2.5](CHANGELOG.md#v125--2026-07-19) · commit `c25eccd` · migration `20260719143546`. |
 | Investment generated cost-basis recovery | ✅ Completed | Buy and projection sync write only generated-column inputs; PostgreSQL derives Asset compatibility cost basis. Release [v1.2.8](CHANGELOG.md#v128--2026-07-19) · commit `8d183e9` (source baseline) · migration `20260719153941`. |
+| Wallet-funded Investment purchase recovery | ✅ Completed | A new Position's single linked transaction satisfies the required Asset `asset_purchase`/Wallet invariant; later lots remain `buy` and no duplicate ledger row is created. Release [v1.2.9](CHANGELOG.md#v129--2026-07-19) · commit `dd26425` (source baseline) · migration `20260719155907`. |
 
 ### Module Scope
 
