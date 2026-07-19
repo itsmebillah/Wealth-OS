@@ -74,6 +74,34 @@ This is the canonical Dashboard presentation backlog. Completed rows reuse their
 | Asset Health Score | ⬜ Planned | Financial Products have deposit health; no cross-asset governed health score exists. |
 | Cash Flow Forecast | ⬜ Planned | The canonical forecast engine shipped in v1.0; dedicated Dashboard visualization and interaction remain planned. |
 
+### Ownership Refactor Sprint
+
+**Status:** ⬜ Planned
+
+This sprint is a mandatory architecture prerequisite for any feature that would extend a known duplicate-ownership compatibility path. Planning this sprint does not authorize schema changes; implementation requires a forward-only migration design, production baseline, rollback/forward-fix strategy, and proof that historical accounting remains unchanged.
+
+#### Objectives
+
+| Objective | Status | Required outcome |
+|---|---|---|
+| Remove Investment → Asset duplication | ⬜ Planned | Positions and their trade/lot history become the sole records for Investments; no shadow Asset entity remains. |
+| Remove Financial Account → Wallet duplication | ⬜ Planned | Financial Accounts become the sole records for Cash, Bank Accounts, MFS, and Broker Cash without losing ledger identity or balances. |
+| Remove Product → Asset duplication | ⬜ Planned | All historical and future Financial Products are product-native; legacy Asset projections are migrated without changing accounting history. |
+| Separate Physical Gold from Investment Gold | ⬜ Planned | Assets owns measurable physical Gold; tradeable Gold instruments, if supported, receive an explicitly governed Investment type and cannot share identity or creation paths. |
+| Build Canonical Holdings Engine | ⬜ Planned | One read engine composes references to owner-service records without copying entities or financial calculations. |
+
+#### Success Criteria
+
+- Every financial entity has exactly one immutable owner.
+- No duplicate records, accounting, calculations, or aggregation paths remain.
+- Dashboard reads canonical holdings only.
+- Analytics reads canonical holdings only.
+- Reports read canonical holdings only.
+- Net Worth reads canonical holdings only.
+- Portfolio reads canonical holdings only.
+- Production migration verification proves value, ledger, history, RLS, and entity-count reconciliation before and after cutover.
+- Compatibility columns, triggers, RPCs, services, and UI paths cannot recreate duplicate ownership after cutover.
+
 ## v1.2 — Bangladesh First
 
 **Status:** 🟡 In Progress
@@ -167,7 +195,6 @@ This is the canonical Dashboard presentation backlog. Completed rows reuse their
 | OCR/document extraction | ⬜ Planned | Requires secure processing, retention, and review. |
 | Household collaboration | ⬜ Planned | Requires tenant/role redesign and RLS proof. |
 | Offline mutation synchronization | ⬜ Planned | Requires conflict and idempotency design. |
-| Canonical ownership remediation | ⬜ Planned | Mandatory blocker before affected feature expansion: remove Investment→Asset, Financial Account→Wallet, and historical Financial Product→Asset duplicate owner records; separate tradeable investment exposure from Assets-owned physical Gold while preserving IDs, ledger history, valuations, RLS, and canonical aggregation. See [Architecture](ARCHITECTURE.md#canonical-ownership-rule). |
 
 ## Current Audit Summary
 
