@@ -20,3 +20,5 @@ Basic Information is visible initially. Advanced Settings is collapsible. The sh
 See [Implementation Evidence](wealth-os-v1.1-financial-products-completion.md), [API](API.md), and [User Guide](USER_GUIDE.md).
 
 Product-native DPS/FDR have no legacy Asset projection. Migration `20260719143546` integrates their existing current value and immutable projection output into canonical Portfolio, Net Worth, allocation, Analytics, and Reports exactly once. The Dashboard Financial Products KPI reads the same engine for product details; locked balances never enter Cash Available.
+
+Financial Products is the immutable owner of DPS, FDR, Sanchayapatra, Pension, and Treasury Products. New DPS/FDR records follow this boundary. Historical contracts that still reference a legacy Asset are compatibility debt and must be migrated forward before those product families receive further ownership-sensitive expansion.

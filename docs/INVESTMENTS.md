@@ -8,6 +8,8 @@
 
 Investments owns Stock, Mutual Fund, ETF, and Gold positions. A buy or sell records only real-world trade facts. Market updates accept only the relevant share, NAV, unit, gram, or coin price. The frontend never accepts average cost, total investment, market value, profit/loss, ROI, or gain percentage. Valuation previews map canonical position quantity and cost basis returned by PostgreSQL.
 
+The mandatory ownership matrix assigns Investments only Stocks, Mutual Funds, ETFs, Bonds, tradeable Sukuk, and Crypto; physical Gold belongs to Assets. The current Position engine’s required `legacy_asset_id` Asset projection and its operational generic Gold type are recorded compatibility blockers. Do not extend these paths until Positions become the sole Investment entity and Gold ownership is explicitly separated without losing trades, lots, valuations, or ledger links.
+
 Exchange-traded products require their real symbol. Mutual Funds may instead provide an optional fund code because many funds have no exchange ticker. When omitted, `record_investment_buy(jsonb)` derives a deterministic `MF-…` internal identifier from the normalized fund name, then delegates the unchanged trade to `execute_investment_buy(jsonb)`. The identifier is an identity fallback only; it does not calculate or alter accounting.
 
 `record_investment_buy` delegates accounting to `execute_investment_buy`; sells continue through `execute_investment_sell`; price updates continue through `update_position_market_price`. Canonical Transactions, lots, disposals, Wallet balances, and Asset compatibility projections are unchanged.

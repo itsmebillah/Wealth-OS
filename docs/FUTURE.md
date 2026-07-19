@@ -167,6 +167,7 @@ This is the canonical Dashboard presentation backlog. Completed rows reuse their
 | OCR/document extraction | ⬜ Planned | Requires secure processing, retention, and review. |
 | Household collaboration | ⬜ Planned | Requires tenant/role redesign and RLS proof. |
 | Offline mutation synchronization | ⬜ Planned | Requires conflict and idempotency design. |
+| Canonical ownership remediation | ⬜ Planned | Mandatory blocker before affected feature expansion: remove Investment→Asset, Financial Account→Wallet, and historical Financial Product→Asset duplicate owner records; separate tradeable investment exposure from Assets-owned physical Gold while preserving IDs, ledger history, valuations, RLS, and canonical aggregation. See [Architecture](ARCHITECTURE.md#canonical-ownership-rule). |
 
 ## Current Audit Summary
 

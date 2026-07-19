@@ -39,6 +39,14 @@ Wealth OS is a static SPA. Vercel maps `/`, `/css/*`, `/js/*`, and clean paths i
 
 The layers are: identity (`auth.users` → `public.users`), ledger (`transactions`), compatibility entities (`wallets`, `assets`), domain records (budgets, recurring, allocations, documents), canonical foundations (accounts, contracts, investments, valuations), and read engines (performance, portfolio, analytics). Views offer simple projections; functions returning sets/JSON implement parameterized engines. Triggers protect ownership, immutability, synchronization, and balance invariants.
 
+## Canonical Ownership Rule
+
+Every financial entity has exactly one immutable owner module. Investments owns Stocks, Mutual Funds, ETFs, Bonds, tradeable Sukuk, and Crypto. Financial Products owns DPS, FDR, Sanchayapatra, Pension, and Treasury Products. Financial Accounts owns Cash, Bank Accounts, MFS, and Broker Cash. Assets owns Land, Property, physical Gold, Business, Dairy Farm, Fish Farm, Vehicles, Machinery, and Collectibles.
+
+Dashboard, Analytics, Reports, Net Worth, Portfolio, Wealth Allocation, and KPI engines are read-only aggregators over canonical owner services. They must not create shadow entities, duplicate financial records, or recalculate an owner’s accounting. Ownership changes require an explicit migration of identity and history; a second owner record is never an acceptable bridge.
+
+The current repository is **not fully compliant** with this invariant. Investment Positions require `legacy_asset_id` and synchronize an Asset projection; Financial Accounts synchronize legacy Wallet rows; historical Financial Products may retain legacy Asset projections; and operational Investment Gold is not governed separately from Assets-owned physical Gold. These compatibility paths are blockers. Affected feature work must stop until a forward-only ownership-remediation design preserves identifiers, transactions, history, RLS, and canonical aggregation without duplicate owner records.
+
 ## Authentication and Authorization
 
 The browser authenticates with Supabase. `current_app_user_id()` maps `auth.uid()` to the application user. RLS restricts owner tables; reference catalogs are authenticated-readable. RPC execution is explicitly granted and functions validate ownership. Account deletion removes owned application data, storage rows, profile, and `auth.users` in one transaction.

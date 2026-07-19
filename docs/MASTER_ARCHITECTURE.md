@@ -1,5 +1,18 @@
 # Wealth OS Master Architecture
 
+## Immutable Canonical Ownership
+
+One financial entity belongs to one owner module for its full lifecycle:
+
+| Owner module | Canonical entities |
+|---|---|
+| Investments | Stocks, Mutual Funds, ETFs, Bonds, tradeable Sukuk, Crypto |
+| Financial Products | DPS, FDR, Sanchayapatra, Pension, Treasury Products |
+| Financial Accounts | Cash, Bank Accounts, MFS, Broker Cash |
+| Assets | Land, Property, physical Gold, Business, Dairy Farm, Fish Farm, Vehicles, Machinery, Collectibles |
+
+Dashboard, Analytics, Reports, Net Worth, Portfolio, Wealth Allocation, and KPI calculations consume owner services only. They never own entities or duplicated calculations. Compatibility projections that create a second financial record are transitional non-compliance, not canonical ownership. Investment Asset projections, Financial Account Wallet projections, historical Financial Product Asset projections, and ambiguous Gold ownership must be redesigned before related feature expansion.
+
 Last updated: 2026-06-18
 
 Wealth OS is a personal wealth management system that combines assets, wallets, transactions, allocations, recurring rules, budgets, forecasts, notifications, search, documents, and exports.
