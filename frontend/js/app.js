@@ -49,8 +49,8 @@ const SETTINGS_SECTIONS = [
 ];
 
 const APP_METADATA = Object.freeze({
-  appName: 'Wealth OS', version: 'v1.2.4', buildVersion: '2026.07.19', sourceCommit: '718fa67',
-  lastUpdated: '2026-07-19', releaseDate: '2026-07-19', releaseStatus: 'Stable', releaseName: 'Mutual Fund Creation Recovery',
+  appName: 'Wealth OS', version: 'v1.2.5', buildVersion: '2026.07.19', sourceCommit: 'c25eccd',
+  lastUpdated: '2026-07-19', releaseDate: '2026-07-19', releaseStatus: 'Stable', releaseName: 'Dashboard Financial Products Integration',
   architecture: 'Static modular SPA with canonical Supabase PostgreSQL engines, Auth, PostgREST, RPC, RLS, and Storage.',
   technologyStack: 'HTML, CSS, JavaScript, Supabase, PostgreSQL, Vercel, Font Awesome, Chart.js',
   developer: 'Md. Masum Billah', repository: 'https://github.com/itsmebillah/Wealth-OS',
@@ -60,12 +60,12 @@ const APP_METADATA = Object.freeze({
 });
 
 const RELEASE_NOTES = Object.freeze({
-  whatsNew: ['Mutual Funds can be created without an exchange ticker.', 'An optional Fund Code is preserved when provided; otherwise Wealth OS assigns a stable internal identifier.'],
-  fixed: ['Generic mandatory-symbol validation no longer blocks tickerless Mutual Funds.'],
-  improved: ['The creation form labels Mutual Fund identity as Fund Code (optional) and explains the fallback.'],
+  whatsNew: ['Product-native DPS/FDR now participate in Portfolio Value, Net Worth, wealth allocation, Analytics, and Reports.', 'A clickable Financial Products KPI shows canonical banking details.'],
+  fixed: ['DPS/FDR without a legacy Asset projection are no longer omitted from Dashboard wealth.', 'Legacy Asset-backed products remain deduplicated and Cash Available remains liquid-only.'],
+  improved: ['Financial Products drill-down shows institution, values, health, remaining tenure, next deposit, ROI, and status.'],
   knownIssues: ['Automatic deposit execution and FDR renewal execution are not implemented.', 'Financial Product PDF and Excel exports remain planned.', 'Authenticated browser E2E automation is not configured.'],
   upcoming: ['Deposit automation and reconciliation.', 'FDR renewal workflow.', 'PDF/Excel statements and authenticated browser regression coverage.'],
-  older: ['v1.2.3 — Dashboard KPI Drill-downs.', 'v1.2.2 — Smart Valuation Engine.', 'v1.2.1 — Asset-aware Valuation UX.', 'v1.2.0 — Brokerage-style Investment Position Engine Upgrade.', 'v1.1.1 — Simplified Financial Products creation and synchronized documentation.', 'v1.1 — Financial Products Engine, projection-versus-reality, premium CRUD, Dashboard, Analytics, banking UX, reports, and reminders.', 'v1.0 — Canonical accounts, contracts, investments, valuations, performance, portfolio, analytics, and release hardening.']
+  older: ['v1.2.4 — Mutual Fund Creation Recovery.', 'v1.2.3 — Dashboard KPI Drill-downs.', 'v1.2.2 — Smart Valuation Engine.', 'v1.2.1 — Asset-aware Valuation UX.', 'v1.2.0 — Brokerage-style Investment Position Engine Upgrade.', 'v1.1.1 — Simplified Financial Products creation and synchronized documentation.', 'v1.1 — Financial Products Engine, projection-versus-reality, premium CRUD, Dashboard, Analytics, banking UX, reports, and reminders.', 'v1.0 — Canonical accounts, contracts, investments, valuations, performance, portfolio, analytics, and release hardening.']
 });
 
 const HELP_MANUAL = {
@@ -81,7 +81,7 @@ const HELP_MANUAL = {
     { key: 'recurring', title: 'Recurring Rules', tags: ['recurring', 'automation', 'dps', 'rent'], body: 'Recurring rules define repeating income, expense, transfer, DPS, feed cost, rent, maintenance, brokerage, and generic workflows. Use Run Once for manual execution before scheduled automation is enabled.' },
     { key: 'forecasts', title: 'Forecasts', tags: ['forecast', 'cash flow', 'goal', 'net worth'], body: 'Forecasts estimate future cash, savings, goals, and net worth from transactions, budgets, recurring rules, wallets, assets, and goals. Forecasts are planning tools, not guarantees.' },
     { key: 'reports', title: 'Reports', tags: ['report', 'monthly', 'profitability'], body: 'Reports summarize monthly income, expenses, profit, goal progress, custody exposure, and asset activity using existing Wealth OS data.' },
-    { key: 'dashboard', title: 'Dashboard', tags: ['dashboard', 'summary', 'kpi', 'portfolio', 'net worth', 'cash', 'health', 'upcoming'], body: 'Dashboard cards summarize canonical wealth. Select Portfolio Value, Net Worth, or Cash Available to open allocation charts, detailed contributors/accounts, smart summaries, and reconciliation. Select an asset row to open that asset.' },
+    { key: 'dashboard', title: 'Dashboard', tags: ['dashboard', 'summary', 'kpi', 'portfolio', 'net worth', 'cash', 'financial products', 'health', 'upcoming'], body: 'Dashboard cards summarize canonical wealth. Select Portfolio Value, Net Worth, Cash Available, or Financial Products to open canonical breakdowns. DPS/FDR contribute once to investable wealth and Net Worth, while Cash Available remains restricted to liquid accounts. The product drill-down shows institution, current/expected/actual values, health, tenure, next deposit, ROI, and status.' },
     { key: 'analytics', title: 'Analytics', tags: ['analytics', 'roi', 'trend', 'allocation'], body: 'Analytics compares expected and actual results, institutions, deposit trends, allocation, ROI, wealth contribution, maturity, interest, and cash commitments.' },
     { key: 'financial-products', title: 'Financial Products', tags: ['dps', 'fdr', 'projection', 'schedule', 'maturity'], body: 'Enter Basic Information for DPS or FDR and Wealth OS calculates total deposit, expected profit, maturity amount/date, remaining deposits/days, and the monthly schedule live. Advanced Settings contains optional tax, fees, schedule, and institution details.' },
     { key: 'settings', title: 'Settings', tags: ['settings', 'profile', 'features', 'about', 'release notes'], body: 'Settings manages profile, security, feature visibility, backups, notification preferences, appearance, the searchable User Manual, About metadata, and Release Notes.' },

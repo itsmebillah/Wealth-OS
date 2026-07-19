@@ -2,7 +2,7 @@
 
 > **Purpose:** Canonical checklist and single source of truth for all planned Wealth OS features
 > **Last Updated:** 2026-07-19
-> **Audit Baseline:** Repository and production migrations through `20260719142121`
+> **Audit Baseline:** Repository and production migrations through `20260719143546`
 > **Related Documents:** [Changelog](CHANGELOG.md) · [Release Notes](RELEASE_NOTES.md) · [Known Issues](KNOWN_ISSUES.md)
 
 Every completed item must be moved from Planned or In Progress to Completed and record its release version, implementing commit hash, and migration version when applicable. Every roadmap audit must compare the current repository against this document. Repository evidence—not prior reports or intent—determines status.
@@ -37,6 +37,7 @@ Every completed item must be moved from Planned or In Progress to Completed and 
 | Smart brokerage valuation preview | ✅ Completed | Canonical quantity/cost basis drives value, average cost, invested amount, unrealized profit, ROI/gain, position value, and contribution. Release [v1.2.2](CHANGELOG.md#v122--2026-07-17) · commit `2c645f0` · migration `20260717065001`. |
 | Dashboard KPI drill-downs | ✅ Completed | Portfolio, Net Worth, and Cash KPIs expose canonical allocation, account/holding details, summaries, charts, reconciliation, empty states, and mobile panels. Release [v1.2.3](CHANGELOG.md#v123--2026-07-19) · commit `5aa2a47` · migration `20260719133955` with corrective migration `20260719134905`. |
 | Tickerless Mutual Fund creation | ✅ Completed | Mutual Fund Code is optional; a deterministic internal identifier preserves canonical creation without changing accounting. Release [v1.2.4](CHANGELOG.md#v124--2026-07-19) · commit `718fa67` · migration `20260719142121`. |
+| Dashboard Financial Products canonical integration | ✅ Completed | Product-native DPS/FDR enter Portfolio, Net Worth, allocation, Analytics, and Reports once; Cash stays liquid-only and the dedicated KPI exposes canonical details. Release [v1.2.5](CHANGELOG.md#v125--2026-07-19) · commit `c25eccd` · migration `20260719143546`. |
 
 ### Module Scope
 
@@ -48,7 +49,7 @@ Every completed item must be moved from Planned or In Progress to Completed and 
 | Contracts | 🟡 In Progress | Canonical DPS/FDR lifecycle exists; non-financial-product contract families remain future work. |
 | Financial Products | ✅ Completed | Product engine plus simplified live-derived creation. Release [v1.1.1](CHANGELOG.md#v111--2026-07-17) · commit `b7bf09d` (UX follow-up `cae7c01`) · migrations through `20260717000058`. |
 | Goals | 🟡 In Progress | CRUD and completion forecasts exist; contribution still uses a prompt and full planner UX is incomplete. |
-| Dashboard | 🟡 In Progress | Canonical Dashboard, Financial Products widgets, and KPI drill-downs shipped in [v1.2.3](CHANGELOG.md#v123--2026-07-19); complete page-level authenticated E2E/mobile automation remains. |
+| Dashboard | 🟡 In Progress | Canonical Dashboard and four wealth KPI drill-downs, including product-native DPS/FDR integration, shipped through [v1.2.5](CHANGELOG.md#v125--2026-07-19); complete page-level authenticated E2E/mobile automation remains. |
 | Analytics | 🟡 In Progress | Canonical analytics and Financial Products analytics exist; Bangladesh tax/provider analytics remain absent. |
 | Reports | 🟡 In Progress | General and Financial Products reports exist; PDF/Excel Financial Products export remains planned. |
 | Settings | 🟡 In Progress | Profile, security, preferences, About, manual, and release notes exist; complete UX/mobile audit remains. |
@@ -149,11 +150,11 @@ Every completed item must be moved from Planned or In Progress to Completed and 
 
 ## Current Audit Summary
 
-- **Completed named features:** 9 of 48.
-- **Partially completed named features:** 13 of 48.
-- **Planned/missing named features:** 26 of 48.
-- **Estimated completion:** **32%**, counting completed items as 1 and partial items as 0.5. Module-scope rows and engineering backlog extensions are reported separately to avoid double-counting.
-- **Latest completed release evidence:** [v1.2.4 Mutual Fund Creation Recovery](CHANGELOG.md#v124--2026-07-19).
+- **Completed named features:** 10 of 49.
+- **Partially completed named features:** 13 of 49.
+- **Planned/missing named features:** 26 of 49.
+- **Estimated completion:** **34%**, counting completed items as 1 and partial items as 0.5. Module-scope rows and engineering backlog extensions are reported separately to avoid double-counting.
+- **Latest completed release evidence:** [v1.2.5 Dashboard Financial Products Integration](CHANGELOG.md#v125--2026-07-19).
 
 ## Audit Rules
 

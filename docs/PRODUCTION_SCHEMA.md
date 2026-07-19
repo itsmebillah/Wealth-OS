@@ -308,6 +308,8 @@ Migration 046 introduces the canonical holdings and aggregation boundary:
 
 `current_net_worth()` remains backward compatible and delegates to canonical holdings. `position_snapshot.allocation_percent` uses the complete portfolio denominator. Dashboard, Wallet exposure, Reports, Analytics, Valuation summaries, and exports consume the Portfolio Engine. Contracts and Positions remain enrichment links and are never counted separately from their Asset projection.
 
+Migration `20260719143546` adds the necessary exception for product-native DPS/FDR created by migration 049: contracts with no `legacy_asset_id` become canonical `financial_product` holdings sourced from `financial_product_snapshot` and current immutable projections. Asset-backed legacy contracts stay on their original projection, preventing duplicates. These rows are illiquid assets, never Cash Available.
+
 Migration 046 must follow migration 045. Execute `046_portfolio_net_worth_engine_verification.sql` through an authenticated application session before enabling the Sprint 6 frontend.
 
 ### Sprint 4 Valuation Engine (local migration 044)

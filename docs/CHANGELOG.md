@@ -7,6 +7,7 @@
 
 ## Table of Contents
 
+- [v1.2.5 — 2026-07-19](#v125--2026-07-19)
 - [v1.2.4 — 2026-07-19](#v124--2026-07-19)
 - [v1.2.3 — 2026-07-19](#v123--2026-07-19)
 - [v1.2.2 — 2026-07-17](#v122--2026-07-17)
@@ -16,6 +17,40 @@
 - [2026-07-15](#2026-07-15)
 - [Earlier Phases](#earlier-phases)
 - [Breaking and Compatibility Notes](#breaking-and-compatibility-notes)
+
+## v1.2.5 — 2026-07-19
+
+**Summary:** Restored product-native DPS/FDR participation in Dashboard and canonical wealth aggregation.
+
+### Features
+
+- Added a clickable Financial Products KPI with DPS/FDR totals and product details for institution, current value, expected maturity, actual projection, health, remaining tenure, next deposit, ROI, and status.
+
+### Bug Fixes
+
+- Product-native contracts now enter Portfolio Value, Net Worth, allocation, Analytics, and general Reports exactly once.
+- Cash Available remains restricted to liquid Financial Account rows and excludes DPS/FDR.
+- Legacy Asset-backed contracts remain excluded from the native branch to prevent double counting.
+
+### Database Changes
+
+Migration `20260719143546` extends canonical holdings with the existing Financial Products snapshot/projection models and adds the read-only product drill-down RPC. Accounting tables and posting rules are unchanged.
+
+### Breaking Changes
+
+None. Existing Portfolio, Net Worth, Analytics, Reports, and Financial Products public APIs remain compatible.
+
+### Migration Notes
+
+Apply migration `20260719143546` through the linked Supabase CLI and run `supabase/065_dashboard_financial_products_canonical_integration_verification.sql`.
+
+### Known Limitations
+
+Production contained three active DPS records and no FDR record at verification time. The shared FDR path is regression-tested, but no production FDR was invented for verification. Authenticated browser E2E automation remains unconfigured.
+
+### Future Work
+
+Add isolated authenticated browser fixtures and governed Sukuk/Treasury product types in their planned phases.
 
 ## v1.2.4 — 2026-07-19
 

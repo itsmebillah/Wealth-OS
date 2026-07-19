@@ -1,6 +1,6 @@
 # Wealth OS
 
-**Current Release:** v1.2.4 · Mutual Fund Creation Recovery · Build 2026.07.19 · Source baseline `718fa67`
+**Current Release:** v1.2.5 · Dashboard Financial Products Integration · Build 2026.07.19 · Source baseline `c25eccd`
 
 > **Purpose:** Project entry point and operating overview  
 > **Last Updated:** 2026-07-19
@@ -30,6 +30,7 @@ Wealth OS is a personal wealth-management web application for tracking accounts,
 - Mutual Funds may be created without an exchange ticker; Wealth OS assigns a stable internal fund identifier while preserving an optional user-provided fund code.
 - Smart asset-type valuation inputs with backend-derived market value, profit, ROI, gain, position value, and portfolio contribution.
 - Clickable Portfolio Value, Net Worth, and Cash Available KPIs with canonical breakdowns, insights, reconciliation, allocation charts, and mobile layouts.
+- Product-native DPS/FDR values participate once in canonical Portfolio, Net Worth, wealth allocation, Analytics, and Reports; a dedicated clickable Financial Products KPI exposes banking details without treating locked products as cash.
 - DPS and fixed-deposit products with live derived creation projections, schedules, immutable history, premium CRUD, Dashboard, Analytics, reports, and reminders.
 - Expense allocation, asset profitability, canonical valuation/performance/portfolio engines.
 - Goals, budgets, recurring rules, forecasts, analytics, reports, global search, documents, notifications, and export.

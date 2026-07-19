@@ -42,7 +42,7 @@ Public client CRUD is used for owner-scoped profiles, wallets, assets, transacti
 | Valuation | `record_asset_valuation(jsonb)` | Validated method/source/effective-date/value payload; returns valuation ID. |
 | Performance | `canonical_performance_snapshot(date)`, `canonical_portfolio_performance(date)`, `canonical_income_ranking(date,date)` | As-of/range dates; canonical metric rows. |
 | Portfolio | `canonical_portfolio_holdings(date)`, `canonical_portfolio_engine(date)`, `capture_daily_portfolio_snapshot(date)`, `canonical_net_worth_history(date,date)` | Dates; holdings, JSON engine result, snapshot ID/result, or history. |
-| Dashboard drill-downs | `dashboard_kpi_drilldowns(date)` | Read-only composition of canonical Portfolio, Net Worth, Performance, Position, and Financial Account outputs for Portfolio/Cash/Net Worth KPI details. |
+| Dashboard drill-downs | `dashboard_kpi_drilldowns(date)`, `dashboard_financial_products_drilldown(date)` | Read-only composition of canonical Portfolio, Net Worth, Cash, and product-native DPS/FDR snapshots, projections, schedules, health, and ROI for four clickable KPIs. |
 | Analytics | `canonical_transaction_analytics(date,date,text)`, `canonical_analytics_engine(date,date,text)` | Inclusive range and grain (`daily`…`yearly`); time series or unified JSON response. |
 
 `*_for_user` functions and validation/normalization/synchronization functions are internal engine helpers, not browser API. Exact return columns are versioned by migration and covered by verification SQL/tests.

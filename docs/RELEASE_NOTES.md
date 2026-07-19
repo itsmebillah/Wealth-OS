@@ -1,27 +1,29 @@
 # Wealth OS Release Notes
 
-> **Current Version:** v1.2.4<br>
+> **Current Version:** v1.2.5<br>
 > **Release Date:** 2026-07-19<br>
 > **Build:** 2026.07.19<br>
-> **Source Baseline:** `718fa67`<br>
-> **Status:** Stable source; production database synchronized through migration `20260719142121`
+> **Source Baseline:** `c25eccd`<br>
+> **Status:** Stable source; production database synchronized through migration `20260719143546`
 
 ## What's New
 
-- Tickerless Mutual Funds can be created through the canonical Investment flow.
-- A user-provided fund code remains supported when one exists.
+- Financial Products now appear in canonical Portfolio Value, Net Worth, wealth allocation, Analytics, and Reports.
+- A dedicated Financial Products KPI opens DPS/FDR banking details.
 
 ## Fixed
 
-- Mutual Fund creation no longer fails generic symbol validation when a fund has no exchange ticker.
+- Product-native contracts are no longer omitted because they lack a legacy Asset projection.
+- Legacy contract projections are guarded against duplicate counting.
 
 ## Improved
 
-- The Mutual Fund form uses “Fund Code (optional)” and explains that an internal identifier is generated when unavailable.
+- Cash Available remains liquid-only and excludes locked DPS/FDR balances.
+- Dashboard product details reuse canonical snapshots, projections, schedules, and health metrics.
 
 ## Database and Breaking Changes
 
-Migration `20260719142121` updates the existing buy wrapper without changing its public signature, tables, or accounting. It delegates posting to the original canonical RPC.
+Migration `20260719143546` extends canonical wealth reads and adds a read-only Dashboard product drill-down. Accounting and transaction posting are unchanged.
 
 ## Known Issues
 
@@ -36,6 +38,7 @@ Corporate-action commands, market-data integration, deposit automation/reconcili
 
 ## Older Releases
 
+- **v1.2.4:** Mutual Fund Creation Recovery.
 - **v1.2.3:** Dashboard KPI Drill-downs.
 - **v1.2.2:** Smart Valuation Engine.
 - **v1.2.1:** Asset-aware Valuation UX and governed unit-price persistence.

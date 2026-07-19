@@ -58,3 +58,5 @@ Migration 061 governs asset valuation inputs. PostgreSQL selects the asset-speci
 Migration `20260717065001` extends that same calculator with canonical average cost, invested basis, unrealized profit, ROI/gain, current position value, and portfolio contribution. It adds no accounting path; the browser renders returned values only.
 
 Dashboard KPI drill-downs call `dashboard_kpi_drilldowns(date)`. Migrations `20260719133955` and `20260719134905` compose existing canonical holdings, positions, performance, and financial-account reads into UI-ready groups and summaries. The RPC is stable/read-only and owns no accounting calculation or mutation.
+
+Migration `20260719143546` closes the product-native boundary introduced by migration 049. New DPS/FDR contracts have no legacy Asset, so canonical holdings unions their existing `financial_product_snapshot` and immutable projection output exactly once. The same row feeds Portfolio, Net Worth, allocations, Analytics, and Reports. `dashboard_financial_products_drilldown(date)` adds product detail composition; Cash remains restricted to Financial Account rows.
