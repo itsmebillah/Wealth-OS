@@ -22,13 +22,7 @@ function toast(msg,type='info',dur=3000){
 }
 
 function fmt(n) {
-  if (!n && n !== 0) return '0';
-  const num = parseFloat(n);
-  if (isNaN(num)) return n;
-  if (num >= 10000000) return (num/10000000).toFixed(2) + 'Cr';
-  if (num >= 100000)   return (num/100000).toFixed(2)   + 'L';
-  if (num >= 1000)     return (num/1000).toFixed(1)     + 'K';
-  return num.toFixed(0);
+  return window.wealthNumberFormat.formatNumber(n);
 }
 
 function formatROI(value, options = {}) {
@@ -53,8 +47,7 @@ var W_ICONS = {
 };
 
 function fmtCurrency(n, options = {}) {
-  const space = options.space === false ? '' : ' ';
-  return `${CURRENCY_SYMBOL}${space}${fmt(n)}`;
+  return window.wealthNumberFormat.formatCurrency(n, options);
 }
 
 function fmtPerformanceMoney(n, options = {}) {

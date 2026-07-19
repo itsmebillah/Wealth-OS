@@ -49,8 +49,8 @@ const SETTINGS_SECTIONS = [
 ];
 
 const APP_METADATA = Object.freeze({
-  appName: 'Wealth OS', version: 'v1.2.10', buildVersion: '2026.07.19', sourceCommit: '0366979',
-  lastUpdated: '2026-07-19', releaseDate: '2026-07-19', releaseStatus: 'Stable', releaseName: 'Executive Dashboard Simplification',
+  appName: 'Wealth OS', version: 'v1.2.11', buildVersion: '2026.07.19', sourceCommit: 'b0ab4cf',
+  lastUpdated: '2026-07-19', releaseDate: '2026-07-19', releaseStatus: 'Stable', releaseName: 'Canonical Number Display',
   architecture: 'Static modular SPA with canonical Supabase PostgreSQL engines, Auth, PostgREST, RPC, RLS, and Storage.',
   technologyStack: 'HTML, CSS, JavaScript, Supabase, PostgreSQL, Vercel, Font Awesome, Chart.js',
   developer: 'Md. Masum Billah', repository: 'https://github.com/itsmebillah/Wealth-OS',
@@ -60,12 +60,12 @@ const APP_METADATA = Object.freeze({
 });
 
 const RELEASE_NOTES = Object.freeze({
-  whatsNew: ['The Dashboard now uses a minimal executive layout centered on wealth, liquidity, portfolio performance, and today’s priorities.'],
-  fixed: ['Financial Products totals and analytics no longer compete with the primary Dashboard KPIs.'],
-  improved: ['Upcoming Product Events consolidates DPS deposits, due and missed deposits, and DPS/FDR maturities with one-click navigation to Financial Products.'],
+  whatsNew: ['Number Display in Settings offers Full Numbers, Compact, and Auto preferences for financial amounts.'],
+  fixed: ['Amounts below BDT 100,000 no longer collapse into ambiguous K abbreviations or lose useful decimal precision.'],
+  improved: ['Dashboard, tables, reports, analytics, charts, drill-downs, Investments, Financial Products, Assets, liabilities, and goals now share one canonical presentation formatter.'],
   knownIssues: ['Canonical ownership compatibility blockers remain intentionally unchanged.', 'Authenticated browser E2E automation is not configured.', 'Automated market-price feeds remain planned.'],
   upcoming: ['Canonical Ownership Refactor.', 'Market-data integration.', 'Authenticated browser regression coverage.'],
-  older: ['v1.2.9 — Wallet-funded Asset Purchase Recovery.', 'v1.2.8 — Investment Buy Recovery.', 'v1.2.7 — Investment & Asset Valuation UX.', 'v1.2.6 — Native Browser/PWA Notifications.', 'v1.2.5 — Dashboard Financial Products Integration.', 'v1.2.4 — Mutual Fund Creation Recovery.', 'v1.2.3 — Dashboard KPI Drill-downs.', 'v1.2.2 — Smart Valuation Engine.', 'v1.2.1 — Asset-aware Valuation UX.', 'v1.2.0 — Brokerage-style Investment Position Engine Upgrade.', 'v1.1.1 — Simplified Financial Products creation and synchronized documentation.', 'v1.1 — Financial Products Engine, projection-versus-reality, premium CRUD, Dashboard, Analytics, banking UX, reports, and reminders.', 'v1.0 — Canonical accounts, contracts, investments, valuations, performance, portfolio, analytics, and release hardening.']
+  older: ['v1.2.10 — Executive Dashboard Simplification.', 'v1.2.9 — Wallet-funded Asset Purchase Recovery.', 'v1.2.8 — Investment Buy Recovery.', 'v1.2.7 — Investment & Asset Valuation UX.', 'v1.2.6 — Native Browser/PWA Notifications.', 'v1.2.5 — Dashboard Financial Products Integration.', 'v1.2.4 — Mutual Fund Creation Recovery.', 'v1.2.3 — Dashboard KPI Drill-downs.', 'v1.2.2 — Smart Valuation Engine.', 'v1.2.1 — Asset-aware Valuation UX.', 'v1.2.0 — Brokerage-style Investment Position Engine Upgrade.', 'v1.1.1 — Simplified Financial Products creation and synchronized documentation.', 'v1.1 — Financial Products Engine, projection-versus-reality, premium CRUD, Dashboard, Analytics, banking UX, reports, and reminders.', 'v1.0 — Canonical accounts, contracts, investments, valuations, performance, portfolio, analytics, and release hardening.']
 });
 
 const HELP_MANUAL = {
@@ -84,7 +84,7 @@ const HELP_MANUAL = {
     { key: 'dashboard', title: 'Dashboard', tags: ['dashboard', 'summary', 'kpi', 'portfolio', 'net worth', 'cash', 'financial products', 'health', 'upcoming'], body: 'Dashboard cards summarize canonical wealth. Select Portfolio Value, Net Worth, Cash Available, or Financial Products to open canonical breakdowns. DPS/FDR contribute once to investable wealth and Net Worth, while Cash Available remains restricted to liquid accounts. The product drill-down shows institution, current/expected/actual values, health, tenure, next deposit, ROI, and status.' },
     { key: 'analytics', title: 'Analytics', tags: ['analytics', 'roi', 'trend', 'allocation'], body: 'Analytics compares expected and actual results, institutions, deposit trends, allocation, ROI, wealth contribution, maturity, interest, and cash commitments.' },
     { key: 'financial-products', title: 'Financial Products', tags: ['dps', 'fdr', 'projection', 'schedule', 'maturity'], body: 'Enter Basic Information for DPS or FDR and Wealth OS calculates total deposit, expected profit, maturity amount/date, remaining deposits/days, and the monthly schedule live. Advanced Settings contains optional tax, fees, schedule, and institution details.' },
-    { key: 'settings', title: 'Settings', tags: ['settings', 'profile', 'features', 'about', 'release notes'], body: 'Settings manages profile, security, feature visibility, backups, notification preferences, appearance, the searchable User Manual, About metadata, and Release Notes.' },
+    { key: 'settings', title: 'Settings', tags: ['settings', 'profile', 'features', 'numbers', 'compact', 'about', 'release notes'], body: 'Settings manages profile, security, feature visibility, backups, notifications, appearance, and Number Display. Full Numbers always expands amounts; Compact abbreviates amounts from BDT 100,000; Auto keeps amounts full below BDT 1 crore and compacts larger values.' },
     { key: 'faq', title: 'Frequently Asked Questions', tags: ['faq', 'help'], body: 'Why can’t I type maturity value? It is derived by the canonical projection engine. Are forecasts guaranteed? No. Where should I create DPS/FDR? Financial Products only. Where should I create stocks? Investments only.' },
     { key: 'tips', title: 'Tips', tags: ['tips', 'best practice'], body: 'Record deposits when confirmed, keep institution details in Advanced Settings, review projection-versus-reality regularly, export backups before account lifecycle actions, and never count transfers as income.' },
     { key: 'troubleshooting', title: 'Troubleshooting', tags: ['troubleshoot', 'error', 'loading', 'search'], body: 'Refresh once, confirm your session and connection, inspect validation messages, and retry only safe reads. If data is missing, check the correct canonical module and filters. Use manual search to find terms; report persistent console or network failures with reproduction steps.' },
@@ -144,6 +144,10 @@ function backupHistoryKey(){
 
 function themePrefsKey(){
   return 'wealthos_theme_mode_' + (_userId || 'anonymous');
+}
+
+function numberDisplayMode(){
+  return window.wealthNumberFormat ? window.wealthNumberFormat.getPreference() : 'auto';
 }
 
 function loadFeaturePrefs(){
@@ -547,10 +551,15 @@ function renderSettingsNotifications(target){
     </div>
   `;
 }
+function updateNumberDisplayControl(){
+  const mode=numberDisplayMode();
+  document.querySelectorAll('[data-number-display]').forEach(button=>button.classList.toggle('active',button.dataset.numberDisplay===mode));
+}
 
 function renderSettingsAppearance(target){
+  const numberMode=numberDisplayMode();
   target.innerHTML = `
-    ${settingsSectionHeader('Appearance', 'Choose how Wealth OS looks on this device.')}
+    ${settingsSectionHeader('Appearance', 'Choose how Wealth OS looks and displays financial amounts on this device.')}
     <div class="settings-card">
       <div>
         <div class="settings-section-title">Theme</div>
@@ -571,8 +580,20 @@ function renderSettingsAppearance(target){
         </button>
       </div>
     </div>
+    <div class="settings-card">
+      <div>
+        <div class="settings-section-title">Number Display</div>
+        <div class="settings-copy">Amounts below BDT 100,000 are always shown in full. Choose how larger amounts appear.</div>
+      </div>
+      <div class="settings-theme-options" role="group" aria-label="Number display">
+        <button class="settings-theme-option ${numberMode==='full'?'active':''}" data-number-display="full" onclick="setNumberDisplayMode('full')"><i class="fa-solid fa-list-ol"></i><span>Full Numbers</span></button>
+        <button class="settings-theme-option ${numberMode==='compact'?'active':''}" data-number-display="compact" onclick="setNumberDisplayMode('compact')"><i class="fa-solid fa-compress"></i><span>Compact</span></button>
+        <button class="settings-theme-option ${numberMode==='auto'?'active':''}" data-number-display="auto" onclick="setNumberDisplayMode('auto')"><i class="fa-solid fa-wand-magic-sparkles"></i><span>Auto</span></button>
+      </div>
+    </div>
   `;
   updateThemeControl(_theme);
+  updateNumberDisplayControl();
 }
 
 function renderSettingsBackup(target){
@@ -3567,6 +3588,16 @@ function setThemeMode(mode){
   if(_userId && mode !== 'system') window.wealthData.saveTheme(mode).catch(()=>toast('Theme sync failed','error'));
 }
 
+function setNumberDisplayMode(mode){
+  if(!window.wealthNumberFormat)return;
+  window.wealthNumberFormat.setPreference(mode);
+  updateNumberDisplayControl();
+  const active=document.querySelector('.page.active');
+  const page=active?active.id.replace('page-',''):'settings';
+  toast(`Number display: ${mode==='full'?'Full Numbers':mode==='compact'?'Compact':'Auto'}`,'success');
+  showPage(page);
+}
+
 function confirmLogout(){
   if(confirm('Log out of Wealth OS on this device?')) doLogout();
 }
@@ -3922,6 +3953,7 @@ function renderContractCard(contract) {
       </div>` : ''}
     </article>`;
 }
+
 let _financialProductReports=null;
 let _financialProductReportTab='dps';
 function productReportRow(label,value,meta){return `<div class="report-list-item product-report-row"><span><strong>${escapeHTML(label||'Product')}</strong>${meta?`<small>${escapeHTML(meta)}</small>`:''}</span><b>${value}</b></div>`;}

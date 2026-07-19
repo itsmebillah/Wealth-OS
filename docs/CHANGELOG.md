@@ -7,6 +7,7 @@
 
 ## Table of Contents
 
+- [v1.2.11 — 2026-07-19](#v1211--2026-07-19)
 - [v1.2.10 — 2026-07-19](#v1210--2026-07-19)
 - [v1.2.9 — 2026-07-19](#v129--2026-07-19)
 - [v1.2.8 — 2026-07-19](#v128--2026-07-19)
@@ -22,6 +23,40 @@
 - [2026-07-15](#2026-07-15)
 - [Earlier Phases](#earlier-phases)
 - [Breaking and Compatibility Notes](#breaking-and-compatibility-notes)
+
+## v1.2.11 — 2026-07-19
+
+**Summary:** Standardized financial amount presentation behind one user-controlled canonical formatter.
+
+### Features
+
+- Added Full Numbers, Compact, and Auto preferences under Settings → Appearance.
+- Amounts below BDT 100,000 are always displayed in full; Compact abbreviates at one lakh and Auto at one crore.
+
+### Bug Fixes
+
+- Removed K abbreviation below one lakh and preserved up to two meaningful decimal places.
+- Removed the duplicate Performance money formatter while preserving its compatibility export.
+
+### Database Changes
+
+None. This release changes presentation only.
+
+### Breaking Changes
+
+None. Stored numbers, calculations, RPCs, accounting, and exports remain unchanged.
+
+### Migration Notes
+
+No migration is required.
+
+### Known Limitations
+
+The preference is device-local and does not yet sync across browsers.
+
+### Future Work
+
+Consider account-level preference synchronization after the Canonical Ownership Refactor.
 
 ## v1.2.10 — 2026-07-19
 

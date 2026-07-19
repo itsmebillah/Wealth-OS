@@ -1,5 +1,6 @@
 (function (root, factory) {
-  var api = factory();
+  var formatter = typeof module === "object" && module.exports ? require('./number-format.service.js') : root.wealthNumberFormat;
+  var api = factory(formatter);
   if (typeof module === "object" && module.exports) module.exports = api;
   if (root) {
     root.wealthPerformance = api;
@@ -9,7 +10,7 @@
       root.wealthData.getIncomeRanking = api.getIncomeRanking;
     }
   }
-})(typeof window !== "undefined" ? window : globalThis, function () {
+})(typeof window !== "undefined" ? window : globalThis, function (formatter) {
   "use strict";
 
   var CALCULATION_VERSION = "performance-v1";
@@ -18,11 +19,10 @@
     var number = Number(value);
     return Number.isFinite(number) ? number : null;
   }
-  function formatMoney(value, currencyCode) {
+  function canonicalMoney(value) {
     var number = numberOrNull(value);
     if (number === null) return "Not Yet Available";
-    try { return new Intl.NumberFormat("en-BD", { style: "currency", currency: currencyCode || "BDT", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(number); }
-    catch (error) { return (currencyCode || "BDT") + " " + number.toFixed(2); }
+    return formatter.formatCurrency(number, {mode:'full'});
   }
   function formatPercent(value) {
     var number = numberOrNull(value);
@@ -39,7 +39,7 @@
       currentValue: numberOrNull(row.current_value), returnedCapital: numberOrNull(row.returned_capital),
       passiveIncome: numberOrNull(row.passive_income), dividendIncome: numberOrNull(row.dividend_income),
       directExpense: numberOrNull(row.direct_expense), allocatedExpense: numberOrNull(row.allocated_expense),
-      totalExpense: numberOrNull(row.total_expense), rawProfit: rawProfit, formattedProfit: formatMoney(rawProfit, "BDT"),
+      totalExpense: numberOrNull(row.total_expense), rawProfit: rawProfit, formattedProfit: canonicalMoney(rawProfit),
       rawLoss: numberOrNull(row.raw_loss), rawROI: rawROI, formattedROI: formatPercent(rawROI),
       annualizedReturn: numberOrNull(row.annualized_return), incomeYield: numberOrNull(row.income_yield),
       realizedGain: numberOrNull(row.realized_gain), unrealizedGain: numberOrNull(row.unrealized_gain),
@@ -106,7 +106,7 @@
     return {
       totalPurchaseValue: numberOrNull(row.total_purchase_value) || 0,
       totalCurrentValue: numberOrNull(row.total_current_value) || 0,
-      rawProfit: rawProfit, formattedProfit: formatMoney(rawProfit, "BDT"), rawLoss: numberOrNull(row.raw_loss) || 0,
+      rawProfit: rawProfit, formattedProfit: canonicalMoney(rawProfit), rawLoss: numberOrNull(row.raw_loss) || 0,
       rawROI: rawROI, formattedROI: formatPercent(rawROI), passiveIncome: numberOrNull(row.passive_income) || 0,
       dividendIncome: numberOrNull(row.dividend_income) || 0, realizedGain: numberOrNull(row.realized_gain),
       unrealizedGain: numberOrNull(row.unrealized_gain), totalReturn: numberOrNull(row.total_return) || 0,
@@ -137,5 +137,5 @@
     if (response.error) throw response.error;
     return (response.data || []).map(function (row) { return { subjectType: row.subject_type, subjectId: row.subject_id, assetId: row.asset_id, financialAccountId: row.financial_account_id, name: row.subject_name, productType: row.product_type, passiveIncome: Number(row.passive_income || 0), directExpense: Number(row.direct_expense || 0), allocatedExpense: Number(row.allocated_expense || 0), totalExpense: Number(row.total_expense || 0), netIncome: Number(row.net_income || 0), portfolioPassiveIncome: Number(row.portfolio_passive_income || 0), rank: Number(row.income_rank) }; });
   }
-  return Object.freeze({ CALCULATION_VERSION: CALCULATION_VERSION, numberOrNull: numberOrNull, formatMoney: formatMoney, formatPercent: formatPercent, mapPerformance: mapPerformance, applyPerformanceToAsset: applyPerformanceToAsset, mapPortfolio: mapPortfolio, getPerformance: getPerformance, getAssetPerformance: getAssetPerformance, getPortfolioPerformance: getPortfolioPerformance, getIncomeRanking: getIncomeRanking });
+  return Object.freeze({ CALCULATION_VERSION: CALCULATION_VERSION, numberOrNull: numberOrNull, formatMoney: canonicalMoney, formatPercent: formatPercent, mapPerformance: mapPerformance, applyPerformanceToAsset: applyPerformanceToAsset, mapPortfolio: mapPortfolio, getPerformance: getPerformance, getAssetPerformance: getAssetPerformance, getPortfolioPerformance: getPortfolioPerformance, getIncomeRanking: getIncomeRanking });
 });

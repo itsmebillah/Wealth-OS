@@ -1,28 +1,28 @@
 # Wealth OS Release Notes
 
-> **Current Version:** v1.2.10<br>
+> **Current Version:** v1.2.11<br>
 > **Release Date:** 2026-07-19<br>
 > **Build:** 2026.07.19<br>
-> **Source Baseline:** `0366979`<br>
+> **Source Baseline:** `b0ab4cf`<br>
 > **Status:** Stable source; production database synchronized through migration `20260719155907`.
 
 ## What's New
 
-- A minimal executive Dashboard centered on Net Worth, Portfolio Value, Cash Available, Portfolio Performance, and Passive Income.
-- Upcoming Product Events summarizes DPS deposits, due/missed deposits, and DPS/FDR maturities and opens Financial Products when selected.
+- Number Display settings for Full Numbers, Compact, and Auto presentation.
+- One canonical formatter across Dashboard, tables, reports, Analytics, charts, drill-downs, Portfolio, Investments, Financial Products, Assets, liabilities, and goals.
 
 ## Fixed
 
-- No defect fix is included in this presentation-only release.
+- Amounts below BDT 100,000 no longer use K abbreviations.
+- Decimal prices and NAVs retain up to two visible decimal places.
 
 ## Improved
 
-- Product totals, allocation, ROI, distributions, health, deposit statistics, breakdowns, and history stay in their purpose-built Financial Products Analytics and Reports views instead of occupying Dashboard space.
-- Recent Activity and Goals Progress share a compact responsive row, while Asset Allocation remains prominent.
+- Full Numbers always expands values, Compact abbreviates values from one lakh, and Auto abbreviates only from one crore.
 
 ## Database and Breaking Changes
 
-No migration is required. Existing public signatures, canonical calculations, accounting amounts, ownership, holdings, Portfolio, Financial Products, and compatibility architecture are unchanged.
+No migration is required. Existing public signatures, canonical calculations, accounting amounts, ownership, and compatibility architecture are unchanged.
 
 ## Known Issues
 
@@ -36,6 +36,7 @@ Canonical Ownership Refactor, market-data integration, and authenticated browser
 
 ## Older Releases
 
+- **v1.2.10:** Executive Dashboard Simplification.
 - **v1.2.9:** Wallet-funded Asset Purchase Recovery.
 - **v1.2.8:** Investment Buy Recovery.
 - **v1.2.7:** Investment & Asset Valuation UX.

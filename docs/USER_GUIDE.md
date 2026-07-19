@@ -1,6 +1,6 @@
 # Wealth OS User Guide
 
-> **Version:** v1.2.10
+> **Version:** v1.2.11
 > **Last Updated:** 2026-07-19
 > **Status:** Current
 
@@ -21,7 +21,7 @@ Sign in, create Financial Accounts for cash locations, then record assets, inves
 - **Financial Products:** Enter Basic Information; maturity date/value, expected profit, total deposit, remaining deposits/days, and monthly schedules calculate live. Optional values are under **Advanced Settings**.
 - **Reports:** Product statements, deposit history, interest summaries, maturity reports, and general reports.
 - **Notifications:** Every canonical alert remains available in-app. Enable Browser & PWA Notifications under Settings → Notifications to also receive it through Windows Notification Center or a supported installed Android PWA. Selecting an OS notification opens its related Wealth OS page. Browser and device settings control sound and vibration.
-- **Settings:** Profile, security, features, backup, notification permission, appearance, User Manual, About, and Release Notes.
+- **Settings:** Profile, security, features, backup, notification permission, appearance, Number Display, User Manual, About, and Release Notes. Number Display always shows amounts below BDT 100,000 in full. **Full Numbers** expands every amount, **Compact** uses L/Cr from BDT 100,000, and **Auto** keeps values full below BDT 1 crore and compacts larger totals.
 
 ## FAQ, Tips, and Troubleshooting
 

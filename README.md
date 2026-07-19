@@ -1,6 +1,6 @@
 # Wealth OS
 
-**Current Release:** v1.2.10 · Executive Dashboard Simplification · Build 2026.07.19 · Source baseline `0366979`
+**Current Release:** v1.2.11 · Canonical Number Display · Build 2026.07.19 · Source baseline `b0ab4cf`
 
 > **Purpose:** Project entry point and operating overview  
 > **Last Updated:** 2026-07-19
@@ -35,6 +35,7 @@ Wealth OS is a personal wealth-management web application for tracking accounts,
 - Clickable Portfolio Value, Net Worth, and Cash Available KPIs with canonical breakdowns, insights, reconciliation, allocation charts, and mobile layouts.
 - Product-native DPS/FDR values participate once in canonical Portfolio, Net Worth, wealth allocation, Analytics, and Reports without treating locked products as cash.
 - The executive Dashboard limits KPIs to Net Worth, Portfolio Value, Cash Available, Portfolio Performance, and Passive Income; Upcoming Product Events links DPS/FDR attention items to the full Financial Products workspace.
+- A canonical number formatter keeps amounts below BDT 100,000 fully readable and provides Full Numbers, Compact, and Auto display preferences for larger values.
 - DPS and fixed-deposit products with live derived creation projections, schedules, immutable history, premium CRUD, Dashboard, Analytics, reports, and reminders.
 - Expense allocation, asset profitability, canonical valuation/performance/portfolio engines.
 - Goals, budgets, recurring rules, forecasts, analytics, reports, global search, documents, in-app notifications, native browser/PWA delivery, and export.
