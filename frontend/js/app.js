@@ -1127,9 +1127,9 @@ function renderDashboard(d) {
   evaluateEngagementFeatures(d);
 
   const kpis = [
-    { label: 'Net Worth',      val: kpi.netWorth,      icon: '💎', color: '#6366F1', change: hasMonthlyGrowth ? kpi.monthlyGrowth + '%' : '', up: !hasMonthlyGrowth || mg >= 0 },
-    { label: 'Portfolio Value',val: kpi.totalPortfolio, icon: '📊', color: '#8B5CF6', change: '', up: true },
-    { label: 'Cash Available', val: kpi.totalCash,      icon: '💵', color: '#22C55E', change: '', up: true },
+    { label: 'Net Worth',      val: kpi.netWorth,      icon: '💎', color: '#6366F1', change: 'View breakdown', up: !hasMonthlyGrowth || mg >= 0, breakdown: 'netWorth' },
+    { label: 'Portfolio Value',val: kpi.totalPortfolio, icon: '📊', color: '#8B5CF6', change: 'View breakdown', up: true, breakdown: 'portfolio' },
+    { label: 'Cash Available', val: kpi.totalCash,      icon: '💵', color: '#22C55E', change: 'View breakdown', up: true, breakdown: 'cash' },
     { label: 'Total Invested', val: kpi.totalInvested,  icon: '💰', color: '#F59E0B', change: '', up: true },
     { label: 'Total Profit', val: kpi.totalProfit, icon: '📈', color: '#22C55E', change: 'View breakdown', up: kpi.totalProfit >= 0, breakdown: 'profit' },
     { label: 'ROI', val: kpi.roi == null ? 'N/A' : Number(kpi.roi).toFixed(2) + '%', icon: '🎯', color: '#EF4444', change: 'View breakdown', up: kpi.roi == null || kpi.roi >= 0, raw: true, breakdown: 'roi' },
@@ -1312,7 +1312,8 @@ function filterTrend(btn, range) {
   toast('Filter: ' + range, 'info');
 }
 
-function openKpiBreakdown(type) {
+let _kpiDrilldownChart = null;
+async function openKpiBreakdown(type) {
   if (!_dashData || !_dashData.kpi) {
     toast('Dashboard data is still loading', 'info');
     return;
@@ -1326,8 +1327,89 @@ function openKpiBreakdown(type) {
   } else if (type === 'profit') {
     title.textContent = 'Profit Breakdown';
     body.innerHTML = renderProfitBreakdown();
+  } else {
+    const labels = { portfolio: 'Portfolio Value Breakdown', netWorth: 'Net Worth Breakdown', cash: 'Cash Available Breakdown' };
+    title.textContent = labels[type] || 'KPI Breakdown';
+    body.innerHTML = '<div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Loading canonical breakdown...</div>';
+    openModal('modal-kpi-breakdown');
+    try {
+      const drilldown = await window.wealthPortfolio.getDashboardDrilldowns();
+      body.innerHTML = type === 'portfolio' ? renderPortfolioDrilldown(drilldown) : type === 'netWorth' ? renderNetWorthDrilldown(drilldown) : renderCashDrilldown(drilldown);
+      renderKpiDrilldownChart(type, drilldown);
+    } catch (error) {
+      body.innerHTML = emptyStateHTML('fa-circle-exclamation', 'Breakdown unavailable', escapeHTML(error.message || 'Unable to load canonical KPI details.'));
+    }
+    return;
   }
   openModal('modal-kpi-breakdown');
+}
+
+function drilldownValue(value, percent) {
+  return `<strong>${fmtCurrency(value, { space: false })}</strong>${percent == null ? '' : `<span>${Number(percent).toFixed(1)}%</span>`}`;
+}
+
+function drilldownSummaryCard(label, row, metric) {
+  const name = row && (row.subject_name || row.name);
+  let value = 'Not applicable';
+  if (name) value = metric === 'roi' && row.raw_roi != null ? `${escapeHTML(name)} · ${Number(row.raw_roi).toFixed(2)}%` : metric === 'profit' && row.raw_profit != null ? `${escapeHTML(name)} · ${fmtCurrency(row.raw_profit, { space:false })}` : escapeHTML(name);
+  return `<div class="drilldown-insight"><span>${label}</span><strong>${value}</strong></div>`;
+}
+
+function renderDrilldownInsights(summary, cashOnly) {
+  summary = summary || {};
+  return `<div class="drilldown-insights">
+    ${drilldownSummaryCard('Largest contributor', summary.largestContributor || summary.largest_contributor)}
+    ${drilldownSummaryCard('Smallest contributor', summary.smallestContributor || summary.smallest_contributor)}
+    ${cashOnly ? drilldownSummaryCard('Highest ROI', null) : drilldownSummaryCard('Highest ROI', summary.highestRoi || summary.highest_roi, 'roi')}
+    ${cashOnly ? drilldownSummaryCard('Lowest ROI', null) : drilldownSummaryCard('Lowest ROI', summary.lowestRoi || summary.lowest_roi, 'roi')}
+    ${cashOnly ? drilldownSummaryCard('Most profitable', null) : drilldownSummaryCard('Most profitable', summary.mostProfitable || summary.most_profitable, 'profit')}
+    ${cashOnly ? drilldownSummaryCard('Least profitable', null) : drilldownSummaryCard('Least profitable', summary.leastProfitable || summary.least_profitable, 'profit')}
+  </div>`;
+}
+
+function renderPortfolioDrilldown(model) {
+  const rows = model.portfolio.rows || [];
+  if (!rows.length) return emptyStateHTML('fa-chart-pie', 'No portfolio holdings yet', 'Create an asset, investment, financial account, or Financial Product to build your portfolio.', '<button class="btn-primary btn-sm" onclick="closeModal(\'modal-kpi-breakdown\');showPage(\'assets\')">View Assets</button>');
+  const groups = model.portfolio.groups.map(row => `<div class="drilldown-group-row"><span>${escapeHTML(row.category)}</span>${drilldownValue(row.value,row.percentage)}</div>`).join('');
+  const table = rows.map(row => `<button class="drilldown-table-row" onclick="openKpiSubject('${row.subjectType}','${row.assetId || row.subjectId}','${row.subjectId}')"><span><strong>${escapeHTML(row.name)}</strong><em>${escapeHTML(row.category)}</em></span><span>${fmtCurrency(row.currentValue,{space:false})}</span><span>${row.portfolioPercent==null?'N/A':Number(row.portfolioPercent).toFixed(1)+'%'}</span><span class="${row.profitLoss==null?'':Number(row.profitLoss)>=0?'positive':'negative'}">${row.profitLoss==null?'N/A':fmtCurrency(row.profitLoss,{space:false})}</span><span>${formatROI(row.roi)}</span><span>${row.currentPrice==null?'N/A':fmtCurrency(row.currentPrice,{space:false})}</span><span>${row.averageCost==null?'N/A':fmtCurrency(row.averageCost,{space:false})}</span><span>${row.quantity==null?'N/A':Number(row.quantity)}</span></button>`).join('');
+  return `<div class="kpi-explain-summary">${renderMetricTile('Total Portfolio Value',fmtCurrency(model.portfolio.total,{space:false}))}</div>${renderDrilldownInsights(model.portfolio.summary)}<div class="drilldown-layout"><section class="kpi-breakdown-panel"><div class="settings-section-title">Allocation by asset class</div><div class="drilldown-chart"><canvas id="kpi-drilldown-chart"></canvas></div>${groups}</section><section class="kpi-breakdown-panel drilldown-table"><div class="drilldown-table-head"><span>Holding</span><span>Value</span><span>Portfolio</span><span>Profit/Loss</span><span>ROI</span><span>Price</span><span>Avg Cost</span><span>Qty</span></div>${table}</section></div>`;
+}
+
+function renderNetWorthDrilldown(model) {
+  const groups = model.netWorth.groups || [];
+  if (!groups.length) return emptyStateHTML('fa-scale-balanced','No Net Worth data yet','Add financial accounts, assets, products, or liabilities to build a reconciled Net Worth view.');
+  const rows = groups.map(row => `<div class="drilldown-group-row"><span>${escapeHTML(row.category)}</span><strong>${fmtCurrency(row.currentValue,{space:false})}</strong><span>${row.percentage==null?'N/A':Number(row.percentage).toFixed(1)+'%'}</span><em class="${Number(row.contribution)>=0?'positive':'negative'}">${fmtCurrency(row.contribution,{space:false})}</em></div>`).join('');
+  return `<div class="kpi-explain-summary">${renderMetricTile('Assets',fmtCurrency(model.netWorth.totalAssets,{space:false}))}${renderMetricTile('Liabilities',fmtCurrency(model.netWorth.totalLiabilities,{space:false}),'negative')}${renderMetricTile('Net Worth',fmtCurrency(model.netWorth.total,{space:false}),Number(model.netWorth.total)>=0?'positive':'negative')}</div>${renderDrilldownInsights(model.portfolio.summary)}<div class="drilldown-layout"><section class="kpi-breakdown-panel"><div class="settings-section-title">Net Worth allocation</div><div class="drilldown-chart"><canvas id="kpi-drilldown-chart"></canvas></div>${rows}</section><section class="kpi-formula-card"><strong>Reconciliation</strong><code>Net Worth = Assets (${fmtCurrency(model.netWorth.totalAssets,{space:false})}) − Liabilities (${fmtCurrency(model.netWorth.totalLiabilities,{space:false})}) = ${fmtCurrency(model.netWorth.total,{space:false})}</code><p>Cash and Financial Products are shown separately inside Assets so every contribution remains understandable without changing canonical accounting.</p></section></div>`;
+}
+
+function renderCashDrilldown(model) {
+  const accounts = model.cash.accounts || [];
+  if (!accounts.length) return emptyStateHTML('fa-wallet','No cash accounts yet','Create Cash, Savings, Broker Cash, MFS, Wallet, or Petty Cash accounts to see available cash.','<button class="btn-primary btn-sm" onclick="closeModal(\'modal-kpi-breakdown\');showPage(\'wallets\')">Add Financial Account</button>');
+  const groups = model.cash.groups.map(row => `<div class="drilldown-group-row"><span>${escapeHTML(row.category)}</span>${drilldownValue(row.value,row.percentage)}</div>`).join('');
+  const rows = accounts.map(row => `<button class="drilldown-account-row" onclick="openKpiCashAccount('${row.wallet_id || ''}')"><span><strong>${escapeHTML(row.name)}</strong><em>${escapeHTML(row.category)} · ${escapeHTML(row.institution || 'Not specified')}</em></span><strong>${fmtCurrency(row.balance,{space:false})}</strong><time>${row.last_updated ? new Date(row.last_updated).toLocaleString() : 'Not available'}</time></button>`).join('');
+  return `<div class="kpi-explain-summary">${renderMetricTile('Total Cash',fmtCurrency(model.cash.total,{space:false}))}</div>${renderDrilldownInsights(model.cash.summary,true)}<div class="drilldown-layout"><section class="kpi-breakdown-panel"><div class="settings-section-title">Cash allocation</div><div class="drilldown-chart"><canvas id="kpi-drilldown-chart"></canvas></div>${groups}</section><section class="kpi-breakdown-panel"><div class="settings-section-title">Accounts</div>${rows}</section></div>`;
+}
+
+function renderKpiDrilldownChart(type, model) {
+  const canvas = document.getElementById('kpi-drilldown-chart');
+  if (!canvas) return;
+  if (_kpiDrilldownChart) _kpiDrilldownChart.destroy();
+  const source = type === 'portfolio' ? model.portfolio.groups : type === 'netWorth' ? model.netWorth.groups : model.cash.groups;
+  _kpiDrilldownChart = new Chart(canvas,{type:'doughnut',data:{labels:source.map(row=>row.category),datasets:[{data:source.map(row=>Math.abs(Number(row.value||row.currentValue||0))),backgroundColor:['#6366F1','#8B5CF6','#22C55E','#F59E0B','#06B6D4','#EF4444','#F97316','#14B8A6','#64748B'],borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,cutout:'62%',plugins:{legend:{position:'bottom',labels:{color:getComputedStyle(document.documentElement).getPropertyValue('--text').trim()||'#fff',boxWidth:10}}}}});
+}
+
+function openKpiSubject(subjectType, assetId, subjectId) {
+  closeModal('modal-kpi-breakdown');
+  if (subjectType === 'asset' && assetId) return openAssetDetail(assetId);
+  const account = (_dashData.wallets || []).find(row => row.id === subjectId);
+  if (account) return openWalletDetail(account.id);
+  showPage('wallets');
+}
+
+function openKpiCashAccount(walletId) {
+  closeModal('modal-kpi-breakdown');
+  if (walletId) return openWalletDetail(walletId);
+  showPage('wallets');
 }
 
 function dashboardContributors() {

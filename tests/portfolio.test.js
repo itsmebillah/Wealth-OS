@@ -88,4 +88,32 @@ test('frontend loads Portfolio service and contains no browser Net Worth reducer
   assert.ok(!dataService.includes('var allocation = assets.reduce'));
 });
 
+test('maps canonical Dashboard KPI drill-down payload without recalculation', () => {
+  const result = portfolio.mapDrilldown({ calculationVersion:'dashboard-drilldown-v1', portfolio:{ total:'17000',groups:[{category:'Stocks',value:4000,percentage:23.5294}],rows:[{subjectType:'asset',subjectId:'stock',assetId:'stock',name:'GP',category:'Stocks',currentValue:'3605',portfolioPercent:'21.2059',profitLoss:'155',roi:'4.4928',currentPrice:'103',averageCost:'98.571428',quantity:'35'}],summary:{} },netWorth:{total:'14000',totalAssets:'17000',totalLiabilities:'3000',groups:[],reconciliation:{}},cash:{total:'5000',groups:[],accounts:[{id:'cash',balance:'5000'}],summary:{}} });
+  assert.equal(result.portfolio.total,17000);
+  assert.equal(result.portfolio.rows[0].quantity,35);
+  assert.equal(result.portfolio.rows[0].currentPrice,103);
+  assert.equal(result.netWorth.totalAssets-result.netWorth.totalLiabilities,result.netWorth.total);
+  assert.equal(result.cash.accounts[0].balance,5000);
+});
+
+test('Dashboard drill-down reuses canonical engines and professional labels', () => {
+  const sql=fs.readFileSync(path.join(__dirname,'..','supabase','migrations','20260719133955_dashboard_kpi_drilldowns.sql'),'utf8').toLowerCase();
+  const app=fs.readFileSync(path.join(__dirname,'..','frontend','js','app.js'),'utf8');
+  const html=fs.readFileSync(path.join(__dirname,'..','frontend','index.html'),'utf8');
+  assert.ok(sql.includes('canonical_portfolio_holdings_for_user'));
+  assert.ok(sql.includes('public.positions'));
+  assert.ok(sql.includes('public.financial_accounts'));
+  const cashFix=fs.readFileSync(path.join(__dirname,'..','supabase','migrations','20260719134905_dashboard_petty_cash_classification.sql'),'utf8').toLowerCase();
+  assert.ok(cashFix.lastIndexOf("when lower(h.subject_name) like '%petty%' then 'petty cash'") < cashFix.lastIndexOf("when h.product_type='cash' then 'cash'"));
+  for(const group of ['stocks','mutual funds','etfs','gold','land','rental property','business','dairy farm','fish farm','financial products (dps/fdr)','others']) assert.ok(sql.includes(group),group);
+  for(const type of ["breakdown: 'networth'","breakdown: 'portfolio'","breakdown: 'cash'"]) assert.ok(app.toLowerCase().includes(type),type);
+  assert.ok(html.includes('Lowest Performer'));
+  assert.ok(html.includes('Lowest Performers'));
+  assert.ok(!html.includes('Worst Asset'));
+  assert.ok(!html.includes('Worst Performers'));
+  assert.ok(app.includes('renderKpiDrilldownChart'));
+  assert.ok(app.includes('No portfolio holdings yet'));
+});
+
 console.log('Portfolio and Net Worth Engine tests passed.');

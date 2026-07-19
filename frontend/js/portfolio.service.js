@@ -89,6 +89,18 @@
       assetMix: row.asset_mix || [], calculationVersion: row.calculation_version || CALCULATION_VERSION,
       recordedAt: row.recorded_at || null };
   }
+  function mapDrilldown(payload) {
+    payload = payload || {};
+    var portfolio = payload.portfolio || {}, netWorth = payload.netWorth || {}, cash = payload.cash || {};
+    return {
+      asOfDate: payload.asOfDate || null, calculationVersion: payload.calculationVersion || "dashboard-drilldown-v1",
+      portfolio: { total: numberOrZero(portfolio.total), groups: portfolio.groups || [], rows: (portfolio.rows || []).map(function (row) {
+        return Object.assign({}, row, { currentValue:numberOrZero(row.currentValue),portfolioPercent:numberOrNull(row.portfolioPercent),profitLoss:numberOrNull(row.profitLoss),roi:numberOrNull(row.roi),currentPrice:numberOrNull(row.currentPrice),averageCost:numberOrNull(row.averageCost),quantity:numberOrNull(row.quantity) });
+      }), summary: portfolio.summary || {} },
+      netWorth: { total:numberOrZero(netWorth.total),totalAssets:numberOrZero(netWorth.totalAssets),totalLiabilities:numberOrZero(netWorth.totalLiabilities),groups:netWorth.groups || [],reconciliation:netWorth.reconciliation || {} },
+      cash: { total:numberOrZero(cash.total),groups:cash.groups || [],accounts:(cash.accounts || []).map(function(row){ return Object.assign({},row,{balance:numberOrZero(row.balance)}); }),summary:cash.summary || {} }
+    };
+  }
   function client() {
     if (typeof window === "undefined" || !window.wealthServiceContext) throw new Error("Portfolio service requires the authenticated application runtime.");
     return window.wealthServiceContext.ensureClient();
@@ -108,8 +120,13 @@
     if (response.error) throw response.error;
     return (response.data || []).map(mapHistory);
   }
+  async function getDashboardDrilldowns(asOfDate) {
+    var response = await client().rpc("dashboard_kpi_drilldowns", { p_as_of_date: asOfDate || new Date().toISOString().slice(0,10) });
+    if (response.error) throw response.error;
+    return mapDrilldown(response.data);
+  }
   return Object.freeze({ CALCULATION_VERSION: CALCULATION_VERSION,numberOrNull:numberOrNull,mapHolding:mapHolding,
-    mapSummary:mapSummary,mapAllocation:mapAllocation,mapPortfolio:mapPortfolio,mapHistory:mapHistory,
+    mapSummary:mapSummary,mapAllocation:mapAllocation,mapPortfolio:mapPortfolio,mapHistory:mapHistory,mapDrilldown:mapDrilldown,
     allocationObject:allocationObject,getPortfolio:getPortfolio,captureDailySnapshot:captureDailySnapshot,
-    getNetWorthHistory:getNetWorthHistory });
+    getNetWorthHistory:getNetWorthHistory,getDashboardDrilldowns:getDashboardDrilldowns });
 });
