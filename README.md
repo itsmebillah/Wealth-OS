@@ -1,6 +1,6 @@
 # Wealth OS
 
-**Current Release:** v1.2.12 · Native Notification Completion · Build 2026.07.19 · Source baseline `3a083e5`
+**Current Release:** v1.2.13 · Runtime Stability Recovery · Build 2026.07.19 · Source baseline `9a28d09`
 
 > **Purpose:** Project entry point and operating overview  
 > **Last Updated:** 2026-07-19
@@ -32,6 +32,7 @@ Wealth OS is a personal wealth-management web application for tracking accounts,
 - Instrument-aware price updates with canonical live previews, optional evidence metadata, paginated Investment price history, and Asset appreciation/depreciation timelines.
 - Canonical Investment buys now respect the generated Asset cost-basis contract; PostgreSQL derives compatibility cost basis from purchase price and acquisition costs.
 - Initial Investment creation now classifies its single linked ledger row as `asset_purchase`, satisfying the wallet-funded Asset invariant without duplicate accounting.
+- Maintenance Fee and Expense allocations preserve immutable tag snapshots when production Asset tags are stored as text; allocation math and canonical ledger ownership are unchanged.
 - Clickable Portfolio Value, Net Worth, and Cash Available KPIs with canonical breakdowns, insights, reconciliation, allocation charts, and mobile layouts.
 - Product-native DPS/FDR values participate once in canonical Portfolio, Net Worth, wealth allocation, Analytics, and Reports without treating locked products as cash.
 - The executive Dashboard limits KPIs to Net Worth, Portfolio Value, Cash Available, Portfolio Performance, and Passive Income; Upcoming Product Events links DPS/FDR attention items to the full Financial Products workspace.

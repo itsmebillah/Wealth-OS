@@ -14,7 +14,7 @@
 
 ## Automated Tests
 
-Run `npm test`. The package script executes Node tests sequentially for asset ranking, profitability, financial accounts, contracts, investments, valuations, performance, portfolio, analytics, native notifications, and release hardening. These tests validate service mappings, pure rules, error states, engine contracts, compatibility projections, and cross-module invariants. There is no configured browser E2E runner, coverage tool, lint command, or unit-test framework dependency; those are **Not Yet Implemented**.
+Run `npm test`. The package script executes Node tests sequentially for allocated expenses, asset ranking, profitability, financial accounts, contracts, investments, valuations, performance, portfolio, analytics, native notifications, and release hardening. These tests validate service mappings, pure rules, error states, engine contracts, compatibility projections, and cross-module invariants. There is no configured committed browser E2E runner, coverage tool, lint command, or unit-test framework dependency; those are **Not Yet Implemented**.
 
 Native-notification regression coverage verifies unchanged action metadata, owner-scoped canonical-ID deduplication, first-run education, all permission states, enable/disable and sound/vibration preferences, test delivery, the latest-30 delivery ledger, failure retention/retry, the single canonical delivery hook, service-worker display, existing-tab focus, and click routing. Manual verification must use HTTPS and check Chrome, Edge, supported Firefox behavior, permission grant/denial/revocation, foreground/background tabs, multiple tabs, installed PWA, Windows/Android OS delivery, device-controlled sound/vibration, related-page navigation, service-worker updates, repeat-load deduplication, and a failed-then-retried session. Closed-app push is not expected until a Push subscription service is implemented.
 
@@ -31,6 +31,8 @@ Financial Products Dashboard integration coverage asserts the fourth clickable K
 Valuation regression coverage asserts every asset-type label, unit-price versus direct-value validation, backend-only value/performance calculation, canonical quantity and cost-basis use, removal of the generic Value field, legacy RPC revocation, migration 061 verification, migration `20260717065001`, and the exact GP 35-share example. Run `supabase/062_smart_valuation_engine_verification.sql` for the production database assertions.
 
 ## Database Verification
+
+Allocated-expense recovery is paired with `supabase/060_allocated_expense_text_tags_snapshot_verification.sql`; RPC ambiguity recovery is paired with `supabase/061_runtime_rpc_column_ambiguity_verification.sql`. Production runtime verification must create a Maintenance Fee allocation, confirm the canonical source/allocation/line response, and use isolated disposable data because allocation history is intentionally immutable. Linked `supabase db lint --level error` must return no findings.
 
 Migration phases include `supabase/*_verification.sql`. Execute the file paired with each migration in the correct authenticated/admin context. Verification should cover object existence/signatures, constraints, indexes, RLS/policies/grants, source-to-output totals, orphan/drift audits, idempotency, and forbidden mutations. Verification SQL is release evidence, not a replacement for backups.
 

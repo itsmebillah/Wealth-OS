@@ -1,6 +1,6 @@
 # Wealth OS User Guide
 
-> **Version:** v1.2.12
+> **Version:** v1.2.13
 > **Last Updated:** 2026-07-19
 > **Status:** Current
 
@@ -15,7 +15,7 @@ Sign in, create Financial Accounts for cash locations, then record assets, inves
 - **Valuations:** Enter only the real-world price: share price for Stock, NAV per unit for Mutual Fund, unit price for ETF/Bond, price per gram for Gold, or coin price for Crypto. Wealth OS previews canonical quantity, value, average cost, invested amount, unrealized profit, ROI/gain, and portfolio contribution. Land, Rental Property, Business, Artwork, Collectibles, and Livestock accept a direct estimate. Asset History displays previous/current values, appreciation/depreciation, change percentage, and elapsed time without changing accounting.
 - **Financial Accounts:** Cash, savings, MFS, and broker cash locations.
 - **Contracts:** DPS/FDR creation, deposits, attachments, history, archive, and closure.
-- **Transactions:** Income, expenses, transfers, purchases, sales, and confirmed funding.
+- **Transactions:** Income, expenses, transfers, purchases, sales, and confirmed funding. For Expense or Maintenance Fee, choose Allocated Expense, an Asset Category, and Equal or Value Based distribution; Wealth OS creates one canonical source transaction and immutable allocation snapshot.
 - **Dashboard:** The executive view answers how much wealth and liquid cash you have, how the portfolio is performing, and what needs attention today. Select **Portfolio Value**, **Net Worth**, or **Cash Available** for canonical drill-downs. **Portfolio Performance**, **Passive Income**, allocation, recent activity, and goals remain visible. **Upcoming Product Events** shows DPS deposits, due/missed deposits, and DPS/FDR maturities; select it to open Financial Products. Product totals, ROI, institution/product distribution, health, deposit statistics, and history remain in Financial Products Analytics and Reports. Locked DPS/FDR values never enter Cash Available.
 - **Analytics:** Expected versus actual, trends, allocation, ROI, maturity, interest, and wealth contribution.
 - **Financial Products:** Enter Basic Information; maturity date/value, expected profit, total deposit, remaining deposits/days, and monthly schedules calculate live. Optional values are under **Advanced Settings**.

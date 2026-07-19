@@ -7,6 +7,7 @@
 
 ## Table of Contents
 
+- [v1.2.13 — 2026-07-19](#v1213--2026-07-19)
 - [v1.2.12 — 2026-07-19](#v1212--2026-07-19)
 - [v1.2.11 — 2026-07-19](#v1211--2026-07-19)
 - [v1.2.10 — 2026-07-19](#v1210--2026-07-19)
@@ -24,6 +25,41 @@
 - [2026-07-15](#2026-07-15)
 - [Earlier Phases](#earlier-phases)
 - [Breaking and Compatibility Notes](#breaking-and-compatibility-notes)
+
+## v1.2.13 — 2026-07-19
+
+**Summary:** Recovered canonical allocated Maintenance Expense creation after authenticated production runtime reproduction.
+
+### Features
+
+- Added authenticated production page/service runtime coverage and an allocated-expense regression test.
+
+### Bug Fixes
+
+- Converted live text Asset tags to the immutable allocation line `text[]` snapshot contract inside the existing canonical RPC.
+- Qualified recurring-run, budget-period, and financial-account RPC columns that PostgreSQL reported as runtime-ambiguous.
+
+### Database Changes
+
+- `20260719183000` repairs `create_allocated_expense` without changing its signature or allocation accounting.
+- `20260719183500` removes only the guarded runtime-audit allocation and restores immutable triggers.
+- `20260719184500` repairs three `42702` ambiguity paths without changing function signatures or business rules.
+
+### Breaking Changes
+
+None.
+
+### Migration Notes
+
+Apply both migrations in order through Supabase CLI and run `supabase/060_allocated_expense_text_tags_snapshot_verification.sql`.
+
+### Known Limitations
+
+Full destructive CRUD coverage requires an isolated production-like test account; immutable allocation records cannot be removed through user workflows by design.
+
+### Future Work
+
+Add a dedicated isolated authenticated browser regression environment.
 
 ## v1.2.12 — 2026-07-19
 

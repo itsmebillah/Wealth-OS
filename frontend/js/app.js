@@ -49,8 +49,8 @@ const SETTINGS_SECTIONS = [
 ];
 
 const APP_METADATA = Object.freeze({
-  appName: 'Wealth OS', version: 'v1.2.12', buildVersion: '2026.07.19', sourceCommit: '3a083e5',
-  lastUpdated: '2026-07-19', releaseDate: '2026-07-19', releaseStatus: 'Stable', releaseName: 'Native Notification Completion',
+  appName: 'Wealth OS', version: 'v1.2.13', buildVersion: '2026.07.19', sourceCommit: '9a28d09',
+  lastUpdated: '2026-07-19', releaseDate: '2026-07-19', releaseStatus: 'Stable', releaseName: 'Runtime Stability Recovery',
   architecture: 'Static modular SPA with canonical Supabase PostgreSQL engines, Auth, PostgREST, RPC, RLS, and Storage.',
   technologyStack: 'HTML, CSS, JavaScript, Supabase, PostgreSQL, Vercel, Font Awesome, Chart.js',
   developer: 'Md. Masum Billah', repository: 'https://github.com/itsmebillah/Wealth-OS',
@@ -60,9 +60,9 @@ const APP_METADATA = Object.freeze({
 });
 
 const RELEASE_NOTES = Object.freeze({
-  whatsNew: ['Authenticated first-run notification education, complete permission-state settings, test delivery, and the latest 30 device delivery records.'],
-  fixed: ['Failed native deliveries are retained and retried on the next canonical notification session without duplicating successful notifications.'],
-  improved: ['Sound, vibration, enable/disable controls, service-worker health, click/read tracking, and shared-device owner isolation complete the existing native delivery channel.'],
+  whatsNew: ['Authenticated production runtime verification now covers every primary page and canonical read service.'],
+  fixed: ['Maintenance Fee and Expense allocation now convert production text tags into immutable text-array snapshots without changing allocation math.'],
+  improved: ['Allocation regression and database verification protect the production schema contract.'],
   knownIssues: ['Canonical ownership compatibility blockers remain intentionally unchanged.', 'Authenticated browser E2E automation is not configured.', 'Automated market-price feeds remain planned.'],
   upcoming: ['Canonical Ownership Refactor.', 'Market-data integration.', 'Authenticated browser regression coverage.'],
   older: ['v1.2.11 — Canonical Number Display.', 'v1.2.10 — Executive Dashboard Simplification.', 'v1.2.9 — Wallet-funded Asset Purchase Recovery.', 'v1.2.8 — Investment Buy Recovery.', 'v1.2.7 — Investment & Asset Valuation UX.', 'v1.2.6 — Native Browser/PWA Notifications.', 'v1.2.5 — Dashboard Financial Products Integration.', 'v1.2.4 — Mutual Fund Creation Recovery.', 'v1.2.3 — Dashboard KPI Drill-downs.', 'v1.2.2 — Smart Valuation Engine.', 'v1.2.1 — Asset-aware Valuation UX.', 'v1.2.0 — Brokerage-style Investment Position Engine Upgrade.', 'v1.1.1 — Simplified Financial Products creation and synchronized documentation.', 'v1.1 — Financial Products Engine, projection-versus-reality, premium CRUD, Dashboard, Analytics, banking UX, reports, and reminders.', 'v1.0 — Canonical accounts, contracts, investments, valuations, performance, portfolio, analytics, and release hardening.']

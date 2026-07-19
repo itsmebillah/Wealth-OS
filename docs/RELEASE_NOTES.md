@@ -1,32 +1,31 @@
 # Wealth OS Release Notes
 
-> **Current Version:** v1.2.12<br>
+> **Current Version:** v1.2.13<br>
 > **Release Date:** 2026-07-19<br>
 > **Build:** 2026.07.19<br>
-> **Source Baseline:** `3a083e5`<br>
-> **Status:** Stable source; production database synchronized through migration `20260719155907`.
+> **Source Baseline:** `9a28d09`<br>
+> **Status:** Stable source; production database synchronized through migration `20260719184500`.
 
 ## What's New
 
-- First-run native-notification education and a complete Notification Settings experience.
-- Test notification, delivery history, retry, enable/disable, sound, vibration, permission, browser, service-worker, read, and click status.
+- Authenticated runtime coverage for all primary pages and canonical read services.
 
 ## Fixed
 
-- Failed native deliveries are no longer silently lost and retry next session.
-- Shared-device history and retries are owner-scoped; successful canonical IDs remain deduplicated.
+- Maintenance Fee and Expense allocation no longer fails with PostgreSQL `42804` when Asset tags are text and allocation snapshots are text arrays.
+- Scheduled recurring failure logging, budget-period upsert, and Financial Account compatibility promotion no longer contain ambiguous PL/pgSQL columns.
 
 ## Improved
 
-- Notification clicks focus an existing Wealth OS tab when possible and retain canonical related-page routing.
+- Allocation validation, accounting math, RPC signature, immutable history, RLS, and role grants remain unchanged.
 
 ## Database and Breaking Changes
 
-No migration is required. The canonical notification generator, payload, public signatures, calculations, accounting, ownership, and compatibility architecture are unchanged.
+Migration `20260719183000` repairs the existing RPC tag conversion without changing its public signature. Migration `20260719183500` removes only the uniquely guarded one-BDT runtime-audit record and restores all immutable triggers. Migration `20260719184500` qualifies three confirmed runtime-ambiguous columns. No breaking changes.
 
 ## Known Issues
 
-- Authenticated browser E2E automation is not configured.
+- Comprehensive destructive CRUD automation remains unsuitable for a real production account; isolated test-user coverage remains future work.
 - Automated market-price feeds remain planned.
 - Canonical ownership compatibility blockers remain intentionally unchanged.
 
@@ -36,6 +35,7 @@ Canonical Ownership Refactor, market-data integration, and authenticated browser
 
 ## Older Releases
 
+- **v1.2.12:** Native Notification Completion.
 - **v1.2.11:** Canonical Number Display.
 - **v1.2.10:** Executive Dashboard Simplification.
 - **v1.2.9:** Wallet-funded Asset Purchase Recovery.

@@ -40,6 +40,7 @@ Every completed item must be moved from Planned or In Progress to Completed and 
 | Dashboard Financial Products canonical integration | ✅ Completed | Product-native DPS/FDR enter Portfolio, Net Worth, allocation, Analytics, and Reports once; Cash stays liquid-only and the dedicated KPI exposes canonical details. Release [v1.2.5](CHANGELOG.md#v125--2026-07-19) · commit `c25eccd` · migration `20260719143546`. |
 | Investment generated cost-basis recovery | ✅ Completed | Buy and projection sync write only generated-column inputs; PostgreSQL derives Asset compatibility cost basis. Release [v1.2.8](CHANGELOG.md#v128--2026-07-19) · commit `8d183e9` (source baseline) · migration `20260719153941`. |
 | Wallet-funded Investment purchase recovery | ✅ Completed | A new Position's single linked transaction satisfies the required Asset `asset_purchase`/Wallet invariant; later lots remain `buy` and no duplicate ledger row is created. Release [v1.2.9](CHANGELOG.md#v129--2026-07-19) · commit `dd26425` (source baseline) · migration `20260719155907`. |
+| Runtime RPC stability recovery | ✅ Completed | Production text Asset tags are converted into immutable allocation snapshot arrays; recurring, budget, and account ambiguity paths are qualified. Release [v1.2.13](CHANGELOG.md#v1213--2026-07-19) · commit `9a28d09` (source baseline) · migration `20260719183000` through `20260719184500`. |
 
 ### Module Scope
 
