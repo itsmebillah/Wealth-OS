@@ -49,8 +49,8 @@ const SETTINGS_SECTIONS = [
 ];
 
 const APP_METADATA = Object.freeze({
-  appName: 'Wealth OS', version: 'v1.2.2', buildVersion: '2026.07.17', sourceCommit: '2c645f0',
-  lastUpdated: '2026-07-17', releaseDate: '2026-07-17', releaseStatus: 'Stable', releaseName: 'Smart Valuation Engine',
+  appName: 'Wealth OS', version: 'v1.2.3', buildVersion: '2026.07.19', sourceCommit: '5aa2a47',
+  lastUpdated: '2026-07-19', releaseDate: '2026-07-19', releaseStatus: 'Stable', releaseName: 'Dashboard KPI Drill-downs',
   architecture: 'Static modular SPA with canonical Supabase PostgreSQL engines, Auth, PostgREST, RPC, RLS, and Storage.',
   technologyStack: 'HTML, CSS, JavaScript, Supabase, PostgreSQL, Vercel, Font Awesome, Chart.js',
   developer: 'Md. Masum Billah', repository: 'https://github.com/itsmebillah/Wealth-OS',
@@ -60,12 +60,12 @@ const APP_METADATA = Object.freeze({
 });
 
 const RELEASE_NOTES = Object.freeze({
-  whatsNew: ['Live valuation previews show canonical quantity, current value, average cost, invested amount, unrealized profit, ROI, and portfolio contribution.', 'Mutual Funds use NAV per unit; bonds, future Sukuk units, and Gold ETFs use unit price.'],
-  fixed: ['Quantity-based valuation never asks for or trusts a caller-supplied total market value.'],
-  improved: ['Direct estimates are governed for Land, Rental Property, Business, Artwork, Collectibles, and Livestock.', 'The GP multi-lot brokerage example is protected by database and frontend regression checks.'],
+  whatsNew: ['Portfolio Value, Net Worth, and Cash Available KPI cards now open canonical drill-downs.', 'Allocation charts, contributor insights, holding/account details, and Net Worth reconciliation are available in responsive panels.'],
+  fixed: ['Petty Cash is classified before generic Cash.', 'Visible performance wording now uses Lowest Performer instead of Worst Asset.'],
+  improved: ['Dashboard empty states explain the next useful action.', 'KPI cards support keyboard activation and mobile bottom-sheet presentation.'],
   knownIssues: ['Automatic deposit execution and FDR renewal execution are not implemented.', 'Financial Product PDF and Excel exports remain planned.', 'Authenticated browser E2E automation is not configured.'],
   upcoming: ['Deposit automation and reconciliation.', 'FDR renewal workflow.', 'PDF/Excel statements and authenticated browser regression coverage.'],
-  older: ['v1.2.0 — Brokerage-style Investment Position Engine Upgrade.', 'v1.1.1 — Simplified Financial Products creation and synchronized documentation.', 'v1.1 — Financial Products Engine, projection-versus-reality, premium CRUD, Dashboard, Analytics, banking UX, reports, and reminders.', 'v1.0 — Canonical accounts, contracts, investments, valuations, performance, portfolio, analytics, and release hardening.']
+  older: ['v1.2.2 — Smart Valuation Engine.', 'v1.2.1 — Asset-aware Valuation UX.', 'v1.2.0 — Brokerage-style Investment Position Engine Upgrade.', 'v1.1.1 — Simplified Financial Products creation and synchronized documentation.', 'v1.1 — Financial Products Engine, projection-versus-reality, premium CRUD, Dashboard, Analytics, banking UX, reports, and reminders.', 'v1.0 — Canonical accounts, contracts, investments, valuations, performance, portfolio, analytics, and release hardening.']
 });
 
 const HELP_MANUAL = {
@@ -81,7 +81,7 @@ const HELP_MANUAL = {
     { key: 'recurring', title: 'Recurring Rules', tags: ['recurring', 'automation', 'dps', 'rent'], body: 'Recurring rules define repeating income, expense, transfer, DPS, feed cost, rent, maintenance, brokerage, and generic workflows. Use Run Once for manual execution before scheduled automation is enabled.' },
     { key: 'forecasts', title: 'Forecasts', tags: ['forecast', 'cash flow', 'goal', 'net worth'], body: 'Forecasts estimate future cash, savings, goals, and net worth from transactions, budgets, recurring rules, wallets, assets, and goals. Forecasts are planning tools, not guarantees.' },
     { key: 'reports', title: 'Reports', tags: ['report', 'monthly', 'profitability'], body: 'Reports summarize monthly income, expenses, profit, goal progress, custody exposure, and asset activity using existing Wealth OS data.' },
-    { key: 'dashboard', title: 'Dashboard', tags: ['dashboard', 'summary', 'health', 'upcoming'], body: 'Dashboard cards summarize current and projected wealth, Financial Product values, commitments, upcoming events, progress, and deposit health from canonical read engines.' },
+    { key: 'dashboard', title: 'Dashboard', tags: ['dashboard', 'summary', 'kpi', 'portfolio', 'net worth', 'cash', 'health', 'upcoming'], body: 'Dashboard cards summarize canonical wealth. Select Portfolio Value, Net Worth, or Cash Available to open allocation charts, detailed contributors/accounts, smart summaries, and reconciliation. Select an asset row to open that asset.' },
     { key: 'analytics', title: 'Analytics', tags: ['analytics', 'roi', 'trend', 'allocation'], body: 'Analytics compares expected and actual results, institutions, deposit trends, allocation, ROI, wealth contribution, maturity, interest, and cash commitments.' },
     { key: 'financial-products', title: 'Financial Products', tags: ['dps', 'fdr', 'projection', 'schedule', 'maturity'], body: 'Enter Basic Information for DPS or FDR and Wealth OS calculates total deposit, expected profit, maturity amount/date, remaining deposits/days, and the monthly schedule live. Advanced Settings contains optional tax, fees, schedule, and institution details.' },
     { key: 'settings', title: 'Settings', tags: ['settings', 'profile', 'features', 'about', 'release notes'], body: 'Settings manages profile, security, feature visibility, backups, notification preferences, appearance, the searchable User Manual, About metadata, and Release Notes.' },

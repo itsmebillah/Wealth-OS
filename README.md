@@ -1,9 +1,9 @@
 # Wealth OS
 
-**Current Release:** v1.2.2 · Smart Valuation Engine · Build 2026.07.17 · Source baseline `2c645f0`
+**Current Release:** v1.2.3 · Dashboard KPI Drill-downs · Build 2026.07.19 · Source baseline `5aa2a47`
 
 > **Purpose:** Project entry point and operating overview  
-> **Last Updated:** 2026-07-17  
+> **Last Updated:** 2026-07-19
 > **Status:** Current repository implementation  
 > **Related Documents:** [Documentation Index](docs/INDEX.md) · [Architecture](docs/ARCHITECTURE.md) · [Developer Guide](docs/DEVELOPER_GUIDE.md)
 
@@ -28,6 +28,7 @@ Wealth OS is a personal wealth-management web application for tracking accounts,
 - Wallets and canonical financial accounts; transaction-ledger balance calculation.
 - Assets, custody/funding rules, investments, lots, trades, and market-price updates.
 - Smart asset-type valuation inputs with backend-derived market value, profit, ROI, gain, position value, and portfolio contribution.
+- Clickable Portfolio Value, Net Worth, and Cash Available KPIs with canonical breakdowns, insights, reconciliation, allocation charts, and mobile layouts.
 - DPS and fixed-deposit products with live derived creation projections, schedules, immutable history, premium CRUD, Dashboard, Analytics, reports, and reminders.
 - Expense allocation, asset profitability, canonical valuation/performance/portfolio engines.
 - Goals, budgets, recurring rules, forecasts, analytics, reports, global search, documents, notifications, and export.

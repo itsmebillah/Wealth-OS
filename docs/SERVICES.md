@@ -31,7 +31,7 @@
 | `valuations.service.js` | `wealthValuations`: type-aware input context, backend total previews, governed persistence, and immutable valuation history. |
 | `valuations.service.js` | `wealthValuations`: catalogs, selection/mapping, wealth/history reads, asset valuation recording. |
 | `performance.service.js` | `wealthPerformance`: canonical snapshots, portfolio performance, income ranking, asset performance mapping. |
-| `portfolio.service.js` | `wealthPortfolio`: portfolio engine mapping, history, and daily snapshot capture. |
+| `portfolio.service.js` | `wealthPortfolio`: portfolio engine mapping, history, daily snapshot capture, and Dashboard KPI drill-down reads. |
 | `analytics.service.js` | `wealthAnalytics`: range/grain normalization, unified analytics engine mapping and exports. |
 | `asset-ranking.js` | Deterministic ranking helpers used by UI/tests. |
 | `documents.js`, `notifications.js`, `search.js` | Feature controllers: rendering and interaction, not canonical accounting services. |

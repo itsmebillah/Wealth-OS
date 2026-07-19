@@ -1,12 +1,13 @@
 # Changelog
 
 > **Purpose:** Summarize chronological project milestones  
-> **Last Updated:** 2026-07-17  
+> **Last Updated:** 2026-07-19
 > **Status:** Repository-derived  
 > **Related Documents:** [Canonical Future Roadmap](FUTURE.md) · [Release Notes](RELEASE_NOTES.md)
 
 ## Table of Contents
 
+- [v1.2.3 — 2026-07-19](#v123--2026-07-19)
 - [v1.2.2 — 2026-07-17](#v122--2026-07-17)
 - [v1.2.1 — 2026-07-17](#v121--2026-07-17)
 - [v1.2.0 — 2026-07-17](#v120--2026-07-17)
@@ -14,6 +15,42 @@
 - [2026-07-15](#2026-07-15)
 - [Earlier Phases](#earlier-phases)
 - [Breaking and Compatibility Notes](#breaking-and-compatibility-notes)
+
+## v1.2.3 — 2026-07-19
+
+**Summary:** Added professional canonical drill-downs for Dashboard Portfolio Value, Net Worth, and Cash Available KPIs.
+
+### Features
+
+- Clickable and keyboard-accessible KPI cards with responsive modal/bottom-sheet detail.
+- Portfolio asset-class groups, holding value/allocation/performance/position facts, row navigation, smart summaries, and allocation chart.
+- Net Worth categories and explicit Assets minus Liabilities reconciliation.
+- Cash account categories, balances, institution availability, timestamps, summaries, and allocation chart.
+
+### Bug Fixes
+
+- Replaced visible “Worst Asset/Performers” wording with “Lowest Performer/Performers.”
+- Petty Cash is classified before generic Cash.
+
+### Database Changes
+
+Migration `20260719133955` adds the read-only canonical drill-down RPC. Migration `20260719134905` corrects Petty Cash precedence. No accounting tables or formulas changed.
+
+### Breaking Changes
+
+None.
+
+### Migration Notes
+
+Apply both migrations through the linked Supabase CLI and run `supabase/063_dashboard_kpi_drilldowns_verification.sql`.
+
+### Known Limitations
+
+Financial-account institution is shown as unavailable until governed institution master data exists. Authenticated browser E2E automation remains unconfigured.
+
+### Future Work
+
+Add authenticated automated browser coverage and governed bank/institution master data.
 
 ## v1.2.2 — 2026-07-17
 

@@ -1,30 +1,30 @@
 # Wealth OS Release Notes
 
-> **Current Version:** v1.2.2<br>
-> **Release Date:** 2026-07-17<br>
-> **Build:** 2026.07.17<br>
-> **Source Baseline:** `2c645f0`<br>
-> **Status:** Stable source; production database synchronized through migration `20260717065001`
+> **Current Version:** v1.2.3<br>
+> **Release Date:** 2026-07-19<br>
+> **Build:** 2026.07.19<br>
+> **Source Baseline:** `5aa2a47`<br>
+> **Status:** Stable source; production database synchronized through migration `20260719134905`
 
 ## What's New
 
-- Brokerage-grade live valuation previews from canonical holding quantity and cost basis.
-- Mutual Fund NAV, share, unit, gram, and coin-specific inputs.
-- Direct estimates for non-quantity Land, Property, Business, Artwork, Collectibles, and Livestock.
+- Clickable Portfolio Value, Net Worth, and Cash Available KPIs.
+- Canonical breakdown tables, allocation charts, smart summaries, Net Worth reconciliation, and cash account details.
+- Responsive bottom-sheet behavior and keyboard-accessible KPI cards.
 
 ## Fixed
 
-- Quantity assets cannot submit total market value.
-- Mutual Funds no longer show a generic unit-price label.
+- Replaced visible “Worst” performance labels with “Lowest Performer.”
+- Petty Cash no longer falls into generic Cash.
 
 ## Improved
 
-- Preview shows value, average cost, invested amount, unrealized profit, ROI/gain, and portfolio contribution.
-- The GP 35-share example is covered in database and frontend regression checks.
+- Meaningful empty states direct users to Assets or Financial Accounts.
+- Holding rows open the canonical asset detail experience.
 
 ## Database and Breaking Changes
 
-Migration `20260717065001` extends the compatible asset-aware context/calculator RPCs without changing accounting or persistence rules.
+Migrations `20260719133955` and `20260719134905` add and correct a read-only canonical Dashboard composition RPC. Accounting is unchanged.
 
 ## Known Issues
 
@@ -39,6 +39,7 @@ Corporate-action commands, market-data integration, deposit automation/reconcili
 
 ## Older Releases
 
+- **v1.2.2:** Smart Valuation Engine.
 - **v1.2.1:** Asset-aware Valuation UX and governed unit-price persistence.
 - **v1.2.0:** Brokerage-style Investment Position Engine Upgrade.
 - **v1.1:** Financial Products Engine, projection versus reality, premium CRUD, Dashboard, Analytics, banking UX, reports, and reminders.

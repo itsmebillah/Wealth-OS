@@ -1,7 +1,7 @@
 # Wealth OS User Guide
 
-> **Version:** v1.2.2
-> **Last Updated:** 2026-07-17  
+> **Version:** v1.2.3
+> **Last Updated:** 2026-07-19
 > **Status:** Current
 
 ## Getting Started
@@ -16,7 +16,7 @@ Sign in, create Financial Accounts for cash locations, then record assets, inves
 - **Financial Accounts:** Cash, savings, MFS, and broker cash locations.
 - **Contracts:** DPS/FDR creation, deposits, attachments, history, archive, and closure.
 - **Transactions:** Income, expenses, transfers, purchases, sales, and confirmed funding.
-- **Dashboard:** Net worth, product values, commitments, progress, health, and upcoming events.
+- **Dashboard:** Select **Portfolio Value** for asset-class allocation and holding performance, **Net Worth** for Assets/Cash/Financial Products/Liabilities reconciliation, or **Cash Available** for Cash/Savings/Broker/MFS/Wallet/Petty Cash balances. Each drill-down includes allocation charts, contributor insights, helpful empty states, and mobile presentation. Asset rows open the selected asset.
 - **Analytics:** Expected versus actual, trends, allocation, ROI, maturity, interest, and wealth contribution.
 - **Financial Products:** Enter Basic Information; maturity date/value, expected profit, total deposit, remaining deposits/days, and monthly schedules calculate live. Optional values are under **Advanced Settings**.
 - **Reports:** Product statements, deposit history, interest summaries, maturity reports, and general reports.

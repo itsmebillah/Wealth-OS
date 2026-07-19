@@ -54,3 +54,5 @@ Investment trade facts flow from `investments.service.js` to canonical RPCs. Mig
 Migration 061 governs asset valuation inputs. PostgreSQL selects the asset-specific label and canonical position/holding quantity, calculates unit price × quantity, and persists input evidence plus total valuation. Direct totals are accepted only for non-quantity asset families; the browser never calculates or submits a quantity asset's total value.
 
 Migration `20260717065001` extends that same calculator with canonical average cost, invested basis, unrealized profit, ROI/gain, current position value, and portfolio contribution. It adds no accounting path; the browser renders returned values only.
+
+Dashboard KPI drill-downs call `dashboard_kpi_drilldowns(date)`. Migrations `20260719133955` and `20260719134905` compose existing canonical holdings, positions, performance, and financial-account reads into UI-ready groups and summaries. The RPC is stable/read-only and owns no accounting calculation or mutation.
