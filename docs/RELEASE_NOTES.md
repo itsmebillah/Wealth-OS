@@ -1,44 +1,43 @@
 # Wealth OS Release Notes
 
-> **Current Version:** v1.2.6<br>
+> **Current Version:** v1.2.7<br>
 > **Release Date:** 2026-07-19<br>
 > **Build:** 2026.07.19<br>
-> **Source Baseline:** `b29fb4c`<br>
-> **Status:** Stable source; production database synchronized through migration `20260719143546`. Native device checks remain post-deployment QA.
+> **Source Baseline:** `02ba9bf`<br>
+> **Status:** Stable source; production database synchronized through migration `20260719152612`.
 
 ## What's New
 
-- Existing in-app alerts can now also appear as native browser or installed-PWA notifications.
-- Settings provides the browser permission flow and current permission status.
+- Instrument-aware Investment price update dialog with canonical live preview.
+- Paginated Investment price Timeline/Table and enhanced Asset valuation history.
 
 ## Fixed
 
-- Canonical notification IDs prevent repeat native delivery when alerts are regenerated.
-- Selecting an OS notification focuses or opens Wealth OS and routes to the existing related page.
+- Removed the ambiguous generic market-price prompt.
+- Position valuation observations fetched by the service are now visible to users.
 
 ## Improved
 
-- Native delivery reuses every existing notification type and payload without changing generation or business rules.
-- The service worker requests normal OS sound and supported-device vibration; final behavior follows browser/device settings.
+- Optional source and notes provide valuation evidence without changing accounting.
+- Asset history shows appreciation/depreciation, value change, percentage, and elapsed time.
 
 ## Database and Breaking Changes
 
-No database migration. Accounting, business rules, public APIs, and notification generation are unchanged.
+Migrations `20260719151742` and `20260719152612` add optional position-valuation metadata and new preview/history wrapper RPCs. Existing public signatures, canonical calculations, accounting, ownership, holdings, Portfolio, and compatibility architecture are unchanged.
 
 ## Known Issues
 
-- Automatic deposit execution and FDR renewal execution are not implemented.
-- Financial Product PDF/Excel exports remain planned.
 - Authenticated browser E2E automation is not configured.
-- Corporate-action command workflows and automated market-price feeds remain planned.
-- Closed-app push delivery remains planned; the current channel delivers when Wealth OS can generate its canonical in-app alerts, including a backgrounded tab/PWA.
+- Automated market-price feeds remain planned.
+- Canonical ownership compatibility blockers remain intentionally unchanged.
 
 ## Upcoming Features
 
-Web Push subscription infrastructure, corporate-action commands, market-data integration, deposit automation/reconciliation, FDR renewal, PDF/Excel statements, and authenticated browser regression coverage.
+Canonical Ownership Refactor, market-data integration, and authenticated browser regression coverage.
 
 ## Older Releases
 
+- **v1.2.6:** Native Browser/PWA Notifications.
 - **v1.2.5:** Dashboard Financial Products Integration.
 - **v1.2.4:** Mutual Fund Creation Recovery.
 - **v1.2.3:** Dashboard KPI Drill-downs.

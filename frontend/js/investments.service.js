@@ -22,6 +22,17 @@
     crypto: Object.freeze({ code: "crypto", name: "Crypto", operationalStatus: "foundation", brokerCustody: true }),
     business_investment: Object.freeze({ code: "business_investment", name: "Business Investment", operationalStatus: "foundation", brokerCustody: false })
   });
+  var PRICE_LABELS = Object.freeze({
+    stock: "Current Price Per Share (BDT)",
+    mutual_fund: "Current NAV Per Unit (BDT)",
+    etf: "Current Price Per Unit (BDT)",
+    crypto: "Current Coin Price",
+    gold_etf: "Current Unit Price",
+    bond: "Current Market Price",
+    sukuk: "Current Market Price",
+    gold: "Current Price Per Gram (BDT)"
+  });
+  function priceLabel(instrumentType) { return PRICE_LABELS[text(instrumentType).toLowerCase()] || "Current Market Price"; }
 
   function text(value) { return String(value == null ? "" : value).trim(); }
   function numberOrNull(value) {
@@ -216,12 +227,61 @@
     return { success: true, positionId: id };
   }
 
+  async function previewMarketPrice(positionId, marketPrice) {
+    if (!positionId || !validScale(marketPrice, 12, true)) throw new Error("Enter a valid current price.");
+    var data = await callRpc("preview_position_market_price", { p_position_id: positionId, p_market_price: Number(marketPrice) });
+    return {
+      positionId: data.positionId,
+      quantity: Number(data.quantity || 0),
+      averageCost: Number(data.averageCost || 0),
+      marketPrice: Number(data.marketPrice || 0),
+      marketValue: Number(data.marketValue || 0),
+      unrealizedProfit: Number(data.unrealizedProfit || 0),
+      roi: data.roi == null ? null : Number(data.roi),
+      gainPercent: data.gainPercent == null ? null : Number(data.gainPercent)
+    };
+  }
+
+  async function recordMarketPrice(payload) {
+    var source = payload || {};
+    if (!text(source.positionId) || !validScale(source.marketPrice, 12, true)) return { success: false, message: "Valid position and current price are required." };
+    if (text(source.source).length > 80) return { success: false, message: "Price source cannot exceed 80 characters." };
+    if (text(source.notes).length > 500) return { success: false, message: "Price notes cannot exceed 500 characters." };
+    var id = await callRpc("record_position_market_price", { p_payload: {
+      positionId: text(source.positionId), marketPrice: Number(source.marketPrice),
+      valuationDate: text(source.valuationDate), source: text(source.source) || "Manual", notes: text(source.notes)
+    } });
+    return { success: true, valuationId: id };
+  }
+
+  function mapValuationHistory(data) {
+    data = data || {};
+    return {
+      total: Number(data.total || 0), limit: Number(data.limit || 25), offset: Number(data.offset || 0),
+      rows: (data.rows || []).map(function (row) { return {
+        id: row.id, date: row.date, previousPrice: numberOrNull(row.previousPrice), currentPrice: Number(row.currentPrice || 0),
+        changeAmount: numberOrNull(row.changeAmount), changePercent: numberOrNull(row.changePercent), marketValue: Number(row.marketValue || 0),
+        unrealizedProfit: numberOrNull(row.unrealizedProfit), roi: numberOrNull(row.roi), source: text(row.source) || "Manual",
+        notes: text(row.notes), updatedBy: text(row.updatedBy) || "Wealth OS", updatedAt: row.updatedAt,
+        timeSincePreviousSeconds: numberOrNull(row.timeSincePreviousSeconds)
+      }; })
+    };
+  }
+
+  async function getValuationHistory(positionId, limit, offset) {
+    return mapValuationHistory(await callRpc("position_valuation_history", {
+      p_position_id: positionId, p_limit: Number(limit || 25), p_offset: Number(offset || 0)
+    }));
+  }
+
   async function previewTrade(payload) {
     return await callRpc("preview_investment_trade", { p_trade: payload || {} });
   }
 
   return Object.freeze({
     PRODUCT_TYPES: PRODUCT_TYPES,
+    PRICE_LABELS: PRICE_LABELS,
+    priceLabel: priceLabel,
     normalizeBuyPayload: normalizeBuyPayload,
     normalizeSellPayload: normalizeSellPayload,
     validateBuyPayload: validateBuyPayload,
@@ -233,6 +293,10 @@
     buyInvestment: buyInvestment,
     sellInvestment: sellInvestment,
     updateMarketPrice: updateMarketPrice,
+    previewMarketPrice: previewMarketPrice,
+    recordMarketPrice: recordMarketPrice,
+    mapValuationHistory: mapValuationHistory,
+    getValuationHistory: getValuationHistory,
     previewTrade: previewTrade
   });
 });

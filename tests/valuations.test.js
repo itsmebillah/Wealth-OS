@@ -129,4 +129,17 @@ test('GP multi-lot example produces the required valuation', () => {
   assert.equal(Number((profit / invested * 100).toFixed(4)), 4.4928);
 });
 
+test('asset valuation history derives presentation analytics without changing values', () => {
+  const rows = engine.addHistoryAnalytics([
+    { id:'new',value:120,effectiveDate:'2026-07-19',recordedAt:'2026-07-19T00:00:00Z',verificationStatus:'verified',isCurrentCandidate:true },
+    { id:'old',value:100,effectiveDate:'2026-06-19',recordedAt:'2026-06-19T00:00:00Z',verificationStatus:'verified',isCurrentCandidate:true }
+  ]);
+  assert.equal(rows[0].value,120);
+  assert.equal(rows[0].previousValue,100);
+  assert.equal(rows[0].changeAmount,20);
+  assert.equal(rows[0].changePercent,20);
+  assert.equal(rows[0].direction,'appreciation');
+  assert.equal(rows[1].direction,'unchanged');
+});
+
 console.log('Valuation Engine tests passed.');

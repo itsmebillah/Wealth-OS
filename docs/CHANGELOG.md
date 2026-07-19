@@ -7,6 +7,7 @@
 
 ## Table of Contents
 
+- [v1.2.7 — 2026-07-19](#v127--2026-07-19)
 - [v1.2.6 — 2026-07-19](#v126--2026-07-19)
 - [v1.2.5 — 2026-07-19](#v125--2026-07-19)
 - [v1.2.4 — 2026-07-19](#v124--2026-07-19)
@@ -18,6 +19,43 @@
 - [2026-07-15](#2026-07-15)
 - [Earlier Phases](#earlier-phases)
 - [Breaking and Compatibility Notes](#breaking-and-compatibility-notes)
+
+## v1.2.7 — 2026-07-19
+
+**Summary:** Replaced ambiguous Investment price entry with instrument-aware canonical previews and professional Investment/Asset valuation histories.
+
+### Features
+
+- Smart price labels for Stock, Mutual Fund, ETF, Crypto, Gold ETF, Bond, Sukuk, and Gold contexts.
+- Backend live preview for quantity, average cost, market value, unrealized result, ROI, and gain percentage.
+- Optional source/notes evidence plus newest-first paginated Investment Timeline/Table.
+- Asset history presentation for previous/current value, increase/decrease, appreciation/depreciation, percentage change, and elapsed time.
+
+### Bug Fixes
+
+- Removed the generic `window.prompt` price workflow.
+- Connected existing position valuation observations to a visible history experience.
+- Repaired metadata attachment to resolve the exact inserted observation independent of transaction duration.
+
+### Database Changes
+
+Migration `20260719151742` adds optional `source_label` and `notes` columns and new preview, record-wrapper, and history RPCs. Migration `20260719152612` hardens exact new-row resolution. No ownership, holdings, accounting, Portfolio, or compatibility objects change.
+
+### Breaking Changes
+
+None. Existing public RPC signatures and canonical calculations remain unchanged.
+
+### Migration Notes
+
+Apply migrations through `20260719152612` and run `supabase/066_investment_asset_valuation_ux_verification.sql`.
+
+### Known Limitations
+
+Automated market feeds and authenticated browser E2E remain planned. Canonical ownership compatibility blockers are unchanged by design.
+
+### Future Work
+
+Complete the Canonical Ownership Refactor before any owner-model expansion.
 
 ## v1.2.6 — 2026-07-19
 

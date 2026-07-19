@@ -49,8 +49,8 @@ const SETTINGS_SECTIONS = [
 ];
 
 const APP_METADATA = Object.freeze({
-  appName: 'Wealth OS', version: 'v1.2.6', buildVersion: '2026.07.19', sourceCommit: 'b29fb4c',
-  lastUpdated: '2026-07-19', releaseDate: '2026-07-19', releaseStatus: 'Stable', releaseName: 'Native Browser/PWA Notifications',
+  appName: 'Wealth OS', version: 'v1.2.7', buildVersion: '2026.07.19', sourceCommit: '02ba9bf',
+  lastUpdated: '2026-07-19', releaseDate: '2026-07-19', releaseStatus: 'Stable', releaseName: 'Investment & Asset Valuation UX',
   architecture: 'Static modular SPA with canonical Supabase PostgreSQL engines, Auth, PostgREST, RPC, RLS, and Storage.',
   technologyStack: 'HTML, CSS, JavaScript, Supabase, PostgreSQL, Vercel, Font Awesome, Chart.js',
   developer: 'Md. Masum Billah', repository: 'https://github.com/itsmebillah/Wealth-OS',
@@ -60,12 +60,12 @@ const APP_METADATA = Object.freeze({
 });
 
 const RELEASE_NOTES = Object.freeze({
-  whatsNew: ['Existing in-app alerts can also appear as native browser or installed-PWA notifications.', 'Settings provides browser permission status and an explicit enable action.'],
-  fixed: ['Canonical notification IDs prevent repeat native delivery when alerts are regenerated.', 'Selecting an OS notification routes to its existing related Wealth OS page.'],
-  improved: ['Canonical in-app alerts can also use native browser/PWA delivery with deduplication and related-page routing.'],
-  knownIssues: ['Closed-app delivery requires future Web Push subscription infrastructure.', 'Browser and OS policy control sound and vibration.', 'Authenticated browser E2E automation is not configured.'],
-  upcoming: ['Web Push subscription infrastructure.', 'Deposit automation and reconciliation.', 'PDF/Excel statements and authenticated browser regression coverage.'],
-  older: ['v1.2.4 — Mutual Fund Creation Recovery.', 'v1.2.3 — Dashboard KPI Drill-downs.', 'v1.2.2 — Smart Valuation Engine.', 'v1.2.1 — Asset-aware Valuation UX.', 'v1.2.0 — Brokerage-style Investment Position Engine Upgrade.', 'v1.1.1 — Simplified Financial Products creation and synchronized documentation.', 'v1.1 — Financial Products Engine, projection-versus-reality, premium CRUD, Dashboard, Analytics, banking UX, reports, and reminders.', 'v1.0 — Canonical accounts, contracts, investments, valuations, performance, portfolio, analytics, and release hardening.']
+  whatsNew: ['Investment price updates now use instrument-aware labels and canonical live previews.', 'Investment and Asset histories now provide professional movement timelines and tables.'],
+  fixed: ['The generic market-price prompt has been removed.', 'Previously fetched Investment valuation observations are now visible with paginated analytics.'],
+  improved: ['Optional source and notes add evidence context without changing price accounting or public RPC signatures.'],
+  knownIssues: ['Canonical ownership compatibility blockers remain intentionally unchanged.', 'Authenticated browser E2E automation is not configured.', 'Automated market-price feeds remain planned.'],
+  upcoming: ['Canonical Ownership Refactor.', 'Market-data integration.', 'Authenticated browser regression coverage.'],
+  older: ['v1.2.6 — Native Browser/PWA Notifications.', 'v1.2.5 — Dashboard Financial Products Integration.', 'v1.2.4 — Mutual Fund Creation Recovery.', 'v1.2.3 — Dashboard KPI Drill-downs.', 'v1.2.2 — Smart Valuation Engine.', 'v1.2.1 — Asset-aware Valuation UX.', 'v1.2.0 — Brokerage-style Investment Position Engine Upgrade.', 'v1.1.1 — Simplified Financial Products creation and synchronized documentation.', 'v1.1 — Financial Products Engine, projection-versus-reality, premium CRUD, Dashboard, Analytics, banking UX, reports, and reminders.', 'v1.0 — Canonical accounts, contracts, investments, valuations, performance, portfolio, analytics, and release hardening.']
 });
 
 const HELP_MANUAL = {
@@ -73,7 +73,7 @@ const HELP_MANUAL = {
     { key: 'getting-started', title: 'Getting Started', tags: ['start', 'setup', 'dashboard'], body: 'Start with wallets, then add assets and transactions. The dashboard summarizes net worth, cash, portfolio value, goals, alerts, and recent activity.' },
     { key: 'wallets', title: 'Financial Accounts', tags: ['account', 'wallet', 'cash', 'savings', 'bank', 'mfs', 'broker'], body: 'Financial Accounts represent cash locations such as savings, mobile financial service, cash, or broker accounts. Deposits increase cash, expenses reduce cash, and transfers move money between accounts without changing wealth except for fees.' },
     { key: 'assets', title: 'Assets', tags: ['asset', 'portfolio', 'investment', 'valuation'], body: 'Assets are holdings such as DPS, FDR, stocks, land, gold, livestock, or business investments. Current value drives portfolio value, while purchase value and activity drive profitability.' },
-    { key: 'valuations', title: 'Valuations', tags: ['valuation', 'price', 'nav', 'gold', 'bond', 'crypto', 'property', 'business'], body: 'Enter share price, Mutual Fund NAV, unit price, Gold price per gram, or Crypto coin price. The backend uses canonical quantity and cost basis to preview value, profit, ROI, gain, and portfolio contribution. Land, Rental Property, Business, Artwork, Collectibles, and Livestock use direct estimates.' },
+    { key: 'valuations', title: 'Valuations', tags: ['valuation', 'price', 'nav', 'gold', 'bond', 'crypto', 'property', 'business', 'history'], body: 'Enter share price, Mutual Fund NAV, unit price, Gold price per gram, or Crypto coin price. The backend uses canonical quantity and cost basis to preview value, profit, ROI, gain, and portfolio contribution. Investment Price History and Asset Valuation History show previous/current values, movement, source, notes, and elapsed time.' },
     { key: 'investments', title: 'Investments', tags: ['stock', 'mutual fund', 'etf', 'gold', 'buy', 'sell', 'brokerage'], body: 'Choose an asset and enter trade date, quantity, unit price, broker fee, optional buy tax, and notes. Exchange-traded products require a symbol. Mutual Fund Code is optional; Wealth OS assigns a stable internal identifier when the fund has no ticker. Backend calculations own trade value, weighted average cost, cost basis, position value, gains, return, ROI, day gain, and portfolio contribution; sells cannot exceed available quantity.' },
     { key: 'contracts', title: 'Contracts', tags: ['contract', 'dps', 'fdr', 'closure'], body: 'Contracts govern DPS and Fixed Deposit lifecycle records. Create, edit governed terms, record deposits, archive, attach documents, review history, and close products from the Contracts page.' },
     { key: 'transactions', title: 'Transactions', tags: ['transaction', 'income', 'expense', 'transfer'], body: 'Transactions connect wallets and assets. Use deposits for new cash, expenses for spending, asset purchases and sales for investments, and transfers for moving cash between wallets.' },
@@ -4238,6 +4238,11 @@ let _positionsData = [];
 let _investmentAccounts = [];
 let _investmentPortfolioSummary = {};
 let _investmentPreviewTimer = null;
+let _positionPricePreviewTimer = null;
+let _positionHistoryId = '';
+let _positionHistoryPage = 0;
+let _positionHistoryView = 'timeline';
+let _positionHistoryModel = { rows: [], total: 0, limit: 10, offset: 0 };
 
 function investmentAccountOptions(rows) {
   return rows.map(account => `<option value="${account.id}">${escapeHTML(account.name)} (${escapeHTML(account.account_type_name || account.account_type || 'Account')})</option>`).join('');
@@ -4263,7 +4268,8 @@ function renderPositionCard(position) {
     <div class="contract-card-type">${position.costBasisMethod === 'fifo' ? 'FIFO' : 'Average Cost'} &middot; Realized gain ${fmtCurrency(position.realizedGain)}</div>
     <div class="contract-actions">
       <button class="btn-secondary btn-sm" onclick="openPositionDetail('${position.id}')">Lots</button>
-      ${canTrade ? `<button class="btn-secondary btn-sm" onclick="openInvestmentBuy('${position.id}')">Buy More</button><button class="btn-secondary btn-sm" onclick="updateInvestmentPrice('${position.id}')">Update Price</button><button class="btn-primary btn-sm" onclick="openInvestmentSell('${position.id}')">Sell</button>` : ''}
+      <button class="btn-secondary btn-sm" onclick="openPositionValuationHistory('${position.id}')">Price History</button>
+      ${canTrade ? `<button class="btn-secondary btn-sm" onclick="openInvestmentBuy('${position.id}')">Buy More</button><button class="btn-secondary btn-sm" onclick="openPositionPriceUpdate('${position.id}')">Update Price</button><button class="btn-primary btn-sm" onclick="openInvestmentSell('${position.id}')">Sell</button>` : ''}
     </div>
   </article>`;
 }
@@ -4419,16 +4425,94 @@ async function submitInvestmentSell() {
   finally { button.disabled = false; }
 }
 
-async function updateInvestmentPrice(positionId) {
+function openPositionPriceUpdate(positionId) {
   const position = _positionsData.find(item => item.id === positionId);
   if (!position) return;
-  const value = window.prompt(`Current market price for ${position.symbol}`, position.marketPrice);
-  if (value == null) return;
+  document.getElementById('position-price-id').value = position.id;
+  document.getElementById('position-price-title').textContent = `Update ${position.symbol || position.name} Price`;
+  document.getElementById('position-price-label').textContent = window.wealthInvestments.priceLabel(position.instrumentType);
+  document.getElementById('position-price-context').textContent = `${position.name} · ${position.quantity} units · Average cost ${fmtCurrency(position.averageCost)}`;
+  document.getElementById('position-price-value').value = position.marketPrice || '';
+  document.getElementById('position-price-date').value = new Date().toISOString().slice(0,10);
+  document.getElementById('position-price-source').value = 'Manual';
+  document.getElementById('position-price-notes').value = '';
+  document.getElementById('position-price-preview').innerHTML = '<div class="muted">Loading canonical preview...</div>';
+  openModal('modal-position-price');
+  updatePositionPricePreview();
+}
+
+function updatePositionPricePreview() {
+  clearTimeout(_positionPricePreviewTimer);
+  const positionId = document.getElementById('position-price-id').value;
+  const price = document.getElementById('position-price-value').value;
+  const target = document.getElementById('position-price-preview');
+  if (!(Number(price) >= 0)) { target.innerHTML = '<div class="muted">Enter a valid price.</div>'; return; }
+  _positionPricePreviewTimer = setTimeout(async () => {
+    try {
+      const preview = await window.wealthInvestments.previewMarketPrice(positionId, price);
+      target.innerHTML = `<div><span>Current Quantity</span><strong>${preview.quantity}</strong></div><div><span>Average Cost</span><strong>${fmtCurrency(preview.averageCost)}</strong></div><div><span>New Market Value</span><strong>${fmtCurrency(preview.marketValue)}</strong></div><div><span>Estimated Profit / Loss</span><strong class="${preview.unrealizedProfit >= 0 ? 'text-success' : 'text-danger'}">${fmtCurrency(preview.unrealizedProfit)}</strong></div><div><span>Estimated ROI</span><strong>${preview.roi == null ? 'Unavailable' : formatROI(preview.roi)}</strong></div><div><span>Estimated Gain %</span><strong>${preview.gainPercent == null ? 'Unavailable' : formatROI(preview.gainPercent)}</strong></div>`;
+    } catch (error) { target.innerHTML = `<div class="text-danger">${escapeHTML(error.message || 'Preview unavailable')}</div>`; }
+  }, 180);
+}
+
+async function submitPositionPriceUpdate() {
+  const button = document.getElementById('position-price-submit');
+  button.disabled = true;
   try {
-    const result = await window.wealthInvestments.updateMarketPrice(positionId, value, new Date().toISOString().slice(0,10));
+    const result = await window.wealthInvestments.recordMarketPrice({
+      positionId: document.getElementById('position-price-id').value,
+      marketPrice: document.getElementById('position-price-value').value,
+      valuationDate: document.getElementById('position-price-date').value,
+      source: document.getElementById('position-price-source').value,
+      notes: document.getElementById('position-price-notes').value
+    });
     if (!result.success) return toast(result.message, 'error');
-    toast('Market price updated', 'success'); _dashData = null; await loadInvestmentsPage();
+    closeModal('modal-position-price'); toast('Market price updated', 'success'); _dashData = null;
+    await loadInvestmentsPage();
   } catch (error) { toast(error.message || 'Market price could not be updated', 'error'); }
+  finally { button.disabled = false; }
+}
+
+function valuationDirection(row) {
+  return row.changeAmount == null || row.changeAmount === 0 ? 'unchanged' : row.changeAmount > 0 ? 'increase' : 'decrease';
+}
+function formatElapsed(seconds) {
+  if (seconds == null) return 'First observation';
+  const days = Math.floor(Number(seconds) / 86400);
+  if (days) return `${days} day${days === 1 ? '' : 's'}`;
+  const hours = Math.floor(Number(seconds) / 3600);
+  if (hours) return `${hours} hour${hours === 1 ? '' : 's'}`;
+  return `${Math.max(0, Math.floor(Number(seconds) / 60))} min`;
+}
+function setPositionHistoryView(view) {
+  _positionHistoryView = view === 'table' ? 'table' : 'timeline';
+  document.getElementById('position-history-timeline-btn').classList.toggle('active', _positionHistoryView === 'timeline');
+  document.getElementById('position-history-table-btn').classList.toggle('active', _positionHistoryView === 'table');
+  renderPositionValuationHistory();
+}
+function renderPositionValuationHistory() {
+  const rows = _positionHistoryModel.rows || [];
+  const body = document.getElementById('position-valuations-body');
+  const pagination = document.getElementById('position-valuations-pagination');
+  if (!rows.length) body.innerHTML = emptyStateHTML('fa-clock-rotate-left', 'No price history', 'Record a current price to begin the valuation timeline.');
+  else if (_positionHistoryView === 'timeline') body.innerHTML = `<div class="valuation-timeline">${rows.map(row => { const direction=valuationDirection(row); return `<article class="valuation-timeline-item ${direction}"><div class="valuation-timeline-dot"></div><div class="valuation-timeline-card"><div class="valuation-history-head"><div><strong>${escapeHTML(row.date || '')}</strong><span>${escapeHTML(row.updatedAt ? new Date(row.updatedAt).toLocaleString() : '')}</span></div><span class="valuation-change-badge ${direction}">${direction === 'increase' ? 'Value Increased' : direction === 'decrease' ? 'Value Decreased' : 'No Change'}</span></div><div class="valuation-history-metrics"><span>Previous Price<strong>${row.previousPrice == null ? '—' : fmtCurrency(row.previousPrice)}</strong></span><span>Current Price<strong>${fmtCurrency(row.currentPrice)}</strong></span><span>Change<strong>${row.changeAmount == null ? '—' : fmtCurrency(row.changeAmount)}${row.changePercent == null ? '' : ` (${row.changePercent.toFixed(2)}%)`}</strong></span><span>Market Value<strong>${fmtCurrency(row.marketValue)}</strong></span><span>Unrealized P/L<strong>${row.unrealizedProfit == null ? '—' : fmtCurrency(row.unrealizedProfit)}</strong></span><span>ROI<strong>${row.roi == null ? '—' : formatROI(row.roi)}</strong></span></div><div class="valuation-history-meta"><span>${escapeHTML(row.source)}</span><span>${escapeHTML(row.updatedBy)}</span><span>${formatElapsed(row.timeSincePreviousSeconds)} since prior update</span>${row.notes ? `<span>${escapeHTML(row.notes)}</span>` : ''}</div></div></article>`; }).join('')}</div>`;
+  else body.innerHTML = `<div class="table-wrap"><table class="data-table valuation-history-table"><thead><tr><th>Date</th><th>Previous Price</th><th>Current Price</th><th>Change</th><th>Market Value</th><th>Unrealized P/L</th><th>ROI</th><th>Source</th><th>Notes</th><th>Updated By</th><th>Update Time</th></tr></thead><tbody>${rows.map(row => { const direction=valuationDirection(row); return `<tr><td>${escapeHTML(row.date || '')}</td><td>${row.previousPrice == null ? '—' : fmtCurrency(row.previousPrice)}</td><td>${fmtCurrency(row.currentPrice)}</td><td><span class="valuation-change-badge ${direction}">${row.changeAmount == null ? '—' : fmtCurrency(row.changeAmount)}${row.changePercent == null ? '' : ` · ${row.changePercent.toFixed(2)}%`}</span></td><td>${fmtCurrency(row.marketValue)}</td><td>${row.unrealizedProfit == null ? '—' : fmtCurrency(row.unrealizedProfit)}</td><td>${row.roi == null ? '—' : formatROI(row.roi)}</td><td>${escapeHTML(row.source)}</td><td>${escapeHTML(row.notes || '—')}</td><td>${escapeHTML(row.updatedBy)}</td><td>${escapeHTML(row.updatedAt ? new Date(row.updatedAt).toLocaleString() : '')}</td></tr>`; }).join('')}</tbody></table></div>`;
+  const pageCount = Math.max(1, Math.ceil(_positionHistoryModel.total / _positionHistoryModel.limit));
+  pagination.innerHTML = `<button class="btn-secondary btn-sm" ${_positionHistoryPage === 0 ? 'disabled' : ''} onclick="loadPositionValuationHistoryPage(${_positionHistoryPage - 1})">Previous</button><span>Page ${_positionHistoryPage + 1} of ${pageCount} · ${_positionHistoryModel.total} updates</span><button class="btn-secondary btn-sm" ${_positionHistoryPage + 1 >= pageCount ? 'disabled' : ''} onclick="loadPositionValuationHistoryPage(${_positionHistoryPage + 1})">Next</button>`;
+}
+async function loadPositionValuationHistoryPage(page) {
+  _positionHistoryPage = Math.max(0, Number(page || 0));
+  document.getElementById('position-valuations-body').innerHTML = '<div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Loading price history...</div>';
+  try { _positionHistoryModel = await window.wealthInvestments.getValuationHistory(_positionHistoryId, 10, _positionHistoryPage * 10); renderPositionValuationHistory(); }
+  catch (error) { document.getElementById('position-valuations-body').innerHTML = emptyStateHTML('fa-circle-exclamation', 'Price history unavailable', escapeHTML(error.message || 'Unable to load history')); }
+}
+async function openPositionValuationHistory(positionId) {
+  const position = _positionsData.find(item => item.id === positionId);
+  _positionHistoryId = positionId; _positionHistoryPage = 0; _positionHistoryView = 'timeline'; _positionHistoryModel = { rows: [], total: 0, limit: 10, offset: 0 };
+  document.getElementById('position-valuations-title').textContent = `${position ? position.symbol || position.name : 'Investment'} Price History`;
+  openModal('modal-position-valuations');
+  setPositionHistoryView('timeline');
+  await loadPositionValuationHistoryPage(0);
 }
 
 async function openPositionDetail(positionId) {
@@ -4439,7 +4523,7 @@ async function openPositionDetail(positionId) {
     if (detail.error) throw new Error(detail.error);
     document.getElementById('position-detail-title').textContent = `${detail.position.symbol} Position History`;
     const historyRows = (detail.history || []).map(event => `<tr><td>${escapeHTML(event.date || '')}</td><td>${escapeHTML(String(event.type || '').replaceAll('_',' '))}</td><td>${event.quantity == null ? '-' : Number(event.quantity)}</td><td>${event.pricePerShare == null ? '-' : fmtCurrency(event.pricePerShare)}</td><td>${event.amount == null ? '-' : fmtCurrency(event.amount)}</td><td>${event.realizedProfit == null ? '-' : fmtCurrency(event.realizedProfit)}</td></tr>`).join('');
-    document.getElementById('position-detail-body').innerHTML = `<div class="investment-summary"><div><span>Quantity</span><strong>${detail.position.quantity}</strong></div><div><span>Average Cost</span><strong>${fmtCurrency(detail.position.averageCost)}</strong></div><div><span>Current Price</span><strong>${fmtCurrency(detail.position.marketPrice)}</strong></div><div><span>Current Value</span><strong>${fmtCurrency(detail.position.marketValue)}</strong></div><div><span>Total Invested</span><strong>${fmtCurrency(detail.position.totalInvestedCost)}</strong></div><div><span>Realized Profit</span><strong>${fmtCurrency(detail.position.realizedGain)}</strong></div><div><span>Unrealized Profit</span><strong>${fmtCurrency(detail.position.currentProfit)}</strong></div><div><span>Total Return</span><strong>${fmtCurrency(detail.position.totalProfit)}</strong></div><div><span>ROI</span><strong>${detail.position.currentROI == null ? 'Unavailable' : formatROI(detail.position.currentROI)}</strong></div></div><h4>Transaction History</h4><div class="table-wrap"><table class="data-table"><thead><tr><th>Date</th><th>Type</th><th>Quantity</th><th>Price</th><th>Value</th><th>Realized P/L</th></tr></thead><tbody>${historyRows || '<tr><td colspan="6">No history yet.</td></tr>'}</tbody></table></div>`;
+    document.getElementById('position-detail-body').innerHTML = `<div class="investment-summary"><div><span>Quantity</span><strong>${detail.position.quantity}</strong></div><div><span>Average Cost</span><strong>${fmtCurrency(detail.position.averageCost)}</strong></div><div><span>Current Price</span><strong>${fmtCurrency(detail.position.marketPrice)}</strong></div><div><span>Current Value</span><strong>${fmtCurrency(detail.position.marketValue)}</strong></div><div><span>Total Invested</span><strong>${fmtCurrency(detail.position.totalInvestedCost)}</strong></div><div><span>Realized Profit</span><strong>${fmtCurrency(detail.position.realizedGain)}</strong></div><div><span>Unrealized Profit</span><strong>${fmtCurrency(detail.position.currentProfit)}</strong></div><div><span>Total Return</span><strong>${fmtCurrency(detail.position.totalProfit)}</strong></div><div><span>ROI</span><strong>${detail.position.currentROI == null ? 'Unavailable' : formatROI(detail.position.currentROI)}</strong></div></div><div class="panel-header"><h4>Transaction History</h4><button class="btn-secondary btn-sm" onclick="openPositionValuationHistory('${positionId}')">Open Price History</button></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Date</th><th>Type</th><th>Quantity</th><th>Price</th><th>Value</th><th>Realized P/L</th></tr></thead><tbody>${historyRows || '<tr><td colspan="6">No history yet.</td></tr>'}</tbody></table></div>`;
   } catch (error) { document.getElementById('position-detail-body').innerHTML = emptyStateHTML('fa-circle-exclamation', 'Lots unavailable', escapeHTML(error.message || 'Unable to load lots')); }
 }
 
@@ -4536,8 +4620,10 @@ async function openValuationHistory(subjectType, subjectId) {
   document.getElementById('valuation-history-body').innerHTML = '<div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Loading history...</div>';
   openModal('modal-valuation-history');
   try {
-    const history = await window.wealthValuations.getValuationHistory(subjectType, subjectId);
-    document.getElementById('valuation-history-body').innerHTML = history.length ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>Effective</th><th>Recorded</th><th>Input</th><th>Total Value</th><th>Method</th><th>Source</th><th>Verification</th><th>Reason</th></tr></thead><tbody>${history.map(item => `<tr><td>${escapeHTML(item.effectiveDate)}</td><td>${escapeHTML(item.recordedAt ? new Date(item.recordedAt).toLocaleString() : '')}</td><td>${item.inputMode === 'unit_price' ? `${fmtCurrency(item.unitPrice)} × ${Number(item.quantity)}` : 'Direct estimate'}</td><td>${fmtCurrency(item.value)}</td><td>${escapeHTML(window.wealthValuations.label(item.method))}</td><td>${escapeHTML(window.wealthValuations.label(item.source))}</td><td>${escapeHTML(window.wealthValuations.label(item.verificationStatus))}</td><td>${escapeHTML(item.reason)}</td></tr>`).join('')}</tbody></table></div>` : emptyStateHTML('fa-clock-rotate-left', 'No history', 'No valuation entries were found.');
+    const history = window.wealthValuations.addHistoryAnalytics(await window.wealthValuations.getValuationHistory(subjectType, subjectId));
+    const timeline = history.map(item => { const direction=item.direction === 'appreciation' ? 'increase' : item.direction === 'depreciation' ? 'decrease' : 'unchanged'; return `<article class="valuation-timeline-item ${direction}"><div class="valuation-timeline-dot"></div><div class="valuation-timeline-card"><div class="valuation-history-head"><div><strong>${escapeHTML(item.effectiveDate)}</strong><span>${escapeHTML(item.recordedAt ? new Date(item.recordedAt).toLocaleString() : '')}</span></div><span class="valuation-change-badge ${direction}">${direction === 'increase' ? 'Appreciation' : direction === 'decrease' ? 'Depreciation' : 'No Change'}</span></div><div class="valuation-history-metrics"><span>Previous Valuation<strong>${item.previousValue == null ? '—' : fmtCurrency(item.previousValue)}</strong></span><span>Current Valuation<strong>${fmtCurrency(item.value)}</strong></span><span>${direction === 'decrease' ? 'Decrease' : 'Increase'}<strong>${item.changeAmount == null ? '—' : fmtCurrency(Math.abs(item.changeAmount))}</strong></span><span>Change %<strong>${item.changePercent == null ? '—' : `${item.changePercent.toFixed(2)}%`}</strong></span><span>Time Between Updates<strong>${formatElapsed(item.timeSincePreviousSeconds)}</strong></span></div><div class="valuation-history-meta"><span>${escapeHTML(window.wealthValuations.label(item.method))}</span><span>${escapeHTML(window.wealthValuations.label(item.source))}</span><span>${escapeHTML(item.reason)}</span></div></div></article>`; }).join('');
+    const table = history.map(item => { const direction=item.direction === 'appreciation' ? 'increase' : item.direction === 'depreciation' ? 'decrease' : 'unchanged'; return `<tr><td>${escapeHTML(item.effectiveDate)}</td><td>${item.previousValue == null ? '—' : fmtCurrency(item.previousValue)}</td><td>${fmtCurrency(item.value)}</td><td>${item.changeAmount == null ? '—' : fmtCurrency(item.changeAmount)}</td><td>${item.changePercent == null ? '—' : `${item.changePercent.toFixed(2)}%`}</td><td><span class="valuation-change-badge ${direction}">${direction === 'increase' ? 'Appreciation' : direction === 'decrease' ? 'Depreciation' : 'No Change'}</span></td><td>${formatElapsed(item.timeSincePreviousSeconds)}</td><td>${escapeHTML(window.wealthValuations.label(item.source))}</td><td>${escapeHTML(item.reason)}</td></tr>`; }).join('');
+    document.getElementById('valuation-history-body').innerHTML = history.length ? `<div class="valuation-timeline asset-valuation-timeline">${timeline}</div><h4>Valuation Table</h4><div class="table-wrap"><table class="data-table valuation-history-table"><thead><tr><th>Effective</th><th>Previous</th><th>Current</th><th>Change</th><th>Change %</th><th>Movement</th><th>Elapsed</th><th>Source</th><th>Reason</th></tr></thead><tbody>${table}</tbody></table></div>` : emptyStateHTML('fa-clock-rotate-left', 'No history', 'No valuation entries were found.');
   } catch (error) { document.getElementById('valuation-history-body').innerHTML = emptyStateHTML('fa-circle-exclamation', 'History unavailable', escapeHTML(error.message || 'Unable to load history')); }
 }
 

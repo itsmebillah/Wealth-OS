@@ -61,6 +61,8 @@ Application primary keys are UUIDs. Owner records use `user_id → users.id`; `u
 
 Legacy tables referenced defensively by security migrations—`asset_notes`, `goal_contributions`, and `notifications`—are not created by the canonical local chain shown here; production existence must be verified.
 
+Migration `20260719151742` adds optional `source_label` and `notes` evidence fields to `position_valuations` plus read/command RPCs for canonical preview and paginated history analytics. Migration `20260719152612` repairs exact inserted-row resolution. Neither migration changes Position ownership, `legacy_asset_id`, holdings, accounting, public signatures, or compatibility projections.
+
 ## Relationships
 
 All owner data converges on `users`. Transactions connect cash (`wallets`) and wealth (`assets`). Canonical accounts may project to wallets; contracts and investment positions may project to assets. Those links are enrichment/compatibility links and must not cause double counting. Allocation lines, lots, schedules, histories, and valuations are children of their master records.

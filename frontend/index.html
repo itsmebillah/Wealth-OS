@@ -1084,6 +1084,40 @@
   </div>
 </div>
 
+<div class="modal-overlay" id="modal-position-price">
+  <div class="modal" style="max-width:720px;">
+    <div class="modal-header">
+      <h3 id="position-price-title">Update Market Price</h3>
+      <button class="modal-close" onclick="closeModal('modal-position-price')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="position-price-id">
+      <div class="contract-form-note" id="position-price-context"></div>
+      <div class="form-grid">
+        <div class="form-group"><label id="position-price-label">Current Market Price</label><input class="form-input" type="number" min="0" step="any" id="position-price-value" oninput="updatePositionPricePreview()"></div>
+        <div class="form-group"><label>Price Date</label><input class="form-input" type="date" id="position-price-date"></div>
+      </div>
+      <div class="form-grid">
+        <div class="form-group"><label>Source (optional)</label><select class="form-input" id="position-price-source"><option>Manual</option><option>DSE</option><option>CSE</option><option>Website</option><option>Broker</option><option>Bank</option><option>API</option></select></div>
+        <div class="form-group"><label>Notes (optional)</label><input class="form-input" maxlength="500" id="position-price-notes" placeholder="e.g. Market close or quarterly update"></div>
+      </div>
+      <div id="position-price-preview" class="investment-summary"><div class="muted">Enter a price to load the canonical preview.</div></div>
+    </div>
+    <div class="modal-footer"><button class="btn-secondary" onclick="closeModal('modal-position-price')">Cancel</button><button class="btn-primary" id="position-price-submit" onclick="submitPositionPriceUpdate()">Update Price</button></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-position-valuations">
+  <div class="modal valuation-history-modal">
+    <div class="modal-header"><h3 id="position-valuations-title">Price History</h3><button class="modal-close" onclick="closeModal('modal-position-valuations')">&times;</button></div>
+    <div class="modal-body">
+      <div class="valuation-view-switch"><button class="btn-secondary btn-sm active" id="position-history-timeline-btn" onclick="setPositionHistoryView('timeline')">Timeline</button><button class="btn-secondary btn-sm" id="position-history-table-btn" onclick="setPositionHistoryView('table')">Table</button></div>
+      <div id="position-valuations-body"></div>
+      <div class="valuation-pagination" id="position-valuations-pagination"></div>
+    </div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="modal-add-rule">
   <div class="modal" style="max-width:760px;">
     <div class="modal-header">

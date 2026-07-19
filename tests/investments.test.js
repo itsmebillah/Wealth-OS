@@ -121,4 +121,38 @@ test('Mutual Fund fallback derives identity before canonical accounting delegati
   assert.ok(app.includes("'Fund Code (optional)'"));
 });
 
+test('valuation UX uses instrument-aware labels and canonical backend previews', () => {
+  assert.equal(engine.priceLabel('stock'), 'Current Price Per Share (BDT)');
+  assert.equal(engine.priceLabel('mutual_fund'), 'Current NAV Per Unit (BDT)');
+  assert.equal(engine.priceLabel('etf'), 'Current Price Per Unit (BDT)');
+  assert.equal(engine.priceLabel('crypto'), 'Current Coin Price');
+  assert.equal(engine.priceLabel('gold_etf'), 'Current Unit Price');
+  assert.equal(engine.priceLabel('bond'), 'Current Market Price');
+  const model = engine.mapValuationHistory({ total: 1, limit: 10, offset: 0, rows: [{ id:'v',date:'2026-07-19',previousPrice:'100',currentPrice:'103',changeAmount:'3',changePercent:'3',marketValue:'3605',unrealizedProfit:'155',roi:'4.4928',source:'DSE',notes:'Market close',updatedBy:'Tester',updatedAt:'2026-07-19T12:00:00Z' }] });
+  assert.equal(model.rows[0].currentPrice, 103);
+  assert.equal(model.rows[0].source, 'DSE');
+  assert.equal(model.rows[0].roi, 4.4928);
+});
+
+test('valuation UX migration is additive and preserves ownership and public signatures', () => {
+  const sql=fs.readFileSync(path.join(__dirname,'..','supabase','migrations','20260719151742_investment_asset_valuation_ux.sql'),'utf8').toLowerCase();
+  for(const name of ['preview_position_market_price','record_position_market_price','position_valuation_history','source_label','notes']) assert.ok(sql.includes(name),name);
+  assert.ok(sql.includes('perform public.update_position_market_price'));
+  assert.ok(sql.includes('lag(v.market_price)'));
+  assert.ok(!sql.includes('create or replace function public.update_position_market_price'));
+  assert.ok(!sql.includes('alter table public.positions'));
+  assert.ok(!sql.includes('legacy_asset_id'));
+  assert.ok(!sql.includes('canonical_portfolio_engine'));
+  const repair=fs.readFileSync(path.join(__dirname,'..','supabase','migrations','20260719152612_investment_valuation_metadata_resolution_repair.sql'),'utf8').toLowerCase();
+  assert.ok(repair.includes('v_existing_ids'));
+  assert.ok(repair.includes('not (v.id = any(v_existing_ids))'));
+  assert.ok(repair.includes('perform public.update_position_market_price'));
+  const html=fs.readFileSync(path.join(__dirname,'..','frontend','index.html'),'utf8');
+  const app=fs.readFileSync(path.join(__dirname,'..','frontend','js','app.js'),'utf8');
+  for(const id of ['modal-position-price','position-price-preview','position-price-source','position-price-notes','modal-position-valuations']) assert.ok(html.includes(`id="${id}"`),id);
+  for(const label of ['Current Quantity','New Market Value','Estimated Profit / Loss','Previous Price','Updated By']) assert.ok(app.includes(label),label);
+  assert.ok(!app.includes('window.prompt(`Current market price'));
+  assert.ok(app.includes('window.wealthInvestments.previewMarketPrice'));
+});
+
 console.log('Investment Engine tests passed.');

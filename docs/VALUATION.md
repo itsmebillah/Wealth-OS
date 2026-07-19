@@ -24,6 +24,12 @@ Unrealized profit, ROI/gain, current position value, and portfolio contribution 
 
 Valuation history stores the submitted unit price and canonical quantity. The existing canonical valuation observation retains its required derived value for current-value selection and historical compatibility; the frontend does not submit that total.
 
+## History Analytics
+
+Asset valuation history now presents the existing immutable observations as both a professional timeline and table. Each observation shows previous valuation, current valuation, increase/decrease, percentage change, appreciation/depreciation status, and elapsed time since the prior update. These are presentation analytics derived from stored history; current selection, Net Worth, Portfolio, accounting, and valuation persistence remain unchanged.
+
+Investment price observations use a separate paginated price-history view because Positions remain the source of their brokerage facts. The view derives previous price chronologically and displays market value, unrealized result, ROI, source, notes, updater, and update time. It does not create an Asset valuation or a second holding.
+
 ## Verification example
 
 GP purchases of 10 × 100, 5 × 110, and 20 × 95 produce quantity 35, invested amount 3,450, and weighted average cost 98.571428…. At current price 103, the engine derives value 3,605, unrealized profit 155, and ROI 4.4928%.
