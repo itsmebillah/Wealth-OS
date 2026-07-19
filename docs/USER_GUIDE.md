@@ -1,6 +1,6 @@
 # Wealth OS User Guide
 
-> **Version:** v1.2.7
+> **Version:** v1.2.8
 > **Last Updated:** 2026-07-19
 > **Status:** Current
 
@@ -11,7 +11,7 @@ Sign in, create Financial Accounts for cash locations, then record assets, inves
 ## Module Guide
 
 - **Assets:** Non-investment holdings such as real estate, business, and livestock.
-- **Investments:** Select a Stock, Mutual Fund, ETF, or Gold asset; enter buy/sell facts only. Symbols remain required for exchange-traded products. For a Mutual Fund, Fund Code is optional and Wealth OS generates a stable internal identifier when the fund has no ticker. Choose **Update Price** to receive an instrument-specific label and live backend preview. Source and notes are optional. Choose **Price History** for newest-first Timeline/Table views with price movement and canonical performance analytics.
+- **Investments:** Select a Stock, Mutual Fund, ETF, or Gold asset; enter buy/sell facts only. Symbols remain required for exchange-traded products. For a Mutual Fund, Fund Code is optional and Wealth OS generates a stable internal identifier when the fund has no ticker. Cost basis is generated automatically from canonical purchase price and costs—never enter it manually. Choose **Update Price** to receive an instrument-specific label and live backend preview. Source and notes are optional. Choose **Price History** for newest-first Timeline/Table views with price movement and canonical performance analytics.
 - **Valuations:** Enter only the real-world price: share price for Stock, NAV per unit for Mutual Fund, unit price for ETF/Bond, price per gram for Gold, or coin price for Crypto. Wealth OS previews canonical quantity, value, average cost, invested amount, unrealized profit, ROI/gain, and portfolio contribution. Land, Rental Property, Business, Artwork, Collectibles, and Livestock accept a direct estimate. Asset History displays previous/current values, appreciation/depreciation, change percentage, and elapsed time without changing accounting.
 - **Financial Accounts:** Cash, savings, MFS, and broker cash locations.
 - **Contracts:** DPS/FDR creation, deposits, attachments, history, archive, and closure.

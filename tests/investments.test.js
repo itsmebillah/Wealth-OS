@@ -110,6 +110,19 @@ test('position upgrade delegates calculations to backend RPCs', () => {
   assert.ok(sql.includes('sell quantity exceeds the open position'));
 });
 
+test('generated Asset cost basis is never written by canonical investment posting', () => {
+  const foundation=fs.readFileSync(path.join(__dirname,'..','supabase','migrations','20260715000007_007_asset_cost_basis_foundation.sql'),'utf8').toLowerCase();
+  const repair=fs.readFileSync(path.join(__dirname,'..','supabase','migrations','20260719153941_fix_investment_generated_cost_basis_writes.sql'),'utf8').toLowerCase();
+  const verification=fs.readFileSync(path.join(__dirname,'..','supabase','066_investment_generated_cost_basis_fix_verification.sql'),'utf8').toLowerCase();
+  assert.ok(foundation.includes('generated always as ((purchase_price + acquisition_costs)) stored'));
+  assert.ok(repair.includes("pg_get_functiondef('public.execute_investment_buy(jsonb)'::regprocedure)"));
+  assert.ok(repair.includes("pg_get_functiondef('public.sync_position_asset_projection(uuid)'::regprocedure)"));
+  assert.ok(repair.includes('purchase_price, acquisition_costs, purchase_value, current_value,'));
+  assert.ok(verification.includes("attribute.attgenerated = 's'"));
+  assert.ok(verification.includes('execute_investment_buy still inserts assets.total_cost_basis'));
+  assert.ok(verification.includes('sync_position_asset_projection still updates assets.total_cost_basis'));
+});
+
 test('Mutual Fund fallback derives identity before canonical accounting delegation', () => {
   const sql=fs.readFileSync(path.join(__dirname,'..','supabase','migrations','20260719142121_mutual_fund_identifier_fallback.sql'),'utf8').toLowerCase();
   const html=fs.readFileSync(path.join(__dirname,'..','frontend','index.html'),'utf8');

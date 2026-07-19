@@ -1,29 +1,27 @@
 # Wealth OS Release Notes
 
-> **Current Version:** v1.2.7<br>
+> **Current Version:** v1.2.8<br>
 > **Release Date:** 2026-07-19<br>
 > **Build:** 2026.07.19<br>
-> **Source Baseline:** `02ba9bf`<br>
-> **Status:** Stable source; production database synchronized through migration `20260719152612`.
+> **Source Baseline:** `8d183e9`<br>
+> **Status:** Stable source; production database synchronized through migration `20260719153941`.
 
 ## What's New
 
-- Instrument-aware Investment price update dialog with canonical live preview.
-- Paginated Investment price Timeline/Table and enhanced Asset valuation history.
+- Canonical Investment creation now honors the generated Asset cost-basis contract.
 
 ## Fixed
 
-- Removed the ambiguous generic market-price prompt.
-- Position valuation observations fetched by the service are now visible to users.
+- Fixed initial Investment buys failing with `cannot insert a non-DEFAULT value into column "total_cost_basis"`.
+- Fixed the same invalid assignment in compatibility projection synchronization used after additional buys, sells, and price updates.
 
 ## Improved
 
-- Optional source and notes provide valuation evidence without changing accounting.
-- Asset history shows appreciation/depreciation, value change, percentage, and elapsed time.
+- Verification now guards the generated expression and both canonical posting functions against regression.
 
 ## Database and Breaking Changes
 
-Migrations `20260719151742` and `20260719152612` add optional position-valuation metadata and new preview/history wrapper RPCs. Existing public signatures, canonical calculations, accounting, ownership, holdings, Portfolio, and compatibility architecture are unchanged.
+Migration `20260719153941` removes explicit writes to generated `assets.total_cost_basis`. Existing public signatures, canonical calculations, accounting, ownership, holdings, Portfolio, and compatibility architecture are unchanged.
 
 ## Known Issues
 
@@ -37,6 +35,7 @@ Canonical Ownership Refactor, market-data integration, and authenticated browser
 
 ## Older Releases
 
+- **v1.2.7:** Investment & Asset Valuation UX.
 - **v1.2.6:** Native Browser/PWA Notifications.
 - **v1.2.5:** Dashboard Financial Products Integration.
 - **v1.2.4:** Mutual Fund Creation Recovery.

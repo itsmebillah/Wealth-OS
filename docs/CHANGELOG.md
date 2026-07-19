@@ -7,6 +7,7 @@
 
 ## Table of Contents
 
+- [v1.2.8 — 2026-07-19](#v128--2026-07-19)
 - [v1.2.7 — 2026-07-19](#v127--2026-07-19)
 - [v1.2.6 — 2026-07-19](#v126--2026-07-19)
 - [v1.2.5 — 2026-07-19](#v125--2026-07-19)
@@ -19,6 +20,39 @@
 - [2026-07-15](#2026-07-15)
 - [Earlier Phases](#earlier-phases)
 - [Breaking and Compatibility Notes](#breaking-and-compatibility-notes)
+
+## v1.2.8 — 2026-07-19
+
+**Summary:** Restored canonical Investment posting after locating a generated-column contract violation in migration 043.
+
+### Features
+
+None.
+
+### Bug Fixes
+
+- Initial buys no longer insert a non-default value into generated `assets.total_cost_basis`.
+- Additional buys, sells, and market-price updates no longer hit the same invalid assignment during Position-to-Asset projection synchronization.
+
+### Database Changes
+
+Migration `20260719153941` removes only invalid generated-column assignments from `execute_investment_buy(jsonb)` and `sync_position_asset_projection(uuid)`. PostgreSQL continues deriving `total_cost_basis` as `purchase_price + acquisition_costs`.
+
+### Breaking Changes
+
+None. RPC signatures, accounting arithmetic, tables, constraints, and the generated column are unchanged.
+
+### Migration Notes
+
+Apply migration `20260719153941`, then run `supabase/066_investment_generated_cost_basis_fix_verification.sql` through the linked CLI.
+
+### Known Limitations
+
+Authenticated browser lifecycle QA requires an authorized test session; production-user impersonation is intentionally prohibited.
+
+### Future Work
+
+Add a dedicated non-production authenticated E2E fixture for buy, additional lot, sell, and valuation workflows.
 
 ## v1.2.7 — 2026-07-19
 

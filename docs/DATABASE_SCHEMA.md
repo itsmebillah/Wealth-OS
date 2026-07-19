@@ -63,6 +63,8 @@ Legacy tables referenced defensively by security migrations—`asset_notes`, `go
 
 Migration `20260719151742` adds optional `source_label` and `notes` evidence fields to `position_valuations` plus read/command RPCs for canonical preview and paginated history analytics. Migration `20260719152612` repairs exact inserted-row resolution. Neither migration changes Position ownership, `legacy_asset_id`, holdings, accounting, public signatures, or compatibility projections.
 
+Migration `20260719153941` repairs Investment posting so it never assigns `assets.total_cost_basis`, a stored generated column since migration 007. Its expression remains `purchase_price + acquisition_costs`; no table, constraint, accounting formula, or RPC signature changes.
+
 ## Relationships
 
 All owner data converges on `users`. Transactions connect cash (`wallets`) and wealth (`assets`). Canonical accounts may project to wallets; contracts and investment positions may project to assets. Those links are enrichment/compatibility links and must not cause double counting. Allocation lines, lots, schedules, histories, and valuations are children of their master records.

@@ -49,8 +49,8 @@ const SETTINGS_SECTIONS = [
 ];
 
 const APP_METADATA = Object.freeze({
-  appName: 'Wealth OS', version: 'v1.2.7', buildVersion: '2026.07.19', sourceCommit: '02ba9bf',
-  lastUpdated: '2026-07-19', releaseDate: '2026-07-19', releaseStatus: 'Stable', releaseName: 'Investment & Asset Valuation UX',
+  appName: 'Wealth OS', version: 'v1.2.8', buildVersion: '2026.07.19', sourceCommit: '8d183e9',
+  lastUpdated: '2026-07-19', releaseDate: '2026-07-19', releaseStatus: 'Stable', releaseName: 'Investment Buy Recovery',
   architecture: 'Static modular SPA with canonical Supabase PostgreSQL engines, Auth, PostgREST, RPC, RLS, and Storage.',
   technologyStack: 'HTML, CSS, JavaScript, Supabase, PostgreSQL, Vercel, Font Awesome, Chart.js',
   developer: 'Md. Masum Billah', repository: 'https://github.com/itsmebillah/Wealth-OS',
@@ -60,8 +60,8 @@ const APP_METADATA = Object.freeze({
 });
 
 const RELEASE_NOTES = Object.freeze({
-  whatsNew: ['Investment price updates now use instrument-aware labels and canonical live previews.', 'Investment and Asset histories now provide professional movement timelines and tables.'],
-  fixed: ['The generic market-price prompt has been removed.', 'Previously fetched Investment valuation observations are now visible with paginated analytics.'],
+  whatsNew: ['Canonical Investment posting now honors PostgreSQL-generated Asset cost basis.'],
+  fixed: ['Initial Investment creation no longer writes a non-default generated total_cost_basis.', 'Additional buys, sells, and price updates use the same repaired compatibility projection sync.'],
   improved: ['Optional source and notes add evidence context without changing price accounting or public RPC signatures.'],
   knownIssues: ['Canonical ownership compatibility blockers remain intentionally unchanged.', 'Authenticated browser E2E automation is not configured.', 'Automated market-price feeds remain planned.'],
   upcoming: ['Canonical Ownership Refactor.', 'Market-data integration.', 'Authenticated browser regression coverage.'],
