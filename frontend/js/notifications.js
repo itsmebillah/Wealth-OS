@@ -18,6 +18,22 @@ const ACTIVITY_FILTERS = [
   { type: 'goal', label: 'Goals' },
   { type: 'wallet', label: 'Wallets' }
 ];
+async function enableNativeNotifications() {
+  if (!window.wealthNativeNotifications || !window.wealthNativeNotifications.supported()) {
+    toast('Native notifications are not supported by this browser', 'info');
+    return;
+  }
+  const permission = await window.wealthNativeNotifications.requestPermission();
+  if (permission === 'granted') {
+    toast('Browser notifications enabled', 'success');
+    await loadNotificationsPage();
+  } else if (permission === 'denied') {
+    toast('Notifications are blocked. Enable them in your browser site settings.', 'info');
+  }
+  if (typeof renderSettingsNotifications === 'function' && typeof _settingsSection !== 'undefined' && _settingsSection === 'notifications') {
+    renderSettingsNotifications(document.getElementById('settings-content'));
+  }
+}
 function openNotificationsCenter(tab) {
   if (typeof isFeatureEnabled === 'function' && !isFeatureEnabled('notifications')) {
     toast('Notifications are turned off in Settings', 'info');
@@ -325,4 +341,20 @@ async function genSmartNotifs() {
   const r = await window.wealthData.generateSmartNotifications();
   if (r.success) { toast(`${r.created} unread alert(s) found`,'success'); loadNotificationsPage(); _dashData=null; }
   else toast(r.message||'Failed','error');
+}
+
+if (window.wealthNativeNotifications) {
+  window.wealthNativeNotifications.listenForClicks(item => handleRoutedAction(item));
+  const query = new URLSearchParams(window.location.search);
+  if (query.has('notification')) {
+    const pending = {
+      id: query.get('notification'),
+      actionType: query.get('actionType') || 'page',
+      targetId: query.get('targetId') || 'notifications',
+      fallbackPage: query.get('fallbackPage') || 'notifications',
+      periodType: query.get('periodType') || ''
+    };
+    window.addEventListener('load', () => setTimeout(() => handleRoutedAction(pending), 500));
+    history.replaceState({}, document.title, window.location.pathname);
+  }
 }

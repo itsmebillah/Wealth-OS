@@ -185,7 +185,8 @@ This sprint is a mandatory architecture prerequisite for any feature that would 
 | CDBL Import | ⬜ Planned | No import/reconciliation workflow. |
 | Email Notifications | ⬜ Planned | In-app notifications only. |
 | SMS Notifications | ⬜ Planned | No SMS provider. |
-| Push Notifications | ⬜ Planned | No web/mobile push subscription service. |
+| Native Browser/PWA Notification Delivery | ✅ Completed | Existing in-app payloads are mirrored once through the service worker with permission control, OS display, sound/vibration hints, and click routing. Release v1.2.6 · commit `b29fb4c` source baseline · migration `not-applicable`. Physical device checks are post-deployment QA. |
+| Push Notifications | ⬜ Planned | No web/mobile push subscription service for closed-app delivery. |
 | Browser E2E/auth/storage deletion suite | ⬜ Planned | Requires isolated authenticated test environment and runner. |
 | Formal environment template and secret runbook | ⬜ Planned | Requires approved environment ownership and rotation procedures. |
 | Durable scheduled recurring runner | ⬜ Planned | Requires trusted scheduler, idempotency, and monitoring. |

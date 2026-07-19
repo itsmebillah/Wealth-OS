@@ -1,7 +1,7 @@
 # Security Model
 
 > **Purpose:** Document authentication, authorization, data protection, and threats  
-> **Last Updated:** 2026-07-17  
+> **Last Updated:** 2026-07-19
 > **Status:** Current repository controls  
 > **Related Documents:** [Deployment](DEPLOYMENT.md) · [Database Schema](DATABASE_SCHEMA.md) · [API](API.md)
 
@@ -24,6 +24,8 @@ RLS protects owner tables; policies compare rows with the current application us
 ## RPC and Secrets
 
 Public privileges are revoked and specific RPC execution is granted to authenticated roles. Security-definer routines pin `search_path`, derive identity server-side, validate ownership, and should expose minimal results. The anon/publishable browser key is not a service-role secret; RLS remains mandatory. Never place service-role keys, database credentials, deployment tokens, or private API keys in frontend files, Git, logs, or docs.
+
+Native notifications require an explicit browser permission gesture. Delivery reuses the already authorized in-app payload, stores only per-user notification IDs and delivery timestamps locally for deduplication, and passes route metadata to the same-origin service worker. It does not expose Supabase credentials or introduce a push subscription endpoint.
 
 ## Account Deletion
 

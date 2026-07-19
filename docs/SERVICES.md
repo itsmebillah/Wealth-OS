@@ -1,7 +1,7 @@
 # Frontend Services
 
 > **Purpose:** Define frontend data-service responsibilities and public namespaces  
-> **Last Updated:** 2026-07-17  
+> **Last Updated:** 2026-07-19
 > **Status:** Current  
 > **Related Documents:** [Frontend](FRONTEND.md) · [API](API.md) · [Coding Standards](CODING_STANDARDS.md)
 
@@ -34,6 +34,7 @@
 | `portfolio.service.js` | `wealthPortfolio`: portfolio engine mapping, history, daily snapshot capture, and Dashboard KPI drill-down reads. |
 | `analytics.service.js` | `wealthAnalytics`: range/grain normalization, unified analytics engine mapping and exports. |
 | `asset-ranking.js` | Deterministic ranking helpers used by UI/tests. |
+| `native-notifications.js` | `wealthNativeNotifications`: permission flow, per-user canonical-ID deduplication, service-worker delivery payload, and native-click message handling. |
 | `documents.js`, `notifications.js`, `search.js` | Feature controllers: rendering and interaction, not canonical accounting services. |
 
 No standalone `wallet.service.js` exists; wallet APIs remain in `supabase.js`. No separate `goals.service.js` exists.

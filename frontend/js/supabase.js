@@ -1707,7 +1707,7 @@
     notifications = notifications.concat(buildAchievementNotifications(profile));
 
     var state = readNotificationState(profile);
-    return notifications
+    var result = notifications
       .filter(function (item) { return !(state[item.id] && state[item.id].deleted); })
       .map(function (item) {
         item.readStatus = state[item.id] && state[item.id].read ? "Read" : "Unread";
@@ -1720,6 +1720,11 @@
         if (aRank !== bRank) return aRank - bRank;
         return new Date(b.createdAtRaw) - new Date(a.createdAtRaw);
       });
+    if (window.wealthNativeNotifications) {
+      try { await window.wealthNativeNotifications.deliver(result, profile && profile.id); }
+      catch (error) { /* Native delivery must not interrupt canonical in-app notifications. */ }
+    }
+    return result;
   }
 
   async function getNotifications() {

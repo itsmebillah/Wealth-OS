@@ -41,7 +41,7 @@ const SETTINGS_SECTIONS = [
   { key: 'security', title: 'Security & Privacy', icon: 'fa-shield-halved', copy: 'Passwords, recovery help, sessions, and account deletion.' },
   { key: 'features', title: 'Feature Management', icon: 'fa-sliders', copy: 'Enable or hide Wealth OS modules without deleting data.' },
   { key: 'backup', title: 'Backup & Restore', icon: 'fa-box-archive', copy: 'Create backups, review history, configure auto backup, and prepare restore.' },
-  { key: 'notifications', title: 'Notifications', icon: 'fa-bell', copy: 'Future notification preferences and alert controls.' },
+  { key: 'notifications', title: 'Notifications', icon: 'fa-bell', copy: 'In-app alerts and native browser/PWA delivery controls.' },
   { key: 'manual', title: 'User Manual', icon: 'fa-book-open', copy: 'Bangla and English guidance with manual search.' },
   { key: 'release-notes', title: 'Release Notes', icon: 'fa-rocket', copy: 'Current release, improvements, known issues, and release history.' },
   { key: 'about', title: 'About', icon: 'fa-circle-info', copy: 'Version, release details, developer contact, privacy, and terms.' },
@@ -49,8 +49,8 @@ const SETTINGS_SECTIONS = [
 ];
 
 const APP_METADATA = Object.freeze({
-  appName: 'Wealth OS', version: 'v1.2.5', buildVersion: '2026.07.19', sourceCommit: 'c25eccd',
-  lastUpdated: '2026-07-19', releaseDate: '2026-07-19', releaseStatus: 'Stable', releaseName: 'Dashboard Financial Products Integration',
+  appName: 'Wealth OS', version: 'v1.2.6', buildVersion: '2026.07.19', sourceCommit: 'b29fb4c',
+  lastUpdated: '2026-07-19', releaseDate: '2026-07-19', releaseStatus: 'Stable', releaseName: 'Native Browser/PWA Notifications',
   architecture: 'Static modular SPA with canonical Supabase PostgreSQL engines, Auth, PostgREST, RPC, RLS, and Storage.',
   technologyStack: 'HTML, CSS, JavaScript, Supabase, PostgreSQL, Vercel, Font Awesome, Chart.js',
   developer: 'Md. Masum Billah', repository: 'https://github.com/itsmebillah/Wealth-OS',
@@ -60,11 +60,11 @@ const APP_METADATA = Object.freeze({
 });
 
 const RELEASE_NOTES = Object.freeze({
-  whatsNew: ['Product-native DPS/FDR now participate in Portfolio Value, Net Worth, wealth allocation, Analytics, and Reports.', 'A clickable Financial Products KPI shows canonical banking details.'],
-  fixed: ['DPS/FDR without a legacy Asset projection are no longer omitted from Dashboard wealth.', 'Legacy Asset-backed products remain deduplicated and Cash Available remains liquid-only.'],
-  improved: ['Financial Products drill-down shows institution, values, health, remaining tenure, next deposit, ROI, and status.'],
-  knownIssues: ['Automatic deposit execution and FDR renewal execution are not implemented.', 'Financial Product PDF and Excel exports remain planned.', 'Authenticated browser E2E automation is not configured.'],
-  upcoming: ['Deposit automation and reconciliation.', 'FDR renewal workflow.', 'PDF/Excel statements and authenticated browser regression coverage.'],
+  whatsNew: ['Existing in-app alerts can also appear as native browser or installed-PWA notifications.', 'Settings provides browser permission status and an explicit enable action.'],
+  fixed: ['Canonical notification IDs prevent repeat native delivery when alerts are regenerated.', 'Selecting an OS notification routes to its existing related Wealth OS page.'],
+  improved: ['Canonical in-app alerts can also use native browser/PWA delivery with deduplication and related-page routing.'],
+  knownIssues: ['Closed-app delivery requires future Web Push subscription infrastructure.', 'Browser and OS policy control sound and vibration.', 'Authenticated browser E2E automation is not configured.'],
+  upcoming: ['Web Push subscription infrastructure.', 'Deposit automation and reconciliation.', 'PDF/Excel statements and authenticated browser regression coverage.'],
   older: ['v1.2.4 — Mutual Fund Creation Recovery.', 'v1.2.3 — Dashboard KPI Drill-downs.', 'v1.2.2 — Smart Valuation Engine.', 'v1.2.1 — Asset-aware Valuation UX.', 'v1.2.0 — Brokerage-style Investment Position Engine Upgrade.', 'v1.1.1 — Simplified Financial Products creation and synchronized documentation.', 'v1.1 — Financial Products Engine, projection-versus-reality, premium CRUD, Dashboard, Analytics, banking UX, reports, and reminders.', 'v1.0 — Canonical accounts, contracts, investments, valuations, performance, portfolio, analytics, and release hardening.']
 });
 
@@ -528,16 +528,21 @@ function renderSettingsFeatures(target){
 }
 
 function renderSettingsNotifications(target){
+  const native = window.wealthNativeNotifications;
+  const supported = native && native.supported();
+  const permission = supported ? native.permission() : 'unsupported';
+  const status = permission === 'granted' ? 'Enabled' : permission === 'denied' ? 'Blocked by browser' : permission === 'default' ? 'Permission required' : 'Unsupported';
   target.innerHTML = `
-    ${settingsSectionHeader('Notifications', 'Future notification preferences and alert delivery controls.')}
+    ${settingsSectionHeader('Notifications', 'In-app alerts and native browser/PWA delivery controls.')}
     <div class="settings-card">
       <div>
-        <div class="settings-section-title">Notification Preferences</div>
-        <div class="settings-copy">Detailed alert preferences are coming soon. Existing notification behavior is unchanged.</div>
+        <div class="settings-section-title">Browser & PWA Notifications</div>
+        <div class="settings-copy">Wealth OS uses each existing in-app alert once and also delivers it through your operating system. Sound and vibration follow device settings and browser support.</div>
       </div>
       <div class="settings-pref-placeholder">
         <span>Status</span>
-        <strong>Coming Soon</strong>
+        <strong>${status}</strong>
+        ${permission === 'default' ? '<button class="btn-primary btn-sm" type="button" onclick="enableNativeNotifications()">Enable</button>' : ''}
       </div>
     </div>
   `;

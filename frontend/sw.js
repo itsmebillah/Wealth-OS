@@ -1,4 +1,4 @@
-const WEALTH_OS_CACHE = 'wealth-os-shell-v11-release-hardening';
+const WEALTH_OS_CACHE = 'wealth-os-shell-v12-native-notifications';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -21,6 +21,7 @@ const SHELL_ASSETS = [
   './js/utils.js',
   './js/app.js',
   './js/search.js',
+  './js/native-notifications.js',
   './js/notifications.js',
   './js/documents.js',
   './js/pwa-install.js',
@@ -72,4 +73,31 @@ self.addEventListener('fetch', event => {
   event.respondWith(
     caches.match(request).then(cached => cached || fetch(request))
   );
+});
+
+self.addEventListener('message', event => {
+  if(!event.data || event.data.type !== 'WEALTH_OS_SHOW_NOTIFICATION') return;
+  const notification = event.data.notification || {};
+  if(!notification.id || !notification.title) return;
+  event.waitUntil(self.registration.showNotification(notification.title, notification.options || {}));
+});
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const notification = event.notification.data || {};
+  const route = new URL('./', self.registration.scope);
+  route.searchParams.set('notification', notification.id || 'native');
+  route.searchParams.set('actionType', notification.actionType || 'page');
+  route.searchParams.set('targetId', notification.targetId || notification.fallbackPage || 'notifications');
+  if(notification.fallbackPage) route.searchParams.set('fallbackPage', notification.fallbackPage);
+  if(notification.periodType) route.searchParams.set('periodType', notification.periodType);
+
+  event.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(windowClients => {
+    const existing = windowClients.find(client => 'focus' in client);
+    if(existing) {
+      existing.postMessage({ type: 'WEALTH_OS_NOTIFICATION_CLICK', notification });
+      return existing.focus();
+    }
+    return clients.openWindow(route.href);
+  }));
 });

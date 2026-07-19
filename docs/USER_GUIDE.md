@@ -1,6 +1,6 @@
 # Wealth OS User Guide
 
-> **Version:** v1.2.5
+> **Version:** v1.2.6
 > **Last Updated:** 2026-07-19
 > **Status:** Current
 
@@ -20,7 +20,8 @@ Sign in, create Financial Accounts for cash locations, then record assets, inves
 - **Analytics:** Expected versus actual, trends, allocation, ROI, maturity, interest, and wealth contribution.
 - **Financial Products:** Enter Basic Information; maturity date/value, expected profit, total deposit, remaining deposits/days, and monthly schedules calculate live. Optional values are under **Advanced Settings**.
 - **Reports:** Product statements, deposit history, interest summaries, maturity reports, and general reports.
-- **Settings:** Profile, security, features, backup, notifications, appearance, User Manual, About, and Release Notes.
+- **Notifications:** Every canonical alert remains available in-app. Enable Browser & PWA Notifications under Settings → Notifications to also receive it through Windows Notification Center or a supported installed Android PWA. Selecting an OS notification opens its related Wealth OS page. Browser and device settings control sound and vibration.
+- **Settings:** Profile, security, features, backup, notification permission, appearance, User Manual, About, and Release Notes.
 
 ## FAQ, Tips, and Troubleshooting
 
@@ -29,6 +30,7 @@ Sign in, create Financial Accounts for cash locations, then record assets, inves
 - Record deposits only after confirmation; automatic debit execution is not yet available.
 - Use global search and manual search to locate features and guidance.
 - If a page fails, confirm authentication/connectivity, refresh once, and capture console/network errors.
+- If native alerts do not appear, confirm HTTPS, service-worker registration, browser permission, and OS notification settings. A denied permission must be restored from browser site settings.
 - Export a backup before account lifecycle operations. Forecasts are planning information, not guarantees.
 
 See [Investments](INVESTMENTS.md), [Valuation](VALUATION.md), [Financial Products](FINANCIAL_PRODUCTS.md), [Testing](TESTING.md), and [Security](SECURITY.md).

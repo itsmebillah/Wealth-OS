@@ -1,7 +1,7 @@
 # Testing Strategy
 
 > **Purpose:** Define automated, SQL, regression, and production verification  
-> **Last Updated:** 2026-07-17  
+> **Last Updated:** 2026-07-19
 > **Status:** Current  
 > **Related Documents:** [Deployment](DEPLOYMENT.md) · [Accounting](ACCOUNTING.md) · [Developer Guide](DEVELOPER_GUIDE.md)
 
@@ -14,7 +14,9 @@
 
 ## Automated Tests
 
-Run `npm test`. The package script executes Node tests sequentially for asset ranking, profitability, financial accounts, contracts, investments, valuations, performance, portfolio, analytics, and release hardening. These tests validate service mappings, pure rules, error states, engine contracts, compatibility projections, and cross-module invariants. There is no configured browser E2E runner, coverage tool, lint command, or unit-test framework dependency; those are **Not Yet Implemented**.
+Run `npm test`. The package script executes Node tests sequentially for asset ranking, profitability, financial accounts, contracts, investments, valuations, performance, portfolio, analytics, native notifications, and release hardening. These tests validate service mappings, pure rules, error states, engine contracts, compatibility projections, and cross-module invariants. There is no configured browser E2E runner, coverage tool, lint command, or unit-test framework dependency; those are **Not Yet Implemented**.
+
+Native-notification regression coverage verifies unchanged action metadata, stable canonical-ID tags, default sound/vibration requests, the single delivery hook, service-worker display, and click routing. Manual verification must use HTTPS and check permission grant/denial, a backgrounded tab or installed PWA, Windows/Android OS delivery, device-controlled sound/vibration, related-page navigation, and repeat-load deduplication. Closed-app push is not expected until a Push subscription service is implemented.
 
 Financial Products regression coverage asserts live DPS/FDR projections, confirmed-deposit progress, FDR monthly schedules, hidden derived inputs, Basic/Advanced form boundaries, canonical RPC creation, lifecycle tools, Dashboard, Analytics, reports, and reminders.
 

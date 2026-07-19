@@ -1,6 +1,6 @@
 # Wealth OS
 
-**Current Release:** v1.2.5 · Dashboard Financial Products Integration · Build 2026.07.19 · Source baseline `c25eccd`
+**Current Release:** v1.2.6 · Native Browser/PWA Notifications · Build 2026.07.19 · Source baseline `b29fb4c`
 
 > **Purpose:** Project entry point and operating overview  
 > **Last Updated:** 2026-07-19
@@ -33,8 +33,8 @@ Wealth OS is a personal wealth-management web application for tracking accounts,
 - Product-native DPS/FDR values participate once in canonical Portfolio, Net Worth, wealth allocation, Analytics, and Reports; a dedicated clickable Financial Products KPI exposes banking details without treating locked products as cash.
 - DPS and fixed-deposit products with live derived creation projections, schedules, immutable history, premium CRUD, Dashboard, Analytics, reports, and reminders.
 - Expense allocation, asset profitability, canonical valuation/performance/portfolio engines.
-- Goals, budgets, recurring rules, forecasts, analytics, reports, global search, documents, notifications, and export.
-- PWA manifest/service worker, responsive UI, theme preferences, Vercel Analytics, and Speed Insights.
+- Goals, budgets, recurring rules, forecasts, analytics, reports, global search, documents, in-app notifications, native browser/PWA delivery, and export.
+- PWA manifest/service worker, permission-controlled OS notifications with canonical-ID deduplication and click routing, responsive UI, theme preferences, Vercel Analytics, and Speed Insights.
 
 Repository presence does not prove that every migration is deployed to production. See [Database Schema](docs/DATABASE_SCHEMA.md).
 

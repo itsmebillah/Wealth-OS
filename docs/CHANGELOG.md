@@ -7,6 +7,7 @@
 
 ## Table of Contents
 
+- [v1.2.6 — 2026-07-19](#v126--2026-07-19)
 - [v1.2.5 — 2026-07-19](#v125--2026-07-19)
 - [v1.2.4 — 2026-07-19](#v124--2026-07-19)
 - [v1.2.3 — 2026-07-19](#v123--2026-07-19)
@@ -17,6 +18,40 @@
 - [2026-07-15](#2026-07-15)
 - [Earlier Phases](#earlier-phases)
 - [Breaking and Compatibility Notes](#breaking-and-compatibility-notes)
+
+## v1.2.6 — 2026-07-19
+
+**Summary:** Added native browser/PWA delivery for the existing canonical notification engine.
+
+### Features
+
+- Added user-initiated Notifications API permission controls.
+- Added service-worker notification display, Windows/Android OS integration, default sound/vibration hints, and related-page click routing.
+- Added per-user canonical-ID deduplication while retaining every alert in-app.
+
+### Bug Fixes
+
+- None.
+
+### Database Changes
+
+None. No migration is required.
+
+### Breaking Changes
+
+None. Notification payloads, generation, accounting, and public APIs are unchanged.
+
+### Migration Notes
+
+None. Deploy the updated frontend and service worker together so the cache version advances.
+
+### Known Limitations
+
+Browser/OS policy controls sound and vibration. Closed-app delivery requires future Web Push subscription infrastructure; current delivery occurs when the application generates its canonical alerts, including while the tab/PWA is backgrounded. Authenticated browser E2E automation remains unconfigured.
+
+### Future Work
+
+Add a trusted Push subscription service and scheduler for closed-app delivery.
 
 ## v1.2.5 — 2026-07-19
 

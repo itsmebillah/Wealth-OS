@@ -1,7 +1,7 @@
 # Frontend Guide
 
 > **Purpose:** Explain UI structure, navigation, pages, and component conventions  
-> **Last Updated:** 2026-07-17  
+> **Last Updated:** 2026-07-19
 > **Status:** Current  
 > **Related Documents:** [Services](SERVICES.md) · [Architecture](ARCHITECTURE.md) · [Developer Guide](DEVELOPER_GUIDE.md)
 
@@ -29,6 +29,7 @@ Pages use shared top bar/sidebar, cards, KPI tiles, lists/tables, tabs, filters,
 - Dashboard consumes canonical analytics/portfolio results for net worth, cash flow, ROI/profit, trends, and contributors.
 - Analytics and Reports consume analytics-v1; Portfolio views consume portfolio-v1; asset detail consumes performance-v1.
 - Goals, budgets, recurring rules, transactions, accounts/contracts/investments, valuations, and documents expose focused forms and histories.
-- Notifications/activity are generated/reused client-side unless a production persisted table is verified.
+- Notifications/activity are generated/reused client-side unless a production persisted table is verified. `native-notifications.js` mirrors each unread canonical payload once to the existing service worker; `sw.js` owns OS display and click routing. Native sound/vibration follow browser and device support.
 - Account deletion uses a staged confirmation and the deletion RPC.
 - PWA installation and service-worker caching improve static availability; offline database writes are **Not Yet Implemented**.
+- Native delivery works while the application can generate its in-app alerts, including a backgrounded tab/PWA. Closed-app server push remains separate future work because no Push subscription or trusted scheduler exists.
