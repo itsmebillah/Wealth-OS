@@ -4284,6 +4284,9 @@ function updateInvestmentCustodyOptions() {
     ? _investmentAccounts.filter(account => account.account_type === 'broker_account')
     : _investmentAccounts;
   document.getElementById('investment-custody-account').innerHTML = eligible.length ? investmentAccountOptions(eligible) : '<option value="">Create an eligible account first</option>';
+  const mutualFund = type === 'mutual_fund';
+  document.getElementById('investment-symbol-label').textContent = mutualFund ? 'Fund Code (optional)' : 'Symbol';
+  document.getElementById('investment-symbol').placeholder = mutualFund ? 'Optional; generated when unavailable' : 'e.g., ABC';
 }
 
 function updateInvestmentBuyMode() {

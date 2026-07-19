@@ -91,6 +91,16 @@ test('frontend exposes only real-world trade inputs and uses the canonical servi
   assert.ok(!html.includes('Current Market Price (BDT)'));
 });
 
+test('allows a tickerless Mutual Fund and preserves an optional fund code', () => {
+  const base = { instrumentType:'mutual_fund',name:'Shanta Amanah Sharia Fund',exchangeCode:'',fundingAccountId:'fund',custodyAccountId:'broker',tradeDate:'2026-07-19',quantity:35,unitPrice:99.53,fees:0,taxes:0,marketPrice:99.53,costBasisMethod:'average_cost' };
+  const tickerless = engine.validateBuyPayload(Object.assign({},base,{symbol:''}));
+  const coded = engine.validateBuyPayload(Object.assign({},base,{symbol:'SASF'}));
+  assert.equal(tickerless.valid,true);
+  assert.equal(tickerless.value.symbol,'');
+  assert.equal(coded.valid,true);
+  assert.equal(coded.value.symbol,'SASF');
+});
+
 test('position upgrade delegates calculations to backend RPCs', () => {
   const sql = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '20260717000060_060_investment_position_engine_upgrade.sql'), 'utf8').toLowerCase();
   assert.ok(sql.includes('record_investment_buy'));
@@ -98,6 +108,17 @@ test('position upgrade delegates calculations to backend RPCs', () => {
   assert.ok(sql.includes('preview_investment_trade'));
   assert.ok(sql.includes("actiontype', a.action_type"));
   assert.ok(sql.includes('sell quantity exceeds the open position'));
+});
+
+test('Mutual Fund fallback derives identity before canonical accounting delegation', () => {
+  const sql=fs.readFileSync(path.join(__dirname,'..','supabase','migrations','20260719142121_mutual_fund_identifier_fallback.sql'),'utf8').toLowerCase();
+  const html=fs.readFileSync(path.join(__dirname,'..','frontend','index.html'),'utf8');
+  const app=fs.readFileSync(path.join(__dirname,'..','frontend','js','app.js'),'utf8');
+  assert.ok(sql.includes("v_instrument_type='mutual_fund'"));
+  assert.ok(sql.includes("'mf-' || upper(substr(md5(lower(v_name)),1,16))"));
+  assert.ok(sql.includes('public.execute_investment_buy(v_buy'));
+  assert.ok(html.includes('id="investment-symbol-label"'));
+  assert.ok(app.includes("'Fund Code (optional)'"));
 });
 
 console.log('Investment Engine tests passed.');

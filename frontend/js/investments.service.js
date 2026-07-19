@@ -64,7 +64,8 @@
     var product = PRODUCT_TYPES[value.instrumentType];
     if (isNew && (!product || product.operationalStatus !== "active")) errors.push("Select an operational investment product.");
     if (isNew && (!value.name || value.name.length > 160)) errors.push("Instrument name must contain between 1 and 160 characters.");
-    if (isNew && (!value.symbol || value.symbol.length > 40)) errors.push("Symbol must contain between 1 and 40 characters.");
+    if (isNew && value.instrumentType !== "mutual_fund" && (!value.symbol || value.symbol.length > 40)) errors.push("Symbol must contain between 1 and 40 characters.");
+    if (isNew && value.instrumentType === "mutual_fund" && value.symbol.length > 40) errors.push("Fund code cannot exceed 40 characters.");
     if (isNew && !value.custodyAccountId) errors.push("Custody account is required.");
     if (isNew && value.costBasisMethod !== "fifo" && value.costBasisMethod !== "average_cost") errors.push("Select FIFO or Average Cost.");
     if (!value.fundingAccountId) errors.push("Funding account is required.");
