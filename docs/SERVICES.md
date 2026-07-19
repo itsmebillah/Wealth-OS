@@ -27,7 +27,7 @@
 | `search.service.js` | `wealthData.globalSearch`: ranked RPC results and route metadata. |
 | `financial-accounts.service.js` | `wealthFinancialAccounts`: map/validate/create/list canonical accounts and balances. |
 | `contracts.service.js` | `wealthContracts`: contract types, list/detail, payload validation, create/update/close. |
-| `investments.service.js` | `wealthInvestments`: real-world trade/price inputs and canonical backend position summaries, previews, lots, and history. No browser cost-basis or performance formulas. |
+| `investments.service.js` | `wealthInvestments`: real-world trade/price inputs and canonical backend position summaries, previews, lots, and history. Mutual Fund code is optional; other instrument symbols remain required. No browser cost-basis or performance formulas. |
 | `valuations.service.js` | `wealthValuations`: type-aware input context, backend total previews, governed persistence, and immutable valuation history. |
 | `valuations.service.js` | `wealthValuations`: catalogs, selection/mapping, wealth/history reads, asset valuation recording. |
 | `performance.service.js` | `wealthPerformance`: canonical snapshots, portfolio performance, income ranking, asset performance mapping. |

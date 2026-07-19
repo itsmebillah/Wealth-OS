@@ -8,6 +8,8 @@
 
 Investments owns Stock, Mutual Fund, ETF, and Gold positions. A buy or sell records only real-world trade facts. Market updates accept only the relevant share, NAV, unit, gram, or coin price. The frontend never accepts average cost, total investment, market value, profit/loss, ROI, or gain percentage. Valuation previews map canonical position quantity and cost basis returned by PostgreSQL.
 
+Exchange-traded products require their real symbol. Mutual Funds may instead provide an optional fund code because many funds have no exchange ticker. When omitted, `record_investment_buy(jsonb)` derives a deterministic `MF-…` internal identifier from the normalized fund name, then delegates the unchanged trade to `execute_investment_buy(jsonb)`. The identifier is an identity fallback only; it does not calculate or alter accounting.
+
 `record_investment_buy` delegates accounting to `execute_investment_buy`; sells continue through `execute_investment_sell`; price updates continue through `update_position_market_price`. Canonical Transactions, lots, disposals, Wallet balances, and Asset compatibility projections are unchanged.
 
 ## Derived position model

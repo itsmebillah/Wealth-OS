@@ -1,30 +1,27 @@
 # Wealth OS Release Notes
 
-> **Current Version:** v1.2.3<br>
+> **Current Version:** v1.2.4<br>
 > **Release Date:** 2026-07-19<br>
 > **Build:** 2026.07.19<br>
-> **Source Baseline:** `5aa2a47`<br>
-> **Status:** Stable source; production database synchronized through migration `20260719134905`
+> **Source Baseline:** `718fa67`<br>
+> **Status:** Stable source; production database synchronized through migration `20260719142121`
 
 ## What's New
 
-- Clickable Portfolio Value, Net Worth, and Cash Available KPIs.
-- Canonical breakdown tables, allocation charts, smart summaries, Net Worth reconciliation, and cash account details.
-- Responsive bottom-sheet behavior and keyboard-accessible KPI cards.
+- Tickerless Mutual Funds can be created through the canonical Investment flow.
+- A user-provided fund code remains supported when one exists.
 
 ## Fixed
 
-- Replaced visible “Worst” performance labels with “Lowest Performer.”
-- Petty Cash no longer falls into generic Cash.
+- Mutual Fund creation no longer fails generic symbol validation when a fund has no exchange ticker.
 
 ## Improved
 
-- Meaningful empty states direct users to Assets or Financial Accounts.
-- Holding rows open the canonical asset detail experience.
+- The Mutual Fund form uses “Fund Code (optional)” and explains that an internal identifier is generated when unavailable.
 
 ## Database and Breaking Changes
 
-Migrations `20260719133955` and `20260719134905` add and correct a read-only canonical Dashboard composition RPC. Accounting is unchanged.
+Migration `20260719142121` updates the existing buy wrapper without changing its public signature, tables, or accounting. It delegates posting to the original canonical RPC.
 
 ## Known Issues
 
@@ -39,6 +36,7 @@ Corporate-action commands, market-data integration, deposit automation/reconcili
 
 ## Older Releases
 
+- **v1.2.3:** Dashboard KPI Drill-downs.
 - **v1.2.2:** Smart Valuation Engine.
 - **v1.2.1:** Asset-aware Valuation UX and governed unit-price persistence.
 - **v1.2.0:** Brokerage-style Investment Position Engine Upgrade.

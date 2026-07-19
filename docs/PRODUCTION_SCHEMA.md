@@ -320,6 +320,8 @@ Migration 043 adds canonical `instrument_types`, `instruments`, `positions`, `po
 
 Migration 060 adds optional `investment_trades.notes` plus `record_investment_buy(jsonb)`, `preview_investment_trade(jsonb)`, and `investment_position_engine(uuid)`. The wrapper delegates posting to migration 043; the preview and summary read canonical positions, lots, valuations, trades, and corporate actions without replacing accounting logic.
 
+Migration `20260719142121` replaces only `record_investment_buy(jsonb)` so a new Mutual Fund without a ticker receives a deterministic internal `MF-…` identifier before the wrapper delegates to migration 043 accounting. No tables, constraints, trade formulas, or public signatures change.
+
 Migration 061 adds `valuations.input_mode`, `input_unit_price`, and `input_quantity`, plus asset-aware context, calculation, and persistence RPCs. Authenticated execution of legacy `record_asset_valuation(jsonb)` is revoked; service-role access remains for governed compatibility.
 
 Migration `20260717065001` preserves those signatures and extends the context/calculator payload with canonical position cost basis and performance preview fields. It changes no tables, transactions, lots, or accounting rules.

@@ -2,7 +2,7 @@
 
 > **Purpose:** Canonical checklist and single source of truth for all planned Wealth OS features
 > **Last Updated:** 2026-07-19
-> **Audit Baseline:** Repository and production migrations through `20260719134905`
+> **Audit Baseline:** Repository and production migrations through `20260719142121`
 > **Related Documents:** [Changelog](CHANGELOG.md) · [Release Notes](RELEASE_NOTES.md) · [Known Issues](KNOWN_ISSUES.md)
 
 Every completed item must be moved from Planned or In Progress to Completed and record its release version, implementing commit hash, and migration version when applicable. Every roadmap audit must compare the current repository against this document. Repository evidence—not prior reports or intent—determines status.
@@ -36,6 +36,7 @@ Every completed item must be moved from Planned or In Progress to Completed and 
 | Asset-type-aware valuation inputs | ✅ Completed | Quantity assets accept unit price only; direct totals are limited to non-quantity assets. Release [v1.2.1](CHANGELOG.md#v121--2026-07-17) · commit `8246b38` · migration `20260717000061`. |
 | Smart brokerage valuation preview | ✅ Completed | Canonical quantity/cost basis drives value, average cost, invested amount, unrealized profit, ROI/gain, position value, and contribution. Release [v1.2.2](CHANGELOG.md#v122--2026-07-17) · commit `2c645f0` · migration `20260717065001`. |
 | Dashboard KPI drill-downs | ✅ Completed | Portfolio, Net Worth, and Cash KPIs expose canonical allocation, account/holding details, summaries, charts, reconciliation, empty states, and mobile panels. Release [v1.2.3](CHANGELOG.md#v123--2026-07-19) · commit `5aa2a47` · migration `20260719133955` with corrective migration `20260719134905`. |
+| Tickerless Mutual Fund creation | ✅ Completed | Mutual Fund Code is optional; a deterministic internal identifier preserves canonical creation without changing accounting. Release [v1.2.4](CHANGELOG.md#v124--2026-07-19) · commit `718fa67` · migration `20260719142121`. |
 
 ### Module Scope
 
@@ -148,11 +149,11 @@ Every completed item must be moved from Planned or In Progress to Completed and 
 
 ## Current Audit Summary
 
-- **Completed named features:** 8 of 47.
-- **Partially completed named features:** 13 of 47.
-- **Planned/missing named features:** 26 of 47.
-- **Estimated completion:** **31%**, counting completed items as 1 and partial items as 0.5. Module-scope rows and engineering backlog extensions are reported separately to avoid double-counting.
-- **Latest completed release evidence:** [v1.2.3 Dashboard KPI Drill-downs](CHANGELOG.md#v123--2026-07-19).
+- **Completed named features:** 9 of 48.
+- **Partially completed named features:** 13 of 48.
+- **Planned/missing named features:** 26 of 48.
+- **Estimated completion:** **32%**, counting completed items as 1 and partial items as 0.5. Module-scope rows and engineering backlog extensions are reported separately to avoid double-counting.
+- **Latest completed release evidence:** [v1.2.4 Mutual Fund Creation Recovery](CHANGELOG.md#v124--2026-07-19).
 
 ## Audit Rules
 

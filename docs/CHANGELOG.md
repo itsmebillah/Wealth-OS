@@ -7,6 +7,7 @@
 
 ## Table of Contents
 
+- [v1.2.4 — 2026-07-19](#v124--2026-07-19)
 - [v1.2.3 — 2026-07-19](#v123--2026-07-19)
 - [v1.2.2 — 2026-07-17](#v122--2026-07-17)
 - [v1.2.1 — 2026-07-17](#v121--2026-07-17)
@@ -15,6 +16,39 @@
 - [2026-07-15](#2026-07-15)
 - [Earlier Phases](#earlier-phases)
 - [Breaking and Compatibility Notes](#breaking-and-compatibility-notes)
+
+## v1.2.4 — 2026-07-19
+
+**Summary:** Restored canonical Mutual Fund creation for funds that do not have an exchange ticker.
+
+### Features
+
+- Mutual Fund creation now accepts an optional fund code and generates a deterministic internal identifier when it is unavailable.
+
+### Bug Fixes
+
+- Removed the generic mandatory-symbol validation that blocked otherwise valid Mutual Fund buys.
+- The form now labels the identifier as “Fund Code (optional)” for Mutual Funds while retaining required symbols for exchange-traded products.
+
+### Database Changes
+
+Migration `20260719142121` updates only the `record_investment_buy(jsonb)` compatibility wrapper. It derives identity before delegating unchanged posting and accounting to `execute_investment_buy(jsonb)`.
+
+### Breaking Changes
+
+None. The public RPC signature and canonical accounting behavior are unchanged.
+
+### Migration Notes
+
+Apply migration `20260719142121` through the linked Supabase CLI and run `supabase/064_mutual_fund_identifier_fallback_verification.sql`.
+
+### Known Limitations
+
+Authenticated browser E2E automation remains unconfigured; market prices remain manually sourced.
+
+### Future Work
+
+Add governed fund master data and authenticated browser regression coverage.
 
 ## v1.2.3 — 2026-07-19
 

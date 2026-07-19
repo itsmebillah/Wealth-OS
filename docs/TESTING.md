@@ -18,7 +18,7 @@ Run `npm test`. The package script executes Node tests sequentially for asset ra
 
 Financial Products regression coverage asserts live DPS/FDR projections, confirmed-deposit progress, FDR monthly schedules, hidden derived inputs, Basic/Advanced form boundaries, canonical RPC creation, lifecycle tools, Dashboard, Analytics, reports, and reminders.
 
-Investment regression coverage asserts simplified real-world trade inputs, backend-only cost-basis/performance calculations, oversell prevention, canonical RPC ownership, corporate-action extensibility, and position-summary mapping. Migration 060 is paired with `supabase/060_investment_position_engine_upgrade_verification.sql`.
+Investment regression coverage asserts simplified real-world trade inputs, backend-only cost-basis/performance calculations, oversell prevention, canonical RPC ownership, corporate-action extensibility, position-summary mapping, optional Mutual Fund codes, and deterministic tickerless-fund identity. Migration 060 is paired with `supabase/060_investment_position_engine_upgrade_verification.sql`; migration `20260719142121` is paired with `supabase/064_mutual_fund_identifier_fallback_verification.sql`.
 
 Dashboard regression coverage asserts all three clickable KPI entry points, canonical RPC composition, every requested portfolio/cash group, Net Worth reconciliation inputs, responsive drill-down CSS, professional Lowest Performer labels, empty states, and payload mapping. Run `supabase/063_dashboard_kpi_drilldowns_verification.sql` after migrations `20260719133955` and `20260719134905`.
 
