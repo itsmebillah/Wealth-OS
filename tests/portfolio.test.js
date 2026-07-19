@@ -89,12 +89,25 @@ test('frontend loads Portfolio service and contains no browser Net Worth reducer
 });
 
 test('maps canonical Dashboard KPI drill-down payload without recalculation', () => {
-  const result = portfolio.mapDrilldown({ calculationVersion:'dashboard-drilldown-v1', portfolio:{ total:'17000',groups:[{category:'Stocks',value:4000,percentage:23.5294}],rows:[{subjectType:'asset',subjectId:'stock',assetId:'stock',name:'GP',category:'Stocks',currentValue:'3605',portfolioPercent:'21.2059',profitLoss:'155',roi:'4.4928',currentPrice:'103',averageCost:'98.571428',quantity:'35'}],summary:{} },netWorth:{total:'14000',totalAssets:'17000',totalLiabilities:'3000',groups:[],reconciliation:{}},cash:{total:'5000',groups:[],accounts:[{id:'cash',balance:'5000'}],summary:{}} });
-  assert.equal(result.portfolio.total,17000);
+  const result = portfolio.mapDrilldown({ calculationVersion:'dashboard-drilldown-v1', portfolio:{ total:'22000',groups:[{category:'Stocks',value:4000,percentage:18.1818},{category:'Financial Products (DPS/FDR)',value:5000,percentage:22.7273}],rows:[{subjectType:'asset',subjectId:'stock',assetId:'stock',name:'GP',category:'Stocks',currentValue:'3605',portfolioPercent:'16.3864',profitLoss:'155',roi:'4.4928',currentPrice:'103',averageCost:'98.571428',quantity:'35'}],summary:{} },netWorth:{total:'19000',totalAssets:'22000',totalLiabilities:'3000',groups:[{category:'Financial Products',currentValue:5000,contribution:5000}],reconciliation:{}},cash:{total:'5000',groups:[],accounts:[{id:'cash',balance:'5000'}],summary:{}},financialProducts:{total:'5000',dpsTotal:'5000',fdrTotal:'0',productCount:1,rows:[{contractId:'dps',productType:'dps',name:'DPS',institution:'Bank',currentValue:'5000',expectedMaturity:'56000',actualValue:'55000',health:'100',remainingTenureDays:300,nextDeposit:'2026-08-01',roi:'8.5',status:'active'}] } });
+  assert.equal(result.portfolio.total,22000);
   assert.equal(result.portfolio.rows[0].quantity,35);
   assert.equal(result.portfolio.rows[0].currentPrice,103);
   assert.equal(result.netWorth.totalAssets-result.netWorth.totalLiabilities,result.netWorth.total);
   assert.equal(result.cash.accounts[0].balance,5000);
+  assert.equal(result.financialProducts.total,5000);
+  assert.equal(result.financialProducts.rows[0].expectedMaturity,56000);
+  assert.equal(result.financialProducts.rows[0].roi,8.5);
+});
+
+test('product-native DPS and FDR enter canonical wealth exactly once',()=>{
+  const sql=fs.readFileSync(path.join(__dirname,'..','supabase','migrations','20260719143546_dashboard_financial_products_canonical_integration.sql'),'utf8').toLowerCase();
+  for(const value of ['financial_product_snapshot','current_financial_product_projection',"subject_type<>'financial_account'",'dashboard_financial_products_drilldown','expectedmaturity','remainingtenuredays','nextdeposit','deposit_health_score'])assert.ok(sql.includes(value),value);
+  assert.ok(sql.includes('legacy_asset_id is not null'));
+  assert.ok(sql.includes("'financial_product'::text subject_type"));
+  assert.ok(!sql.includes('insert into public.assets'));
+  const app=fs.readFileSync(path.join(__dirname,'..','frontend','js','app.js'),'utf8');
+  for(const value of ["breakdown: 'financialProducts'",'renderFinancialProductsDrilldown','Current','Expected maturity','Actual projection','Next deposit'])assert.ok(app.includes(value),value);
 });
 
 test('Dashboard drill-down reuses canonical engines and professional labels', () => {

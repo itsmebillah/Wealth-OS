@@ -828,7 +828,7 @@ html,body{height:100%;font-family:'Inter',sans-serif;background:var(--bg);color:
   border-radius:12px;
   background:var(--card2);
 }
-.drilldown-insight span,.drilldown-account-row em,.drilldown-table-row em{
+.drilldown-insight span,.drilldown-account-row em,.drilldown-table-row em,.drilldown-product-row em{
   display:block;color:var(--text-secondary);font-size:11px;font-style:normal;
 }
 .drilldown-insight strong{display:block;margin-top:5px;font-size:13px;overflow-wrap:anywhere;}
@@ -845,6 +845,8 @@ html,body{height:100%;font-family:'Inter',sans-serif;background:var(--bg);color:
 .drilldown-table-row span{font-size:12px;}.drilldown-table-row strong{font-size:13px;}
 .drilldown-account-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;text-align:left;align-items:center;}
 .drilldown-account-row>strong{font-size:14px;text-align:right;}.drilldown-account-row time{grid-column:1/-1;color:var(--text-muted);font-size:10px;}
+.drilldown-product-row{width:100%;display:grid;grid-template-columns:minmax(180px,1.5fr) repeat(7,minmax(92px,1fr)) auto;gap:9px;align-items:center;border:0;border-top:1px solid var(--border2);background:transparent;color:var(--text);padding:12px 10px;text-align:right;font:inherit;cursor:pointer;overflow-x:auto;}
+.drilldown-product-row:hover{background:var(--primary-glow);}.drilldown-product-row>span{display:flex;flex-direction:column;gap:3px;font-size:12px;}.drilldown-product-row>span:first-child{text-align:left;}.drilldown-product-row em{font-style:normal;font-size:10px;}.drilldown-product-row .contract-status{justify-self:end;}
 .kpi-contributor-row,
 .kpi-source-row{
   width:100%;
@@ -2176,6 +2178,7 @@ html,body{height:100%;font-family:'Inter',sans-serif;background:var(--bg);color:
   }
   .kpi-explain-summary,
   .kpi-breakdown-grid,.drilldown-layout,.drilldown-insights{grid-template-columns:1fr;}
+  .drilldown-product-row{min-width:980px;}
   .kpi-contributor-row,
   .kpi-source-row{grid-template-columns:minmax(0,1fr);align-items:flex-start;}
   .kpi-contributor-values{text-align:left;}

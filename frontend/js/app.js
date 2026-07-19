@@ -1130,6 +1130,7 @@ function renderDashboard(d) {
     { label: 'Net Worth',      val: kpi.netWorth,      icon: '💎', color: '#6366F1', change: 'View breakdown', up: !hasMonthlyGrowth || mg >= 0, breakdown: 'netWorth' },
     { label: 'Portfolio Value',val: kpi.totalPortfolio, icon: '📊', color: '#8B5CF6', change: 'View breakdown', up: true, breakdown: 'portfolio' },
     { label: 'Cash Available', val: kpi.totalCash,      icon: '💵', color: '#22C55E', change: 'View breakdown', up: true, breakdown: 'cash' },
+    { label: 'Financial Products', val: d.dashboardDrilldown ? d.dashboardDrilldown.financialProducts.total : 0, icon: '🏦', color: '#06B6D4', change: 'View breakdown', up: true, breakdown: 'financialProducts' },
     { label: 'Total Invested', val: kpi.totalInvested,  icon: '💰', color: '#F59E0B', change: '', up: true },
     { label: 'Total Profit', val: kpi.totalProfit, icon: '📈', color: '#22C55E', change: 'View breakdown', up: kpi.totalProfit >= 0, breakdown: 'profit' },
     { label: 'ROI', val: kpi.roi == null ? 'N/A' : Number(kpi.roi).toFixed(2) + '%', icon: '🎯', color: '#EF4444', change: 'View breakdown', up: kpi.roi == null || kpi.roi >= 0, raw: true, breakdown: 'roi' },
@@ -1328,13 +1329,13 @@ async function openKpiBreakdown(type) {
     title.textContent = 'Profit Breakdown';
     body.innerHTML = renderProfitBreakdown();
   } else {
-    const labels = { portfolio: 'Portfolio Value Breakdown', netWorth: 'Net Worth Breakdown', cash: 'Cash Available Breakdown' };
+    const labels = { portfolio: 'Portfolio Value Breakdown', netWorth: 'Net Worth Breakdown', cash: 'Cash Available Breakdown', financialProducts: 'Financial Products Breakdown' };
     title.textContent = labels[type] || 'KPI Breakdown';
     body.innerHTML = '<div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Loading canonical breakdown...</div>';
     openModal('modal-kpi-breakdown');
     try {
-      const drilldown = await window.wealthPortfolio.getDashboardDrilldowns();
-      body.innerHTML = type === 'portfolio' ? renderPortfolioDrilldown(drilldown) : type === 'netWorth' ? renderNetWorthDrilldown(drilldown) : renderCashDrilldown(drilldown);
+      const drilldown = _dashData.dashboardDrilldown || await window.wealthPortfolio.getDashboardDrilldowns();
+      body.innerHTML = type === 'portfolio' ? renderPortfolioDrilldown(drilldown) : type === 'netWorth' ? renderNetWorthDrilldown(drilldown) : type === 'financialProducts' ? renderFinancialProductsDrilldown(drilldown) : renderCashDrilldown(drilldown);
       renderKpiDrilldownChart(type, drilldown);
     } catch (error) {
       body.innerHTML = emptyStateHTML('fa-circle-exclamation', 'Breakdown unavailable', escapeHTML(error.message || 'Unable to load canonical KPI details.'));
@@ -1390,11 +1391,18 @@ function renderCashDrilldown(model) {
   return `<div class="kpi-explain-summary">${renderMetricTile('Total Cash',fmtCurrency(model.cash.total,{space:false}))}</div>${renderDrilldownInsights(model.cash.summary,true)}<div class="drilldown-layout"><section class="kpi-breakdown-panel"><div class="settings-section-title">Cash allocation</div><div class="drilldown-chart"><canvas id="kpi-drilldown-chart"></canvas></div>${groups}</section><section class="kpi-breakdown-panel"><div class="settings-section-title">Accounts</div>${rows}</section></div>`;
 }
 
+function renderFinancialProductsDrilldown(model) {
+  const products = model.financialProducts;
+  if (!products.rows.length) return emptyStateHTML('fa-building-columns','No Financial Products yet','Create a DPS or FDR in Contracts to include it in Dashboard wealth.','<button class="btn-primary btn-sm" onclick="closeModal(\'modal-kpi-breakdown\');showPage(\'contracts\')">Create Financial Product</button>');
+  const rows = products.rows.map(row => `<button class="drilldown-product-row" onclick="openKpiFinancialProduct('${row.contractId}')"><span><strong>${escapeHTML(row.name)}</strong><em>${escapeHTML(contractStatusLabel(row.productType))} · ${escapeHTML(row.institution)}</em></span><span>${fmtCurrency(row.currentValue,{space:false})}<em>Current</em></span><span>${fmtCurrency(row.expectedMaturity,{space:false})}<em>Expected maturity</em></span><span>${fmtCurrency(row.actualValue,{space:false})}<em>Actual projection</em></span><span>${Number(row.health).toFixed(1)}%<em>Health</em></span><span>${row.remainingTenureDays} days<em>Remaining</em></span><span>${row.nextDeposit?escapeHTML(row.nextDeposit):'N/A'}<em>Next deposit</em></span><span>${formatROI(row.roi)}<em>ROI</em></span><span class="contract-status ${escapeHTML(row.status)}">${escapeHTML(contractStatusLabel(row.status))}</span></button>`).join('');
+  return `<div class="kpi-explain-summary">${renderMetricTile('Financial Products',fmtCurrency(products.total,{space:false}))}${renderMetricTile('DPS',fmtCurrency(products.dpsTotal,{space:false}))}${renderMetricTile('FDR',fmtCurrency(products.fdrTotal,{space:false}))}</div><div class="drilldown-layout"><section class="kpi-breakdown-panel"><div class="settings-section-title">Product allocation</div><div class="drilldown-chart"><canvas id="kpi-drilldown-chart"></canvas></div></section><section class="kpi-breakdown-panel"><div class="settings-section-title">Canonical product details</div>${rows}</section></div>`;
+}
+
 function renderKpiDrilldownChart(type, model) {
   const canvas = document.getElementById('kpi-drilldown-chart');
   if (!canvas) return;
   if (_kpiDrilldownChart) _kpiDrilldownChart.destroy();
-  const source = type === 'portfolio' ? model.portfolio.groups : type === 'netWorth' ? model.netWorth.groups : model.cash.groups;
+  const source = type === 'portfolio' ? model.portfolio.groups : type === 'netWorth' ? model.netWorth.groups : type === 'financialProducts' ? [{category:'DPS',value:model.financialProducts.dpsTotal},{category:'FDR',value:model.financialProducts.fdrTotal}].filter(row=>row.value>0) : model.cash.groups;
   _kpiDrilldownChart = new Chart(canvas,{type:'doughnut',data:{labels:source.map(row=>row.category),datasets:[{data:source.map(row=>Math.abs(Number(row.value||row.currentValue||0))),backgroundColor:['#6366F1','#8B5CF6','#22C55E','#F59E0B','#06B6D4','#EF4444','#F97316','#14B8A6','#64748B'],borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,cutout:'62%',plugins:{legend:{position:'bottom',labels:{color:getComputedStyle(document.documentElement).getPropertyValue('--text').trim()||'#fff',boxWidth:10}}}}});
 }
 
@@ -1410,6 +1418,11 @@ function openKpiCashAccount(walletId) {
   closeModal('modal-kpi-breakdown');
   if (walletId) return openWalletDetail(walletId);
   showPage('wallets');
+}
+
+function openKpiFinancialProduct(contractId) {
+  closeModal('modal-kpi-breakdown');
+  showPage('contracts');
 }
 
 function dashboardContributors() {
@@ -3586,8 +3599,10 @@ function doLogout(){
 
 async function loadDashboard() {
   try {
-    const data = await window.wealthData.getDashboardData();
+    const results = await Promise.all([window.wealthData.getDashboardData(),window.wealthPortfolio.getDashboardDrilldowns()]);
+    const data = results[0];
     if (data.error) { toast('Dashboard error: ' + data.error, 'error'); return; }
+    data.dashboardDrilldown = results[1];
     _dashData = data;
     renderDashboard(data);
     await loadFinancialProductsInsights('dashboard');
