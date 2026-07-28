@@ -1,9 +1,20 @@
 # Wealth OS
 
+Personal wealth intelligence built on canonical financial data, auditable calculations, and explicit accounting ownership.
+
+![Wealth OS social preview](assets/social-preview/wealth-os-social-preview.png)
+
+[![Version](https://img.shields.io/badge/version-1.2.13-0f766e?style=flat-square)](docs/RELEASE_NOTES.md)
+[![Status](https://img.shields.io/badge/status-active-15803d?style=flat-square)](docs/ACTIVE_MODULE.md)
+[![Tests](https://img.shields.io/badge/tests-passing-15803d?style=flat-square)](tests)
+[![Platform](https://img.shields.io/badge/platform-PWA%20%2B%20Supabase-111827?style=flat-square)](#architecture)
+
+[Live Application](https://wealth-os-sooty-six.vercel.app) | [Documentation](docs/INDEX.md) | [Architecture](docs/ARCHITECTURE.md) | [User Guide](docs/USER_GUIDE.md) | [Roadmap](docs/FUTURE.md)
+
 **Current Release:** v1.2.13 · Runtime Stability Recovery · Build 2026.07.19 · Source baseline `9a28d09`
 
 > **Purpose:** Project entry point and operating overview  
-> **Last Updated:** 2026-07-19
+> **Last Updated:** 2026-07-29
 > **Status:** Current repository implementation  
 > **Related Documents:** [Documentation Index](docs/INDEX.md) · [Architecture](docs/ARCHITECTURE.md) · [Developer Guide](docs/DEVELOPER_GUIDE.md)
 
@@ -52,7 +63,20 @@ Repository presence does not prove that every migration is deployed to productio
 
 ## Screenshots
 
-No canonical screenshots are stored in the repository. **Planned:** add versioned Dashboard, Portfolio, Analytics, and mobile screenshots.
+![Wealth OS sign-in experience](assets/screenshots/wealth-os-login.png)
+
+The public deployment requires authentication before financial workspaces are shown. Screenshots of authenticated Dashboard, Portfolio, and Analytics views must use a dedicated demo account with synthetic data; no personal financial data should be committed to this repository.
+
+## Repository Structure
+
+```text
+frontend/             Static PWA, modular services, styles, icons, and service worker
+supabase/migrations/  Ordered PostgreSQL schema, policies, functions, and fixes
+supabase/             Read-only verification SQL for released capabilities
+tests/                Domain, UI-contract, hardening, and documentation regressions
+docs/                 Architecture, API, accounting, operations, and user documentation
+Code.js               Retained Google Apps Script redirect/API bridge
+```
 
 ## Installation and Development
 
@@ -75,3 +99,9 @@ Sprints 1–7 and release hardening exist in the migration/test chain. Future wo
 ## Contributing and License
 
 Read [Contributing](docs/CONTRIBUTING.md), [Coding Standards](docs/CODING_STANDARDS.md), and [Security](docs/SECURITY.md). No license file is present; reuse rights are **Not Yet Implemented / not granted by the repository**.
+
+---
+
+**Md. Masum Billah** | Data Analyst, Automation Developer, and Business Intelligence Specialist
+
+[Portfolio](https://itsmebillah.github.io/) | [GitHub](https://github.com/itsmebillah) | [Email](mailto:itsmbillah@gmail.com) | [Live Demo](https://wealth-os-sooty-six.vercel.app) | [Documentation](docs/INDEX.md) | [Related: Sales Intelligence Platform](https://github.com/itsmebillah/Sales-Dashboard)
