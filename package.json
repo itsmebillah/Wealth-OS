@@ -1,6 +1,6 @@
 {
   "scripts": {
-    "test": "node tests/allocated-expense.test.js && node tests/number-formatting.test.js && node tests/asset-ranking.test.js && node tests/asset-profitability.test.js && node tests/financial-accounts.test.js && node tests/contracts.test.js && node tests/investments.test.js && node tests/valuations.test.js && node tests/performance.test.js && node tests/portfolio.test.js && node tests/analytics.test.js && node tests/native-notifications.test.js && node tests/release-hardening.test.js && node tests/documentation.test.js && node tests/android-version.test.js",
+    "test": "node tests/allocated-expense.test.js && node tests/number-formatting.test.js && node tests/asset-ranking.test.js && node tests/asset-profitability.test.js && node tests/financial-accounts.test.js && node tests/contracts.test.js && node tests/investments.test.js && node tests/valuations.test.js && node tests/performance.test.js && node tests/portfolio.test.js && node tests/analytics.test.js && node tests/native-notifications.test.js && node tests/release-hardening.test.js && node tests/documentation.test.js && node tests/android-version.test.js && node tests/android-signing.test.js",
     "android:sync": "npx cap sync android",
     "android:debug": "npm run android:sync && cd android && gradlew.bat assembleDebug",
     "android:release": "npm run android:sync && cd android && gradlew.bat bundleRelease assembleRelease"

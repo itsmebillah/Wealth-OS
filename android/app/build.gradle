@@ -1,5 +1,11 @@
 apply plugin: 'com.android.application'
 
+def wealthOsKeystoreFile = (System.getenv('WEALTH_OS_KEYSTORE_FILE') ?: '').trim()
+def wealthOsKeystorePassword = System.getenv('WEALTH_OS_KEYSTORE_PASSWORD') ?: ''
+def wealthOsKeyAlias = (System.getenv('WEALTH_OS_KEY_ALIAS') ?: '').trim()
+def wealthOsKeyPassword = System.getenv('WEALTH_OS_KEY_PASSWORD') ?: ''
+def wealthOsReleaseSigningReady = wealthOsKeystoreFile && wealthOsKeystorePassword && wealthOsKeyAlias && wealthOsKeyPassword && file(wealthOsKeystoreFile).isFile()
+
 android {
     namespace = "com.wealthos.app"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -17,10 +23,25 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        release {
+            if (wealthOsReleaseSigningReady) {
+                storeFile file(wealthOsKeystoreFile)
+                storePassword wealthOsKeystorePassword
+                keyAlias wealthOsKeyAlias
+                keyPassword wealthOsKeyPassword
+            }
+        }
+    }
     buildTypes {
         release {
-            // A production keystore is intentionally supplied only by CI/local secrets.
-            // Without it Gradle emits an unsigned artifact that must never be distributed.
+            // A production keystore is supplied only by CI/local environment variables.
+            // Without all four values this intentionally produces an unsigned artifact.
+            if (wealthOsReleaseSigningReady) {
+                signingConfig signingConfigs.release
+            } else {
+                logger.lifecycle('Wealth OS release signing is not configured; output will be unsigned and must not be distributed.')
+            }
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
