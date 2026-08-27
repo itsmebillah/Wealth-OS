@@ -82,7 +82,10 @@
 
   function ensureClient() {
     if (!client) {
-      throw new Error("Supabase is not configured. Add WEALTH_OS_CONFIG.supabaseAnonKey in frontend/js/config.js or at runtime.");
+      if (!window.supabase || typeof window.supabase.createClient !== "function") {
+        throw new Error("Supabase client library is unavailable. Reinstall the app with the bundled client assets.");
+      }
+      throw new Error("Supabase is not configured. Add WEALTH_OS_CONFIG.supabaseUrl and supabaseAnonKey in frontend/js/config.js or at runtime.");
     }
     return client;
   }

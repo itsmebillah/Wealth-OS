@@ -1,9 +1,10 @@
-const WEALTH_OS_CACHE = 'wealth-os-shell-v13-notification-completion';
+const WEALTH_OS_CACHE = 'wealth-os-shell-v14-local-supabase-client';
 const SHELL_ASSETS = [
   './',
   './index.html',
   './css/styles.css',
   './js/config.js',
+  './js/vendor/supabase.js',
   './js/asset-ranking.js',
   './js/supabase.js',
   './js/financial-accounts.service.js',
