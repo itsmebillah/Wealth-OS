@@ -42,6 +42,7 @@
 }
 *{margin:0;padding:0;box-sizing:border-box;}
 html,body{height:100%;font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);overflow-x:hidden;}
+.capacitor-android body{overscroll-behavior:none;}.android-connection-status{position:fixed;z-index:1000;left:0;right:0;bottom:0;padding:10px 16px;background:#991B1B;color:#fff;text-align:center;font-size:13px;font-weight:700;box-shadow:0 -2px 12px rgba(0,0,0,.25);}
 
 /* ═══════════════════════════════════════════
    AUTH SCREENS
