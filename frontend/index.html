@@ -210,30 +210,16 @@
 
 <div id="first-time-setup"></div>
 
-<div class="kpi-grid" id="kpi-grid">
-  <div class="kpi-card skeleton-card"><div class="skeleton" style="height:80px;border-radius:12px;"></div></div>
-  <div class="kpi-card skeleton-card"><div class="skeleton" style="height:80px;border-radius:12px;"></div></div>
-  <div class="kpi-card skeleton-card"><div class="skeleton" style="height:80px;border-radius:12px;"></div></div>
-  <div class="kpi-card skeleton-card"><div class="skeleton" style="height:80px;border-radius:12px;"></div></div>
-  <div class="kpi-card skeleton-card"><div class="skeleton" style="height:80px;border-radius:12px;"></div></div>
-</div>
+<section class="dashboard-section"><div class="dashboard-section-heading"><div><h2>Today</h2><p>Daily cash flow from your recorded transactions.</p></div></div><div class="today-grid" id="today-grid" aria-live="polite"></div></section>
+<section class="dashboard-section"><div class="dashboard-section-heading"><div><h2>Quick Actions</h2><p>Record or review your financial activity.</p></div></div><div class="quick-actions-grid"><button class="quick-action primary" onclick="showPage('transactions')"><i class="fa-solid fa-minus"></i><span>Add Expense</span></button><button class="quick-action" onclick="showPage('transactions')"><i class="fa-solid fa-plus"></i><span>Add Income</span></button><button class="quick-action" onclick="openTxnForm()"><i class="fa-solid fa-arrow-right-arrow-left"></i><span>Add Transaction</span></button><button class="quick-action" onclick="openAssetForm('')"><i class="fa-solid fa-gem"></i><span>Add Asset</span></button></div></section>
+<div class="dashboard-section-heading"><div><h2>Attention &amp; Upcoming</h2><p>Financial product events that need attention.</p></div></div>
 
 <div class="card-panel upcoming-product-events-card" id="upcoming-product-events-card" style="margin-bottom:20px;" onclick="showPage('contracts')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showPage('contracts');}">
   <div class="panel-header"><div><span class="panel-title">Upcoming Product Events</span><div class="panel-subtitle">DPS deposits, missed payments, and DPS/FDR maturities that need attention.</div></div><span class="btn-secondary btn-sm">View Financial Products</span></div>
   <div id="upcoming-product-events-list"><div class="skeleton" style="height:90px"></div></div>
 </div>
 
-<div class="dash-row">
-  <div class="dash-col card-panel">
-    <div class="panel-header">
-      <span class="panel-title">Portfolio Allocation</span>
-    </div>
-    <div class="chart-wrap" style="height:240px;">
-      <canvas id="chart-alloc"></canvas>
-    </div>
-  </div>
-</div>
-
+<div class="dashboard-section-heading"><div><h2>Recent Activity</h2><p>Your latest transactions and goal progress.</p></div></div>
 <div class="dash-row">
   <div class="dash-col card-panel">
     <div class="panel-header"><span class="panel-title">Recent Activity</span></div>
@@ -244,6 +230,10 @@
     <div id="goals-list" class="goals-grid"></div>
   </div>
 </div>
+
+<div class="dashboard-section-heading"><div><h2>Wealth Details</h2><p>Portfolio value, performance, income, and allocation.</p></div></div>
+<div class="kpi-grid" id="kpi-grid"><div class="kpi-card skeleton-card"><div class="skeleton" style="height:80px;border-radius:12px;"></div></div><div class="kpi-card skeleton-card"><div class="skeleton" style="height:80px;border-radius:12px;"></div></div><div class="kpi-card skeleton-card"><div class="skeleton" style="height:80px;border-radius:12px;"></div></div></div>
+<div class="dash-row"><div class="dash-col card-panel"><div class="panel-header"><span class="panel-title">Portfolio Allocation</span></div><div class="chart-wrap" style="height:240px;"><canvas id="chart-alloc"></canvas></div></div></div>
 
 <div hidden aria-hidden="true">
   <canvas id="chart-trend"></canvas><canvas id="chart-incexp"></canvas>

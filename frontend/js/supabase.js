@@ -1271,6 +1271,15 @@
         assetName: ""
       };
     });
+    var todayIso = new Date().toISOString().slice(0, 10);
+    var todayCashFlow = txnRows.reduce(function (summary, txn) {
+      if (String(txn.transaction_date || "").slice(0, 10) !== todayIso) return summary;
+      var amount = Number(txn.amount || 0);
+      if (txn.transaction_type === "expense") summary.spending += amount;
+      if (txn.transaction_type === "income") summary.income += amount;
+      return summary;
+    }, { spending: 0, income: 0 });
+    todayCashFlow.net = todayCashFlow.income - todayCashFlow.spending;
 
     var monthlyGrowth = analyticsKpis.monthlyGrowth == null ? null : Number(analyticsKpis.monthlyGrowth).toFixed(1);
 
@@ -1352,6 +1361,7 @@
       incData: canonicalAnalytics.timeSeries.cashFlow.map(function (row) { return row.income; }),
       expData: canonicalAnalytics.timeSeries.cashFlow.map(function (row) { return row.expense; }),
       recentTxn: recentTxn,
+      todayCashFlow: todayCashFlow,
       assetContributors: assetContributors,
       bestAsset: analyticsKpis.bestPerformer,
       worstAsset: analyticsKpis.lowestReturn,

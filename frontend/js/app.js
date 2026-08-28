@@ -1160,6 +1160,13 @@ function renderDashboard(d) {
   renderFirstTimeSetup(d);
   evaluateEngagementFeatures(d);
 
+  const today = d.todayCashFlow || { spending: 0, income: 0, net: 0 };
+  const todayGrid = document.getElementById('today-grid');
+  if (todayGrid) todayGrid.innerHTML = [
+    { label: 'Today\'s Spending', value: today.spending, tone: 'expense', icon: 'fa-arrow-trend-down' },
+    { label: 'Today\'s Income', value: today.income, tone: 'income', icon: 'fa-arrow-trend-up' },
+    { label: 'Net Today', value: today.net, tone: today.net < 0 ? 'expense' : 'income', icon: 'fa-scale-balanced' }
+  ].map(item => `<div class="today-card ${item.tone}"><i class="fa-solid ${item.icon}"></i><span>${item.label}</span><strong>${fmtCurrency(item.value)}</strong></div>`).join('');
   const kpis = [
     { label: 'Net Worth',      val: kpi.netWorth,      icon: '💎', color: '#6366F1', change: 'View breakdown', up: !hasMonthlyGrowth || mg >= 0, breakdown: 'netWorth' },
     { label: 'Portfolio Value',val: kpi.totalPortfolio, icon: '📊', color: '#8B5CF6', change: 'View breakdown', up: true, breakdown: 'portfolio' },
