@@ -17,5 +17,7 @@ assert(styles.includes('.dash-row{ grid-template-columns:minmax(0,1fr); }'), 'da
 assert(styles.includes('.chart-wrap canvas{display:block;max-width:100%;}'), 'charts must fit their cards');
 assert(styles.includes('.table-wrap{width:100%;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;}'), 'wide tables must contain their own horizontal scrolling');
 assert(styles.includes('.topbar-user .user-name{display:none;}'), 'the portrait top bar must remove nonessential fixed-width text');
+assert(styles.includes('.upcoming-product-events-card .panel-header{align-items:flex-start;flex-wrap:wrap;gap:8px}'), 'Upcoming Product Events must wrap its header instead of squeezing the event copy on narrow screens');
+assert(styles.includes('.upcoming-product-events-card .panel-header>div{flex:1 1 220px;min-width:0}'), 'Upcoming Product Events copy must regain the available mobile width');
 
 console.log('Portrait responsive layout tests passed.');
