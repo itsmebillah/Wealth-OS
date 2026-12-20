@@ -7,6 +7,17 @@ let _transactionFocusId = '';
 let _activityFilterType = 'all';
 let _activitySearchTerm = '';
 const NOTIF_ICONS = { Critical:'fa-triangle-exclamation', Due:'fa-calendar-day', Insight:'fa-lightbulb', Milestone:'fa-trophy', Recurring:'fa-arrows-rotate', Goal:'fa-bullseye', Financial:'fa-coins', Asset:'fa-chart-line', Budget:'fa-scale-balanced', System:'fa-gear' };
+const NOTIF_CATEGORY_CLASSES = ['Critical','Due','Insight','Milestone','Recurring','Goal','Financial','Asset','Budget','System','Activity','High','Medium','Low'];
+function notificationCategory(item) {
+  const raw = String((item && (item.category || item.type)) || '');
+  return NOTIF_CATEGORY_CLASSES.includes(raw) ? raw : 'System';
+}
+function notificationDueLabel(value) {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return ' · Due: ' + date.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'});
+}
 const ACTIVITY_ICONS = { asset:'fa-chart-line', wallet:'fa-wallet', transaction:'fa-receipt', allocation:'fa-layer-group', goal:'fa-bullseye', recurring:'fa-arrows-rotate', budget:'fa-scale-balanced' };
 const ACTIVITY_FILTERS = [
   { type: 'all', label: 'All' },
@@ -91,7 +102,7 @@ function setNotificationTab(tab) {
 function focusActivityEntry() {
   if (!_activityFocusId) return;
   setTimeout(() => {
-    const el = document.querySelector(`[data-activity-id="${_activityFocusId}"]`);
+    const el = Array.from(document.querySelectorAll('[data-activity-id]')).find(node => node.dataset.activityId === _activityFocusId);
     if (!el) return;
     el.classList.add('activity-focus');
     el.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -308,7 +319,7 @@ function renderNotifications() {
       return;
     }
     listEl.innerHTML = toolbar + `<div class="activity-timeline">` + activityItems.map(a => `
-      <button type="button" class="notif-item activity-item activity-timeline-item" data-activity-id="${a.id}" onclick="handleActivityAction('${a.id}')">
+      <button type="button" class="notif-item activity-item activity-timeline-item" data-activity-id="${escapeHTML(a.id)}" onclick="handleActivityAction(this.dataset.activityId)">
         <div class="notif-icon Activity"><i class="fa-solid ${ACTIVITY_ICONS[a.type]||'fa-clock-rotate-left'}"></i></div>
         <div class="notif-body">
           <div class="activity-item-head">
@@ -328,23 +339,27 @@ function renderNotifications() {
     listEl.innerHTML = emptyStateHTML('fa-bell', 'No alerts right now', 'Run a portfolio scan to refresh financial health alerts.', '<button class="btn-secondary btn-sm" onclick="genSmartNotifs()"><i class="fa-solid fa-magnifying-glass-chart"></i> Scan Portfolio</button>');
     return;
   }
-  listEl.innerHTML = visibleNotifications.map(n => `
+  listEl.innerHTML = visibleNotifications.map(n => {
+    const category = notificationCategory(n);
+    const icon = NOTIF_ICONS[n.category] || NOTIF_ICONS[n.type] || 'fa-bell';
+    return `
     <div class="notif-item ${n.readStatus==='Unread'?'unread':''}">
-      <div class="notif-icon ${n.category || n.type}"><i class="fa-solid ${NOTIF_ICONS[n.category]||NOTIF_ICONS[n.type]||'fa-bell'}"></i></div>
+      <div class="notif-icon ${category}"><i class="fa-solid ${icon}"></i></div>
       <div class="notif-body">
-        <div class="notif-title">${n.title}</div>
-        <div class="notif-msg">${n.message || ''}</div>
-        <div class="notif-meta">${n.createdAt}${n.dueDate ? ' · Due: '+new Date(n.dueDate).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}) : ''}</div>
+        <div class="notif-title">${escapeHTML(n.title || '')}</div>
+        <div class="notif-msg">${escapeHTML(n.message || '')}</div>
+        <div class="notif-meta">${escapeHTML(n.createdAt || '')}${escapeHTML(notificationDueLabel(n.dueDate))}</div>
         <div class="notif-card-foot">
-          <span class="notif-category ${n.category || n.type}">${n.category || n.type}</span>
-          <button type="button" class="notif-action-btn" onclick="handleNotificationAction('${n.id}')">${n.actionLabel || 'Review'}</button>
+          <span class="notif-category ${category}">${escapeHTML(n.category || n.type || category)}</span>
+          <button type="button" class="notif-action-btn" data-notification-id="${escapeHTML(n.id)}" onclick="handleNotificationAction(this.dataset.notificationId)">${escapeHTML(n.actionLabel || 'Review')}</button>
         </div>
       </div>
       <div class="notif-actions">
-        ${n.readStatus==='Unread'?`<button class="row-action-btn" onclick="markRead('${n.id}')"><i class="fa-solid fa-check"></i></button>`:''}
-        <button class="row-action-btn" onclick="removeNotif('${n.id}')"><i class="fa-solid fa-trash"></i></button>
+        ${n.readStatus==='Unread'?`<button type="button" class="row-action-btn" data-notification-id="${escapeHTML(n.id)}" onclick="markRead(this.dataset.notificationId)"><i class="fa-solid fa-check"></i></button>`:''}
+        <button type="button" class="row-action-btn" data-notification-id="${escapeHTML(n.id)}" onclick="removeNotif(this.dataset.notificationId)"><i class="fa-solid fa-trash"></i></button>
       </div>
-    </div>`).join('');
+    </div>`;
+  }).join('');
 }
 async function loadNotificationsPage() {
   if (typeof isFeatureEnabled === 'function' && !isFeatureEnabled('notifications')) {
