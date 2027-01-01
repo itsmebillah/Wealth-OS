@@ -31,6 +31,14 @@ android {
         versionName(System.getenv("VERSION_NAME") ?: "1.0.0")
     }
     buildFeatures { buildConfig true }
+    // androidbrowserhelper 2.8.0 / AndroidX browser+core are compiled for
+    // Java 17; without explicit compileOptions AGP defaults to Java 8 and
+    // javac/dex fail on their class files. Visual/UI unchanged.
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+        coreLibraryDesugaringEnabled true
+    }
     flavorDimensions "distribution"
     productFlavors {
         play {
@@ -48,7 +56,12 @@ android {
     signingConfigs {
         release {
             def ks = System.getenv("ANDROID_KEYSTORE_PATH")
-            if (ks) {
+            // All-or-nothing: a keystore path with missing alias/password
+            // secrets fails signing; treat partial config as unsigned
+            // build-check only (publish guard in CI still requires all).
+            if (ks && System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                    && System.getenv("ANDROID_KEY_ALIAS")
+                    && System.getenv("ANDROID_KEY_PASSWORD")) {
                 storeFile file(ks)
                 storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
                 keyAlias System.getenv("ANDROID_KEY_ALIAS")
@@ -59,7 +72,10 @@ android {
     buildTypes {
         release {
             minifyEnabled false
-            if (System.getenv("ANDROID_KEYSTORE_PATH")) {
+            if (System.getenv("ANDROID_KEYSTORE_PATH")
+                    && System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                    && System.getenv("ANDROID_KEY_ALIAS")
+                    && System.getenv("ANDROID_KEY_PASSWORD")) {
                 signingConfig signingConfigs.release
             }
         }
@@ -69,5 +85,9 @@ android {
 dependencies {
     implementation "com.google.androidbrowserhelper:androidbrowserhelper:2.8.0"
     // FileProvider for handing the downloaded update APK to the installer.
-    implementation "androidx.core:core:1.15.0"
+    // 1.17 aligns with the AndroidX core pulled in by browserhelper 2.8.0
+    // (compileSdk 36 / minSdk 24 already set); 1.15 mixed Kotlin stdlib
+    // versions and can fail duplicate-class / metadata checks.
+    implementation "androidx.core:core:1.17.0"
+    coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:2.1.5"
 }
