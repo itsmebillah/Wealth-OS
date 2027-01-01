@@ -4050,9 +4050,7 @@ function setNumberDisplayMode(mode){
   showPage(page);
 }
 
-function confirmLogout(){
-  if(confirm('Log out of Wealth OS on this device?')) doLogout();
-}
+function confirmLogout(){doLogout();}
 
 async function doLogout(){
   try{await window.wealthSupabase.signOut();}catch(e){} localStorage.clear();
