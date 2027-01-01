@@ -525,8 +525,41 @@ function renderSettingsProfile(target){
       ${settingsInfoTile('Address', p.address || 'Not set')}
       ${settingsInfoTile('Bio / Notes', p.bio || 'Not set', true)}
     </div>
+    <div class="settings-card">
+      <div>
+        <div class="settings-section-title">AI Token / AI টোকেন</div>
+        <div class="settings-copy">Apnar alada AI token — AI diye entry, share buy/sell sob hobe, shudhu apnar account-e. Token ekbar-i dekhabe, copy kore rakhun.</div>
+      </div>
+      <div id="ai-token-list"></div>
+      <div class="form-grid">
+        <div class="form-group"><label>Label / নাম</label>
+          <input class="form-input" id="ai-token-label" maxlength="60" placeholder="e.g. My AI"></div>
+        <div class="form-group"><label>Scope / ক্ষমতা</label>
+          <select class="form-input" id="ai-token-scope">
+            <option value="entry,share,read">Sob (Entry + Share + Read)</option>
+            <option value="entry,share">Entry + Share</option>
+            <option value="entry">Shudhu Entry</option>
+            <option value="share">Shudhu Share</option>
+            <option value="read">Shudhu Read</option>
+          </select></div>
+        <div class="form-group"><label>Expiry / মেয়াদ</label>
+          <select class="form-input" id="ai-token-expiry">
+            <option value="30">30 din</option>
+            <option value="90" selected>90 din</option>
+            <option value="365">365 din</option>
+            <option value="">Never</option>
+          </select></div>
+      </div>
+      <button class="btn-primary btn-sm" id="create-ai-token-btn" onclick="createAiTokenUI()"><i class="fa-solid fa-key"></i> Create AI Token</button>
+      <div id="ai-token-result" style="display:none;margin-top:12px;">
+        <div class="form-group"><label>Token (ekbar-i dekhabe)</label>
+          <input class="form-input" id="ai-token-raw" readonly></div>
+        <button class="btn-secondary btn-sm" onclick="copyAiTokenUI()">Copy Token</button>
+      </div>
+    </div>
   `;
   renderAvatar('settings-profile-avatar', p);
+  loadAiTokensUI();
 }
 
 function settingsInfoTile(label, value, wide){
@@ -636,6 +669,57 @@ async function hideCustomCategoryUI(id){
     await window.wealthCustom.hideCategory(id);
     loadCustomCategoriesUI();
   } catch(error) { toast(error.message || 'Hide failed', 'error'); }
+}
+
+async function loadAiTokensUI(){
+  const el = document.getElementById('ai-token-list');
+  if (!el || !window.wealthAiToken) return;
+  try {
+    const rows = await window.wealthAiToken.listTokens();
+    el.innerHTML = rows.length ? rows.map(row => `
+      <div class="settings-toggle-row">
+        <span class="settings-toggle-copy"><span>${escapeHTML(row.label || 'AI Token')}</span>
+        <span class="budget-card-meta">${escapeHTML(row.token_prefix || '')}… · ${escapeHTML((row.scopes || []).join(', '))} · ${row.is_active ? 'Active' : 'Revoked'}${row.expires_at ? ' · Expires ' + escapeHTML(String(row.expires_at).slice(0, 10)) : ''}${row.last_used_at ? ' · Last used ' + escapeHTML(String(row.last_used_at).slice(0, 10)) : ' · Never used'}</span></span>
+        ${row.is_active ? `<button class="btn-secondary btn-sm" onclick="revokeAiTokenUI('${escapeHTML(row.id)}')">Revoke</button>` : ''}
+      </div>`).join('')
+      : '<div class="settings-copy">No AI token yet. / এখনো AI টোকেন নেই।</div>';
+  } catch(error) {
+    el.innerHTML = '<div class="settings-copy">AI token unavailable (migration pending).</div>';
+  }
+}
+
+async function createAiTokenUI(){
+  if (!window.wealthAiToken) return toast('AI token service unavailable', 'error');
+  const label = document.getElementById('ai-token-label').value.trim();
+  const scopes = document.getElementById('ai-token-scope').value.split(',');
+  const expiryRaw = document.getElementById('ai-token-expiry').value;
+  const btn = document.getElementById('create-ai-token-btn');
+  btn.disabled = true;
+  try {
+    const raw = await window.wealthAiToken.createToken(
+      label, scopes, expiryRaw === '' ? null : Number(expiryRaw));
+    document.getElementById('ai-token-raw').value = raw || '';
+    document.getElementById('ai-token-result').style.display = 'block';
+    toast('AI token created — copy it now, it will not be shown again', 'success');
+    loadAiTokensUI();
+  } catch(error) { toast(error.message || 'AI token create failed', 'error'); }
+  finally { btn.disabled = false; }
+}
+
+async function copyAiTokenUI(){
+  const input = document.getElementById('ai-token-raw');
+  if (!input || !input.value) return;
+  try { await navigator.clipboard.writeText(input.value); toast('Token copied', 'success'); }
+  catch(error) { input.select(); toast('Copy manually', 'info'); }
+}
+
+async function revokeAiTokenUI(id){
+  if (!confirm('Revoke this AI token? AI using it will stop working.')) return;
+  try {
+    await window.wealthAiToken.revokeToken(id);
+    toast('AI token revoked', 'success');
+    loadAiTokensUI();
+  } catch(error) { toast(error.message || 'Revoke failed', 'error'); }
 }
 
 function renderSettingsNotifications(target){
