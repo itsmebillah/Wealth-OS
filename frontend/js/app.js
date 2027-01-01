@@ -345,6 +345,7 @@ function showPage(name) {
   document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
   const pg = document.getElementById('page-' + name);
   if (pg) pg.classList.add('active');
+  if (pg && location.hash !== '#' + name) history.pushState(null, '', '#' + name);
   document.querySelectorAll('.nav-item').forEach(n => {
     const action = n.getAttribute('onclick') || '';
     if (action.includes("'" + name + "'") || (name === 'settings' && action.includes('showSettingsHome')))
@@ -3668,6 +3669,14 @@ function getPasswordResetRedirectUrl(){
   return new URL(resetPath, current).toString();
 }
 
+function pageFromHash(){
+  const name = location.hash.slice(1);
+  return /^[a-z-]+$/.test(name) && document.getElementById('page-' + name) ? name : '';
+}
+window.addEventListener('popstate', () => {
+  if (document.getElementById('app-wrapper').classList.contains('show')) showPage(pageFromHash() || 'dashboard');
+});
+
 function showAuthScreen(id){
   document.querySelectorAll('.auth-screen').forEach(screen => screen.classList.remove('show'));
   const target = document.getElementById(id);
@@ -4025,7 +4034,7 @@ function bootApp(profile){
   renderSettingsPage();
   updateTopbarDate();
   checkMobile();
-  showPage('dashboard');
+  showPage(pageFromHash() || 'dashboard');
   setTimeout(()=>{if(typeof maybeShowNotificationOnboarding==='function')maybeShowNotificationOnboarding();},500);
 }
 

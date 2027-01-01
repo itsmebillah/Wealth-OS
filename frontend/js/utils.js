@@ -16,7 +16,10 @@ function closeModal(id){document.getElementById(id).classList.remove('open');}
 
 function toast(msg,type='info',dur=3000){
   const t=document.createElement('div');
-  t.className='toast '+type; t.textContent=msg;
+  t.className='toast '+type;
+  const raw=/violates|row-level security|PGRST|duplicate key|schema cache|relation "|column "|syntax error|JWT|does not belong|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}/i.test(String(msg));
+  if(raw) console.warn(msg);
+  t.textContent=raw?'Something went wrong. Please refresh and try again.':msg;
   document.getElementById('toast-container').appendChild(t);
   setTimeout(()=>t.remove(),dur);
 }
