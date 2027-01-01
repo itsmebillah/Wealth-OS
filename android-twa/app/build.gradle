@@ -18,7 +18,11 @@ android {
     compileSdk 36
     defaultConfig {
         applicationId "com.billahgroup.wealthos"
-        minSdk 21
+        // androidbrowserhelper 2.7.4+ (2.8.0 used here) declares
+        // minSdkVersion 24; a lower app minSdk fails manifest merger:
+        // "uses-sdk:minSdkVersion 21 cannot be smaller than version 24
+        // declared in library [com.google.androidbrowserhelper:...]".
+        minSdk 24
         // Play requires targetSdk 36 for new apps/updates (31 Aug 2026).
         targetSdk 36
         // CI sets VERSION_CODE to the workflow run number so every release
