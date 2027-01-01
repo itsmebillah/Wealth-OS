@@ -4054,8 +4054,8 @@ function confirmLogout(){
   if(confirm('Log out of Wealth OS on this device?')) doLogout();
 }
 
-function doLogout(){
-  window.wealthSupabase.signOut().catch(()=>null);
+async function doLogout(){
+  try{await window.wealthSupabase.signOut();}catch(e){} localStorage.clear();
   sessionStorage.clear();
   _userId = "";
   _userName = "";
