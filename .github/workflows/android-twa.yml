@@ -60,7 +60,7 @@ jobs:
           cp android-twa/app/build/outputs/apk/direct/release/*.apk dist/wealth-os.apk
           SHA256=$(sha256sum dist/wealth-os.apk | cut -d' ' -f1)
           cat > dist/latest.json <<EOF
-          {"versionCode":${VERSION_CODE},"versionName":"${VERSION_NAME}","apkUrl":"https://github.com/${{ github.repository }}/releases/latest/download/wealth-os.apk","sha256":"${SHA256}"}
+          {"versionCode":${VERSION_CODE},"versionName":"${VERSION_NAME}","apkUrl":"https://github.com/${{ github.repository }}/releases/download/android-v${VERSION_NAME}/wealth-os.apk","sha256":"${SHA256}"}
           EOF
           cat dist/latest.json
       - uses: actions/upload-artifact@v4
