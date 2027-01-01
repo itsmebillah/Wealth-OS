@@ -72,7 +72,6 @@ const SETTINGS_SECTIONS = [
   { key: 'backup', title: 'Backup & Restore', icon: 'fa-box-archive', copy: 'Create backups, review history, configure auto backup, and prepare restore.' },
   { key: 'notifications', title: 'Notifications', icon: 'fa-bell', copy: 'In-app alerts and native browser/PWA delivery controls.' },
   { key: 'manual', title: 'User Manual', icon: 'fa-book-open', copy: 'Bangla and English guidance with manual search.' },
-  { key: 'release-notes', title: 'Release Notes', icon: 'fa-rocket', copy: 'Current release, improvements, known issues, and release history.' },
   { key: 'about', title: 'About', icon: 'fa-circle-info', copy: 'Version, release details, developer contact, privacy, and terms.' },
   { key: 'appearance', title: 'Appearance', icon: 'fa-palette', copy: 'Light, dark, or system theme preference.' }
 ];
