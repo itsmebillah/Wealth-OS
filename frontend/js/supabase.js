@@ -2432,7 +2432,7 @@
     signIn: signIn,
     signUp: signUp,
     sendPasswordResetEmail: sendPasswordResetEmail,
-    updatePassword: updatePassword,
+    updatePassword: updatePassword, verifyOtp: async function(email,token,type){var r=await sb.auth.verifyOtp({email:email,token:token,type:type}); if(r.error) throw r.error; return r.data;},
     updateProfile: updateProfile,
     uploadProfilePicture: uploadProfilePicture,
     changePassword: changePassword,

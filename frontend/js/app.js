@@ -5713,3 +5713,5 @@ window.addEventListener('load', async () => {
   }
 });
 
+
+async function verifyResetOtp(){const email=document.getElementById('reset-email').value.trim();const token=document.getElementById('reset-otp').value.trim();const pass=document.getElementById('reset-new-pass').value;await window.wealthSupabase.verifyOtp(email,token,'recovery');await window.wealthSupabase.updatePassword(pass);showSuccess('reset-success','Password changed.');}
