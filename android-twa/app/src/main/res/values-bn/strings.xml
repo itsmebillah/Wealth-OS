@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Wealth OS</string>
+    <string name="update_title">আপডেট আছে</string>
+    <string name="update_message">Wealth OS-এর নতুন সংস্করণ (%1$s) এসেছে। এখনই ডাউনলোড করে ইনস্টল করবেন?</string>
+    <string name="update_now">এখনই আপডেট</string>
+    <string name="update_later">পরে</string>
+    <string name="update_downloading">আপডেট ডাউনলোড হচ্ছে…</string>
+    <string name="update_failed">আপডেট হয়নি। পরে আবার চেষ্টা করুন।</string>
+    <string name="update_allow_install">Wealth OS-কে আপডেট ইনস্টলের অনুমতি দিন, তারপর আবার আপডেট চাপুন।</string>
+</resources>
