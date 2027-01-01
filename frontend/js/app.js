@@ -4,14 +4,18 @@ let _userId = "", _userName = "", _theme = "dark", _sidebarCollapsed = false, _a
 const FEATURE_FLAGS = [
   { key: 'goals', label: 'Goals', page: 'goals', icon: 'fa-bullseye' },
   { key: 'budgets', label: 'Budgets', page: 'budget', icon: 'fa-scale-balanced' },
+  { key: 'daan', label: 'Daan Fund', page: 'daan', icon: 'fa-hand-holding-heart' },
+  { key: 'loans', label: 'Loans', page: 'loans', icon: 'fa-handshake' },
   { key: 'recurring', label: 'Recurring Rules', page: 'recurring', icon: 'fa-arrows-rotate' },
   { key: 'documents', label: 'Documents', page: 'documents', icon: 'fa-folder-open' },
   { key: 'notifications', label: 'Notifications', page: 'notifications', icon: 'fa-bell' }
 ];
-const FEATURE_PAGE_MAP = { goals: 'goals', budget: 'budgets', recurring: 'recurring', documents: 'documents', notifications: 'notifications' };
+const FEATURE_PAGE_MAP = { goals: 'goals', budget: 'budgets', daan: 'daan', loans: 'loans', recurring: 'recurring', documents: 'documents', notifications: 'notifications' };
 const FEATURE_NAV_SELECTORS = {
   goals: "[onclick=\"showPage('goals')\"], [onclick=\"openGoalForm()\"], [onclick=\"openGoalForm('')\"]",
   budgets: "[onclick=\"showPage('budget')\"]",
+  daan: "[onclick=\"showPage('daan')\"]",
+  loans: "[onclick=\"showPage('loans')\"]",
   recurring: "[onclick=\"showPage('recurring')\"], [onclick=\"openRuleForm()\"]",
   documents: "[onclick=\"showPage('documents')\"], [onclick=\"openDocumentUpload()\"]",
   notifications: "[onclick=\"showPage('notifications')\"]"
@@ -311,6 +315,8 @@ function showPage(name) {
   if (name === 'contracts') loadContractsPage();
   if (name === 'goals') loadGoalsPage();
   if (name === 'budget') loadBudgetPage();
+  if (name === 'daan') loadDaanPage();
+  if (name === 'loans') loadLoansPage();
   if (name === 'recurring') loadRecurringPage();
   if (name === 'analytics') loadAnalyticsPage();
   if (name === 'valuations') loadValuationsPage();
@@ -2964,6 +2970,244 @@ async function archiveBudget(lineId) {
     }
   } catch (error) {
     toast(error && error.message ? error.message : 'Failed to archive budget', 'error');
+  }
+}
+
+/* ════ DAAN FUND + LOANS + API ENTRY KEYS ════
+   UI wiring for window.wealthDaanLoanService (daan-loan.service.js).
+   Daan stays separate from net worth; loan receivable/payable feed
+   current_net_worth_with_loans(). Labels EN/BN via service labels(). */
+function daanLoanServiceOrThrow() {
+  if (!window.wealthDaanLoanService) throw new Error('Daan/Loan service not loaded');
+  return window.wealthDaanLoanService;
+}
+function daanLoanLabels() {
+  try { return daanLoanServiceOrThrow().labels(_manualLanguage); }
+  catch (e) { return { daan: 'Daan Fund', loan: 'Loans', receivable: 'Owed to you', payable: 'You owe', balance: 'Balance' }; }
+}
+function daanTypeLabel(type) {
+  return { deposit: 'Deposit', donation: 'Donation', fee: 'Fee', adjustment: 'Adjustment' }[type] || type || '';
+}
+function loanTypeLabel(type) {
+  return { lent: 'Lent', repayment: 'Repayment received', borrowed: 'Borrowed', repaid: 'Repaid' }[type] || type || '';
+}
+function daanLoanSummaryCard(label, value, danger) {
+  return `<div class="budget-summary-card${danger ? ' danger' : ''}"><span>${escapeHTML(label)}</span><strong>${fmtCurrency(value || 0)}</strong></div>`;
+}
+function daanLoanEntryRow(date, title, meta, amount, positive) {
+  return `
+    <div class="budget-card">
+      <div class="budget-card-top">
+        <div>
+          <div class="budget-card-name">${escapeHTML(title)}</div>
+          <div class="budget-card-meta">${escapeHTML(date || '')}${meta ? ` · ${escapeHTML(meta)}` : ''}</div>
+        </div>
+        <strong class="${positive ? 'amt-pos' : 'amt-neg'}">${positive ? '+' : '-'}${fmtCurrency(Math.abs(Number(amount || 0)))}</strong>
+      </div>
+    </div>`;
+}
+
+async function loadDaanPage() {
+  const summaryEl = document.getElementById('daan-summary');
+  const contentEl = document.getElementById('daan-content');
+  if (!summaryEl || !contentEl) return;
+  const L = daanLoanLabels();
+  contentEl.innerHTML = `<div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Loading ${escapeHTML(L.daan)}...</div>`;
+  try {
+    const svc = daanLoanServiceOrThrow();
+    const [summary, entries] = await Promise.all([svc.summary(), svc.listDaan(100)]);
+    const s = summary || {};
+    summaryEl.innerHTML = `
+      <div class="budget-summary-grid">
+        ${daanLoanSummaryCard(`${L.daan} ${L.balance}`, s.daan_balance, Number(s.daan_balance || 0) < 0)}
+        ${daanLoanSummaryCard('Deposited', s.daan_deposited)}
+        ${daanLoanSummaryCard('Donated', s.daan_donated)}
+      </div>
+      <p class="budget-card-meta" style="margin:0 0 14px;">Daan fund is separate from net worth. / দান ফান্ড নেট ওয়ার্থ থেকে আলাদা।</p>`;
+    contentEl.innerHTML = entries.length
+      ? `<div class="budget-card-grid">${entries.map(e => daanLoanEntryRow(
+          e.entry_date, daanTypeLabel(e.entry_type),
+          [e.section, e.note].filter(Boolean).join(' · '), e.amount,
+          e.entry_type === 'deposit' || e.entry_type === 'adjustment')).join('')}</div>`
+      : emptyStateHTML('fa-hand-holding-heart', 'No daan entries yet',
+          'Add a deposit or donation to start your daan fund ledger.',
+          '<button class="btn-primary btn-sm" onclick="openDaanForm()"><i class="fa-solid fa-plus"></i> Add Daan Entry</button>');
+  } catch (error) {
+    summaryEl.innerHTML = '';
+    contentEl.innerHTML = emptyStateHTML('fa-triangle-exclamation', 'Unable to load daan fund',
+      error && error.message ? error.message : 'Please try again. If this is new, apply the daan/loan migration first.');
+  }
+}
+
+function openDaanForm() {
+  document.getElementById('daan-date').value = localDateString(new Date());
+  document.getElementById('daan-type').value = 'deposit';
+  document.getElementById('daan-amount').value = '';
+  document.getElementById('daan-section').value = '';
+  document.getElementById('daan-note').value = '';
+  openModal('modal-add-daan');
+}
+
+async function saveDaanEntry() {
+  const payload = {
+    date: document.getElementById('daan-date').value,
+    type: document.getElementById('daan-type').value,
+    amount: Number(document.getElementById('daan-amount').value),
+    section: document.getElementById('daan-section').value.trim(),
+    note: document.getElementById('daan-note').value.trim()
+  };
+  if (!payload.date) return toast('Date required', 'error');
+  if (!(payload.amount > 0)) return toast('Enter a valid amount', 'error');
+  const btn = document.getElementById('save-daan-btn');
+  btn.disabled = true; btn.textContent = 'Saving...';
+  try {
+    await daanLoanServiceOrThrow().addDaan(payload);
+    toast('Daan entry saved', 'success');
+    closeModal('modal-add-daan');
+    await loadDaanPage();
+  } catch (error) {
+    toast(error && error.message ? error.message : 'Failed to save daan entry', 'error');
+  } finally {
+    btn.disabled = false; btn.textContent = 'Save Entry';
+  }
+}
+
+async function loadLoansPage() {
+  const summaryEl = document.getElementById('loans-summary');
+  const balancesEl = document.getElementById('loans-balances');
+  const contentEl = document.getElementById('loans-content');
+  const keysEl = document.getElementById('api-keys-content');
+  if (!summaryEl || !balancesEl || !contentEl) return;
+  const L = daanLoanLabels();
+  contentEl.innerHTML = `<div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Loading ${escapeHTML(L.loan)}...</div>`;
+  try {
+    const svc = daanLoanServiceOrThrow();
+    const [summary, balances, entries, keys] = await Promise.all([
+      svc.summary(), svc.loanBalances(), svc.listLoans(100),
+      svc.listApiKeys().catch(() => [])
+    ]);
+    const s = summary || {};
+    summaryEl.innerHTML = `
+      <div class="budget-summary-grid">
+        ${daanLoanSummaryCard(L.receivable, s.loan_receivable)}
+        ${daanLoanSummaryCard(L.payable, s.loan_payable, Number(s.loan_payable || 0) > 0)}
+        ${daanLoanSummaryCard('Net', s.loan_net, Number(s.loan_net || 0) < 0)}
+      </div>
+      <p class="budget-card-meta" style="margin:0 0 14px;">Receivable counts as asset, payable as liability in net worth. / পাওনা সম্পদ, দেনা দায় হিসেবে নেট ওয়ার্থে যোগ হয়।</p>`;
+    balancesEl.innerHTML = balances.length
+      ? `<section class="budget-section"><div class="budget-section-title">Per Person / ব্যক্তি অনুযায়ী</div>
+          <div class="budget-card-grid">${balances.map(b => `
+            <div class="budget-card">
+              <div class="budget-card-top"><div class="budget-card-name">${escapeHTML(b.person_name || '')}</div>
+              <strong class="${Number(b.net || 0) >= 0 ? 'amt-pos' : 'amt-neg'}">${fmtCurrency(b.net || 0)}</strong></div>
+              <div class="budget-amount-row">
+                <div><span>${escapeHTML(L.receivable)}</span><strong>${fmtCurrency(b.owed_to_you || 0)}</strong></div>
+                <div><span>${escapeHTML(L.payable)}</span><strong>${fmtCurrency(b.you_owe || 0)}</strong></div>
+              </div>
+            </div>`).join('')}</div></section>`
+      : '';
+    contentEl.innerHTML = entries.length
+      ? `<section class="budget-section"><div class="budget-section-title">Entries</div>
+          <div class="budget-card-grid">${entries.map(e => daanLoanEntryRow(
+            e.entry_date, `${e.person_name || ''} — ${loanTypeLabel(e.entry_type)}`,
+            e.note || '', e.amount,
+            e.entry_type === 'repayment' || e.entry_type === 'borrowed')).join('')}</div></section>`
+      : emptyStateHTML('fa-handshake', 'No loan entries yet',
+          'Record money you lent or borrowed, person by person.',
+          '<button class="btn-primary btn-sm" onclick="openLoanForm()"><i class="fa-solid fa-plus"></i> Add Loan Entry</button>');
+    if (keysEl) renderApiKeys(keys || []);
+  } catch (error) {
+    summaryEl.innerHTML = ''; balancesEl.innerHTML = '';
+    contentEl.innerHTML = emptyStateHTML('fa-triangle-exclamation', 'Unable to load loans',
+      error && error.message ? error.message : 'Please try again. If this is new, apply the daan/loan migration first.');
+    if (keysEl) keysEl.innerHTML = '';
+  }
+}
+
+function openLoanForm() {
+  document.getElementById('loan-person').value = '';
+  document.getElementById('loan-date').value = localDateString(new Date());
+  document.getElementById('loan-type').value = 'lent';
+  document.getElementById('loan-amount').value = '';
+  document.getElementById('loan-note').value = '';
+  openModal('modal-add-loan');
+}
+
+async function saveLoanEntry() {
+  const payload = {
+    person: document.getElementById('loan-person').value.trim(),
+    date: document.getElementById('loan-date').value,
+    type: document.getElementById('loan-type').value,
+    amount: Number(document.getElementById('loan-amount').value),
+    note: document.getElementById('loan-note').value.trim()
+  };
+  if (!payload.person) return toast('Person name required', 'error');
+  if (!payload.date) return toast('Date required', 'error');
+  if (!(payload.amount > 0)) return toast('Enter a valid amount', 'error');
+  const btn = document.getElementById('save-loan-btn');
+  btn.disabled = true; btn.textContent = 'Saving...';
+  try {
+    await daanLoanServiceOrThrow().addLoan(payload);
+    toast('Loan entry saved', 'success');
+    closeModal('modal-add-loan');
+    await loadLoansPage();
+  } catch (error) {
+    toast(error && error.message ? error.message : 'Failed to save loan entry', 'error');
+  } finally {
+    btn.disabled = false; btn.textContent = 'Save Entry';
+  }
+}
+
+function renderApiKeys(keys) {
+  const el = document.getElementById('api-keys-content');
+  if (!el) return;
+  el.innerHTML = keys.length
+    ? `<div class="budget-card-grid">${keys.map(k => `
+        <div class="budget-card">
+          <div class="budget-card-top">
+            <div>
+              <div class="budget-card-name">${escapeHTML(k.label || 'API key')}</div>
+              <div class="budget-card-meta">${k.is_active ? 'Active' : 'Revoked'}${k.last_used_at ? ` · Last used ${escapeHTML(String(k.last_used_at).slice(0, 10))}` : ' · Never used'}</div>
+            </div>
+            ${k.is_active ? `<button class="row-action-btn" title="Revoke" onclick="revokeApiKeyUI('${escapeHTML(k.id)}')"><i class="fa-solid fa-ban"></i></button>` : ''}
+          </div>
+        </div>`).join('')}</div>`
+    : emptyStateHTML('fa-key', 'No API keys yet',
+        'Create a key to add expense, income, daan or loan entries from outside the app. The raw key is shown only once.');
+}
+
+function openApiKeyForm() {
+  document.getElementById('api-key-label').value = '';
+  document.getElementById('api-key-result').style.display = 'none';
+  document.getElementById('api-key-raw').value = '';
+  openModal('modal-api-key');
+}
+
+async function createApiKeyUI() {
+  const label = document.getElementById('api-key-label').value.trim();
+  const btn = document.getElementById('create-api-key-btn');
+  btn.disabled = true; btn.textContent = 'Creating...';
+  try {
+    const raw = await daanLoanServiceOrThrow().createApiKey(label);
+    document.getElementById('api-key-raw').value = raw || '';
+    document.getElementById('api-key-result').style.display = 'block';
+    toast('API key created — copy it now, it will not be shown again', 'success');
+    renderApiKeys(await daanLoanServiceOrThrow().listApiKeys().catch(() => []));
+  } catch (error) {
+    toast(error && error.message ? error.message : 'Failed to create API key', 'error');
+  } finally {
+    btn.disabled = false; btn.textContent = 'Create Key';
+  }
+}
+
+async function revokeApiKeyUI(id) {
+  if (!confirm('Revoke this API key? Entries using it will stop working.')) return;
+  try {
+    await daanLoanServiceOrThrow().revokeApiKey(id);
+    toast('API key revoked', 'success');
+    renderApiKeys(await daanLoanServiceOrThrow().listApiKeys().catch(() => []));
+  } catch (error) {
+    toast(error && error.message ? error.message : 'Failed to revoke API key', 'error');
   }
 }
 
