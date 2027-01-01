@@ -631,7 +631,7 @@ function renderSettingsFeatures(target){
       </div>
       <button class="btn-primary btn-sm" onclick="addCustomCategoryUI()"><i class="fa-solid fa-plus"></i> Add Category</button>
       <div class="settings-copy" style="margin-top:12px;">Accounts nijer moto: Accounts page theke nijer account/wallet banano jay.</div>
-      <button class="btn-secondary btn-sm" onclick="showPage('wallets')">Open Accounts</button>
+      <button onclick="localStorage.setItem('setupDismissed',1);this.closest('.setup-panel').remove()" style="background:none;border:none;color:#888">×</button><button class="btn-secondary btn-sm" onclick="showPage('wallets')">Open Accounts</button>
     </div>
   `;
   renderFeatureToggles();
@@ -2072,7 +2072,7 @@ function renderFirstTimeSetup(d) {
   const hasAsset = d.topAssets && d.topAssets.length > 0;
   const hasGoal = d.goalsProgress && d.goalsProgress.length > 0;
   const hasTxn = d.recentTxn && d.recentTxn.length > 0;
-  if (hasWallet && hasAsset && hasGoal && hasTxn) {
+  if (localStorage.getItem('setupDismissed')||(hasWallet && hasAsset && hasTxn)) {
     el.innerHTML = '';
     return;
   }
@@ -2084,7 +2084,7 @@ function renderFirstTimeSetup(d) {
           <div class="setup-panel-title">Finish setting up Wealth OS</div>
           <div class="setup-panel-copy">Start with a financial account, then add assets, transactions, and goals as your records grow.</div>
         </div>
-        <button class="btn-secondary btn-sm" onclick="showPage('wallets')"><i class="fa-solid fa-building-columns"></i> Accounts</button>
+        <button onclick="localStorage.setItem('setupDismissed',1);this.closest('.setup-panel').remove()" style="background:none;border:none;color:#888">×</button><button class="btn-secondary btn-sm" onclick="showPage('wallets')"><i class="fa-solid fa-building-columns"></i> Accounts</button>
       </div>
       <div class="setup-steps">
         <div class="setup-step ${hasWallet ? 'done' : ''}">
