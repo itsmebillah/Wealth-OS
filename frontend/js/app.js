@@ -7,6 +7,8 @@ let _userId = "", _userName = "", _theme = "dark", _sidebarCollapsed = false, _a
 const FEATURE_FLAGS = [
   { key: 'assets', label: 'Assets', labelBn: 'সম্পদ', page: 'assets', icon: 'fa-coins' },
   { key: 'investments', label: 'Share / Investments', labelBn: 'শেয়ার / বিনিয়োগ', page: 'investments', icon: 'fa-chart-simple' },
+  { key: 'shareAnalysis', label: 'Share Analysis', labelBn: 'শেয়ার বিশ্লেষণ', page: 'investments', icon: 'fa-magnifying-glass-chart' },
+  { key: 'sip', label: 'SIP Plans', labelBn: 'SIP পরিকল্পনা', page: 'investments', icon: 'fa-calendar-check' },
   { key: 'transactions', label: 'Transactions', labelBn: 'লেনদেন', page: 'transactions', icon: 'fa-right-left' },
   { key: 'accounts', label: 'Accounts', labelBn: 'অ্যাকাউন্ট', page: 'wallets', icon: 'fa-building-columns' },
   { key: 'contracts', label: 'Contracts', labelBn: 'চুক্তি', page: 'contracts', icon: 'fa-file-signature' },
@@ -26,6 +28,8 @@ const FEATURE_PAGE_MAP = { assets: 'assets', investments: 'investments', transac
 const FEATURE_NAV_SELECTORS = {
   assets: "[onclick=\"showPage('assets')\"]",
   investments: "[onclick=\"showPage('investments')\"]",
+  shareAnalysis: "#share-analysis-panel",
+  sip: "#sip-panel",
   transactions: "[onclick=\"showPage('transactions')\"]",
   accounts: "[onclick=\"showPage('wallets')\"]",
   contracts: "[onclick=\"showPage('contracts')\"]",
@@ -4750,6 +4754,184 @@ function renderPositions() {
     : emptyStateHTML('fa-chart-simple', 'No positions yet', 'Record the first Stock, Mutual Fund, ETF, or Gold purchase.', '<button class="btn-primary btn-sm" onclick="openInvestmentBuy()">Buy Investment</button>', 'grid-column:1/-1;');
 }
 
+/* ════ SHARE ANALYSIS + SIP + CENTRAL SERVER PRICES ════
+   Same visual system as the rest of the investments page (card-panel,
+   investment-summary, existing buttons/modals). Feature on/off lives in
+   Settings > Feature Management ('shareAnalysis' / 'sip'); off hides the
+   panel only, data is kept. */
+let _analysisProfileKey = 'balanced';
+let _analysisTargetEquity = null;
+let _sipPlans = [];
+
+async function renderShareAnalysisPanel() {
+  const panel = document.getElementById('share-analysis-panel');
+  const sipPanel = document.getElementById('sip-panel');
+  if (!panel || !window.wealthShareAnalysis) return;
+  panel.style.display = isFeatureEnabled('shareAnalysis') ? '' : 'none';
+  if (sipPanel) sipPanel.style.display = isFeatureEnabled('sip') ? '' : 'none';
+  const select = document.getElementById('analysis-profile-select');
+  if (select && !select.options.length) {
+    select.innerHTML = Object.keys(window.wealthShareAnalysis.PROFILES).map(key => {
+      const p = window.wealthShareAnalysis.PROFILES[key];
+      return `<option value="${key}">${escapeHTML(p.label)} / ${escapeHTML(p.labelBn)}</option>`;
+    }).join('');
+  }
+  try {
+    const settings = await window.wealthShareAnalysis.getSettings();
+    _analysisProfileKey = settings.profileKey;
+    _analysisTargetEquity = settings.targetEquityPercent;
+  } catch (error) { /* migration not applied yet: balanced default stays */ }
+  if (select) select.value = _analysisProfileKey;
+  renderShareAnalysisBody();
+  renderSipBody();
+}
+
+function renderShareAnalysisBody() {
+  const target = document.getElementById('share-analysis-body');
+  if (!target || !window.wealthShareAnalysis) return;
+  const a = window.wealthShareAnalysis.analyze(
+    _positionsData, _analysisProfileKey, _analysisTargetEquity);
+  const rows = a.holdings.map(h => `<div><span>${escapeHTML(h.symbol)} · ${h.allocation.toFixed(1)}%</span><strong>${fmtCurrency(h.value)} (${h.roi == null ? 'N/A' : formatROI(h.roi)})</strong></div>`).join('');
+  target.innerHTML = `
+    <div class="investment-summary">
+      <div><span>Profile</span><strong>${escapeHTML(a.profile.label)}</strong></div>
+      <div><span>Equity Share / Target</span><strong>${a.equityPercent.toFixed(1)}% / ${a.targetEquityPercent}%</strong></div>
+      <div><span>Unrealized Profit</span><strong>${fmtCurrency(a.unrealizedProfit)}</strong></div>
+      <div><span>Winners / Losers</span><strong>${a.winners} / ${a.losers}</strong></div>
+    </div>
+    ${rows ? `<div class="investment-summary" style="margin-top:12px">${rows}</div>` : ''}
+    ${a.notes.map(note => `<div class="contract-foundation-note" style="margin-top:12px">${escapeHTML(note)}</div>`).join('')}
+    <div class="contract-foundation-note" style="margin-top:12px" id="central-price-status">Central server prices: checking…</div>`;
+  window.wealthShareAnalysis.centralStatus().then(status => {
+    const el = document.getElementById('central-price-status');
+    if (el) el.textContent = status.total
+      ? `Central server prices: ${status.total} symbols, latest ${status.latestAsOf || 'n/a'}. Use Central Server Update to copy them into your positions.`
+      : 'Central server prices: none published yet.';
+  }).catch(() => {
+    const el = document.getElementById('central-price-status');
+    if (el) el.textContent = 'Central server prices: unavailable (migration not applied yet).';
+  });
+}
+
+async function changeAnalysisProfile(key) {
+  _analysisProfileKey = key;
+  renderShareAnalysisBody();
+  try {
+    await window.wealthShareAnalysis.saveProfile(key);
+    toast('Analysis profile saved', 'success');
+  } catch (error) {
+    toast(error && error.message ? error.message : 'Profile save failed', 'error');
+  }
+}
+
+async function applyCentralPrices() {
+  const btn = document.getElementById('central-price-btn');
+  if (btn) btn.disabled = true;
+  try {
+    const result = await window.wealthShareAnalysis.applyCentralPrices();
+    toast(`Central server update: ${result.updated || 0} positions updated` +
+      (result.skipped ? `, ${result.skipped} skipped` : ''), 'success');
+    await loadInvestmentsPage();
+  } catch (error) {
+    toast(error && error.message ? error.message : 'Central update failed', 'error');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function renderSipBody() {
+  const target = document.getElementById('sip-body');
+  if (!target || !window.wealthShareAnalysis) return;
+  try {
+    _sipPlans = await window.wealthShareAnalysis.listSipPlans();
+  } catch (error) {
+    target.innerHTML = emptyStateHTML('fa-circle-exclamation', 'SIP unavailable',
+      escapeHTML(error && error.message ? error.message : 'Migration not applied yet'), '');
+    return;
+  }
+  if (!_sipPlans.length) {
+    target.innerHTML = emptyStateHTML('fa-calendar-check', 'No SIP plans yet',
+      'Add a weekly, monthly or quarterly SIP for a share or fund.',
+      '<button class="btn-primary btn-sm" onclick="openSipPlan()">Add SIP</button>', '');
+    return;
+  }
+  const today = new Date().toISOString().slice(0, 10);
+  target.innerHTML = _sipPlans.map(plan => {
+    const due = plan.status === 'active' && plan.next_due_date <= today;
+    const actions = plan.status === 'active'
+      ? `<button class="btn-primary btn-sm" onclick="recordSip('${plan.id}')">Record</button>
+         <button class="btn-secondary btn-sm" onclick="recordSip('${plan.id}', true)">Skip</button>
+         <button class="btn-secondary btn-sm" onclick="setSipStatus('${plan.id}','paused')">Pause</button>`
+      : plan.status === 'paused'
+        ? `<button class="btn-secondary btn-sm" onclick="setSipStatus('${plan.id}','active')">Resume</button>`
+        : '';
+    return `<div class="investment-summary" style="margin-bottom:12px">
+      <div><span>${escapeHTML(plan.symbol)}${plan.name ? ' · ' + escapeHTML(plan.name) : ''}</span><strong>${fmtCurrency(plan.amount)} / ${escapeHTML(plan.frequency)}</strong></div>
+      <div><span>Status</span><strong>${escapeHTML(plan.status)}${due ? ' · due' : ''}</strong></div>
+      <div><span>Next Due</span><strong>${escapeHTML(plan.next_due_date || '')}</strong></div>
+      <div><span>Actions</span><strong>${actions}</strong></div>
+    </div>`;
+  }).join('');
+}
+
+function openSipPlan() {
+  ['sip-symbol', 'sip-name', 'sip-amount', 'sip-note'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('sip-frequency').value = 'monthly';
+  document.getElementById('sip-start-date').value = new Date().toISOString().slice(0, 10);
+  document.getElementById('sip-end-date').value = '';
+  openModal('modal-sip-plan');
+}
+
+async function submitSipPlan() {
+  const btn = document.getElementById('sip-save-btn');
+  btn.disabled = true;
+  try {
+    await window.wealthShareAnalysis.addSipPlan({
+      symbol: document.getElementById('sip-symbol').value,
+      name: document.getElementById('sip-name').value,
+      amount: document.getElementById('sip-amount').value,
+      frequency: document.getElementById('sip-frequency').value,
+      startDate: document.getElementById('sip-start-date').value,
+      endDate: document.getElementById('sip-end-date').value || null,
+      note: document.getElementById('sip-note').value
+    });
+    closeModal('modal-sip-plan');
+    toast('SIP plan saved', 'success');
+    renderSipBody();
+  } catch (error) {
+    toast(error && error.message ? error.message : 'SIP save failed', 'error');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function recordSip(planId, skip) {
+  let price = null;
+  if (!skip) {
+    const entered = window.prompt('Price per share/unit for this SIP installment (BDT). Leave empty to record amount only.');
+    if (entered === null) return;
+    price = entered.trim() === '' ? null : Number(entered);
+    if (price !== null && !(price > 0)) return toast('Enter a valid price', 'error');
+  }
+  try {
+    const result = await window.wealthShareAnalysis.recordSipInstallment(planId, price, !!skip);
+    toast(skip ? 'SIP installment skipped' : 'SIP installment recorded', 'success');
+    if (result && result.status === 'completed') toast('SIP plan completed', 'success');
+    renderSipBody();
+  } catch (error) {
+    toast(error && error.message ? error.message : 'SIP record failed', 'error');
+  }
+}
+
+async function setSipStatus(planId, status) {
+  try {
+    await window.wealthShareAnalysis.setSipStatus(planId, status);
+    renderSipBody();
+  } catch (error) {
+    toast(error && error.message ? error.message : 'SIP update failed', 'error');
+  }
+}
+
 async function loadInvestmentAccounts() {
   if (!window.wealthFinancialAccounts) throw new Error('Financial Account service is unavailable');
   const rows = await window.wealthFinancialAccounts.getFinancialAccountRows();
@@ -4765,6 +4947,7 @@ async function loadInvestmentsPage() {
     _positionsData = portfolio.positions;
     _investmentPortfolioSummary = portfolio.summary;
     renderPositions();
+    renderShareAnalysisPanel();
   } catch (error) {
     document.getElementById('positions-grid').innerHTML = emptyStateHTML('fa-circle-exclamation', 'Positions unavailable', escapeHTML(error && error.message ? error.message : 'Unable to load positions'), '', 'grid-column:1/-1;');
   }
