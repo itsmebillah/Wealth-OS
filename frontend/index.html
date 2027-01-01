@@ -125,6 +125,14 @@
         <span class="nav-icon"><i class="fa-solid fa-scale-balanced"></i></span>
         <span class="nav-label">Budget</span>
       </a>
+      <a class="nav-item" onclick="showPage('daan')">
+        <span class="nav-icon"><i class="fa-solid fa-hand-holding-heart"></i></span>
+        <span class="nav-label">Daan Fund</span>
+      </a>
+      <a class="nav-item" onclick="showPage('loans')">
+        <span class="nav-icon"><i class="fa-solid fa-handshake"></i></span>
+        <span class="nav-label">Loans</span>
+      </a>
       <a class="nav-item" onclick="showPage('reports')">
         <span class="nav-icon"><i class="fa-solid fa-file-chart-column"></i></span>
         <span class="nav-label">Reports</span>
@@ -438,6 +446,36 @@
   </div>
   <div id="budget-summary"></div>
   <div id="budget-content"></div>
+</div>
+
+<div class="page" id="page-daan">
+  <div class="page-header-row">
+    <h2 class="page-title">Daan Fund <span class="budget-card-meta">দান ফান্ড</span></h2>
+    <div class="page-actions">
+      <button class="btn-primary btn-sm" onclick="openDaanForm()"><i class="fa-solid fa-plus"></i> Add Daan Entry</button>
+    </div>
+  </div>
+  <div id="daan-summary"></div>
+  <div id="daan-content"></div>
+</div>
+
+<div class="page" id="page-loans">
+  <div class="page-header-row">
+    <h2 class="page-title">Loans <span class="budget-card-meta">লোন</span></h2>
+    <div class="page-actions">
+      <button class="btn-primary btn-sm" onclick="openLoanForm()"><i class="fa-solid fa-plus"></i> Add Loan Entry</button>
+    </div>
+  </div>
+  <div id="loans-summary"></div>
+  <div id="loans-balances"></div>
+  <div id="loans-content"></div>
+  <section class="budget-section" style="margin-top:22px;">
+    <div class="page-header-row">
+      <div class="budget-section-title" style="margin:0;">API Entry Keys</div>
+      <button class="btn-primary btn-sm" onclick="openApiKeyForm()"><i class="fa-solid fa-key"></i> Create Key</button>
+    </div>
+    <div id="api-keys-content"></div>
+  </section>
 </div>
 
 <div class="page" id="page-reports">
@@ -1238,6 +1276,113 @@
   </div>
 </div>
 
+<div class="modal-overlay" id="modal-add-daan">
+  <div class="modal" style="max-width:560px;">
+    <div class="modal-header">
+      <h3>Add Daan Entry / দান এন্ট্রি</h3>
+      <button class="modal-close" onclick="closeModal('modal-add-daan')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Date</label>
+          <input class="form-input" type="date" id="daan-date">
+        </div>
+        <div class="form-group">
+          <label>Type</label>
+          <select class="form-input" id="daan-type">
+            <option value="deposit">Deposit</option>
+            <option value="donation">Donation</option>
+            <option value="fee">Fee</option>
+            <option value="adjustment">Adjustment</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Amount (BDT)</label>
+          <input class="form-input" type="number" min="0" step="any" id="daan-amount" placeholder="0">
+        </div>
+        <div class="form-group">
+          <label>Section</label>
+          <input class="form-input" id="daan-section" placeholder="e.g. Zakat">
+        </div>
+        <div class="form-group">
+          <label>Note</label>
+          <input class="form-input" id="daan-note" placeholder="Optional note">
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" onclick="closeModal('modal-add-daan')">Cancel</button>
+      <button class="btn-primary" id="save-daan-btn" onclick="saveDaanEntry()">Save Entry</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-add-loan">
+  <div class="modal" style="max-width:560px;">
+    <div class="modal-header">
+      <h3>Add Loan Entry / লোন এন্ট্রি</h3>
+      <button class="modal-close" onclick="closeModal('modal-add-loan')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Person</label>
+          <input class="form-input" id="loan-person" placeholder="Person name">
+        </div>
+        <div class="form-group">
+          <label>Date</label>
+          <input class="form-input" type="date" id="loan-date">
+        </div>
+        <div class="form-group">
+          <label>Type</label>
+          <select class="form-input" id="loan-type">
+            <option value="lent">Lent (you gave)</option>
+            <option value="repayment">Repayment received</option>
+            <option value="borrowed">Borrowed (you took)</option>
+            <option value="repaid">Repaid (you paid back)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Amount (BDT)</label>
+          <input class="form-input" type="number" min="0" step="any" id="loan-amount" placeholder="0">
+        </div>
+        <div class="form-group">
+          <label>Note</label>
+          <input class="form-input" id="loan-note" placeholder="Optional note">
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" onclick="closeModal('modal-add-loan')">Cancel</button>
+      <button class="btn-primary" id="save-loan-btn" onclick="saveLoanEntry()">Save Entry</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-api-key">
+  <div class="modal" style="max-width:560px;">
+    <div class="modal-header">
+      <h3>Create API Entry Key</h3>
+      <button class="modal-close" onclick="closeModal('modal-api-key')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label>Label</label>
+        <input class="form-input" id="api-key-label" placeholder="e.g. My phone shortcut">
+      </div>
+      <div class="form-group" id="api-key-result" style="display:none;">
+        <label>Your key — copy now, shown only once</label>
+        <input class="form-input" id="api-key-raw" readonly onclick="this.select()">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" onclick="closeModal('modal-api-key')">Close</button>
+      <button class="btn-primary" id="create-api-key-btn" onclick="createApiKeyUI()">Create Key</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="modal-asset-detail">
   <div class="modal" style="max-width:760px;">
     <div class="modal-header">
@@ -1583,6 +1728,7 @@
 <script src="js/transactions.service.js"></script>
 <script src="js/recurring.service.js"></script>
 <script src="js/budget.service.js"></script>
+<script src="js/daan-loan.service.js"></script>
 <script src="js/search.service.js"></script>
 <script src="js/utils.js"></script>
 <script src="js/app.js"></script>
