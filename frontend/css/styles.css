@@ -2295,3 +2295,7 @@ html,body{height:100%;font-family:'Inter',sans-serif;background:var(--bg);color:
 @media(max-width:640px){.topbar-date{display:none}.user-name{display:none}}
 @media(max-width:640px){#topbar{padding-top:14px}#fab{bottom:88px}}
 @media(max-width:640px){.setup-panel-header,.card-header{flex-direction:column;align-items:stretch}}
+
+/* Quick Add only inside the signed-in app */
+body:not(:has(#app-wrapper.show)) #fab,
+body:not(:has(#app-wrapper.show)) #fab-menu{display:none!important;}
