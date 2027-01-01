@@ -39,9 +39,11 @@ jobs:
           fi
       - name: Require signing for a published release
         if: inputs.publish_release
+        env:
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
-          if [ -z "$ANDROID_KEYSTORE_PATH" ]; then
-            echo "::error::ANDROID_KEYSTORE_B64 secret is not set. Refusing to publish an unsigned/disposable-signed APK: auto-update needs the same stable keystore every release."
+          if [ -z "$ANDROID_KEYSTORE_PATH" ] || [ -z "$ANDROID_KEY_ALIAS" ]; then
+            echo "::error::Signing secrets incomplete (keystore/alias/password). Refusing to publish an unsigned/disposable-signed APK: auto-update needs the same stable keystore every release."
             exit 1
           fi
       - name: Build Play AAB and direct APK
