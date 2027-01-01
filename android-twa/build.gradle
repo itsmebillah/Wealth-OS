@@ -1,5 +1,7 @@
 buildscript {
     repositories { google(); mavenCentral() }
-    dependencies { classpath "com.android.tools.build:gradle:8.5.2" }
+    // AGP 8.11 + Gradle 8.13 (CI) supports compileSdk/targetSdk 36, which
+    // Google Play requires for new apps/updates since 31 Aug 2026.
+    dependencies { classpath "com.android.tools.build:gradle:8.11.1" }
 }
 allprojects { repositories { google(); mavenCentral() } }
