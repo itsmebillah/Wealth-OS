@@ -4347,6 +4347,8 @@ async function saveFinancialAccount() {
       toast('Financial account added','success');
       closeModal('modal-add-wallet');
       ['wallet-name','wallet-balance','wallet-notes'].forEach(id=>document.getElementById(id).value='');
+      _wallets = [];
+      loadWalletsForSelects();
       loadWalletsPage();
       _dashData = null;
     } else toast(r.message||'Failed','error');
