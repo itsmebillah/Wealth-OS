@@ -66,7 +66,7 @@
         <label>Email</label>
         <input class="form-input" type="email" id="reset-email" placeholder="Enter email" autocomplete="email">
       </div>
-      <button type="submit" class="btn-primary" id="btn-send-reset">Send Reset Link</button>
+      <button type="submit" class="btn-primary" id="btn-send-reset">Send OTP</button><input class="form-input" id="reset-otp" placeholder="OTP code"><input class="form-input" type="password" id="reset-new-pass" placeholder="New password"><button type="button" class="btn-primary" onclick="verifyResetOtp()">Verify OTP</button>
       <button type="button" class="btn-secondary" style="margin-top:10px;" onclick="showSignIn(event)">Back To Sign In</button>
       <div class="success-msg" id="reset-success"></div>
       <div class="err-msg" id="err-reset"></div>
