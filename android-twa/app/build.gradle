@@ -1,18 +1,45 @@
 apply plugin: "com.android.application"
 
-// Wealth OS Play Store app = Trusted Web Activity around the live PWA
+// Wealth OS Android app = Trusted Web Activity around the live PWA
 // (Vercel deploy). Same code, same Supabase account/data as the web app.
 // Signing: keystore comes from CI secrets, never committed. See
-// docs/PLAY_STORE.md. Local unsigned build: gradle bundleRelease.
+// docs/ANDROID_UPDATE.md.
+//
+// Two flavours, same applicationId and same signing key:
+//   play   - Play Store AAB. Self-update OFF (Play policy: apps distributed
+//            through Play must update through Play), no install permission.
+//   direct - Direct-download APK (GitHub Release) with the Headquarter-style
+//            auto updater from the very first install: latest.json check,
+//            in-app download, SHA-256 verify, install prompt.
+// A user who first installs the direct APK therefore auto-updates forever;
+// a Play user updates through Play. Never ship the direct APK to Play.
 android {
     namespace "com.billahgroup.wealthos"
-    compileSdk 34
+    compileSdk 36
     defaultConfig {
         applicationId "com.billahgroup.wealthos"
         minSdk 21
-        targetSdk 34
-        versionCode 1
-        versionName "1.0.0"
+        // Play requires targetSdk 36 for new apps/updates (31 Aug 2026).
+        targetSdk 36
+        // CI sets VERSION_CODE to the workflow run number so every release
+        // is higher than the last; local builds default to 1.
+        versionCode((System.getenv("VERSION_CODE") ?: "1") as Integer)
+        versionName(System.getenv("VERSION_NAME") ?: "1.0.0")
+    }
+    buildFeatures { buildConfig true }
+    flavorDimensions "distribution"
+    productFlavors {
+        play {
+            dimension "distribution"
+            buildConfigField "boolean", "UPDATE_ENABLED", "false"
+            buildConfigField "String", "UPDATE_MANIFEST_URL", '""'
+        }
+        direct {
+            dimension "distribution"
+            buildConfigField "boolean", "UPDATE_ENABLED", "true"
+            buildConfigField "String", "UPDATE_MANIFEST_URL",
+                '"https://github.com/itsmebillah/Wealth-OS/releases/latest/download/latest.json"'
+        }
     }
     signingConfigs {
         release {
@@ -36,5 +63,7 @@ android {
 }
 
 dependencies {
-    implementation "com.google.androidbrowserhelper:androidbrowserhelper:2.6.2"
+    implementation "com.google.androidbrowserhelper:androidbrowserhelper:2.8.0"
+    // FileProvider for handing the downloaded update APK to the installer.
+    implementation "androidx.core:core:1.15.0"
 }
