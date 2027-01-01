@@ -1,9 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Wealth OS</string>
-    <!-- TODO(Manager): replace with the production Vercel domain before release. -->
-    <string name="host_name" translatable="false">REPLACE_WITH_PRODUCTION_DOMAIN</string>
-    <string name="launch_url" translatable="false">https://REPLACE_WITH_PRODUCTION_DOMAIN/?source=android-twa</string>
+    <string name="host_name" translatable="false">wealth-os-sooty-six.vercel.app</string>
+    <string name="launch_url" translatable="false">https://wealth-os-sooty-six.vercel.app/?source=android-twa</string>
     <string name="update_title">Update available</string>
     <string name="update_message">A new version of Wealth OS (%1$s) is available. Download and install it now?</string>
     <string name="update_now">Update now</string>
