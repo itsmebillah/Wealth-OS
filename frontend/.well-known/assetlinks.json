@@ -1,1 +1,1 @@
-[{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"android_app","package_name":"com.billahgroup.wealthos","sha256_cert_fingerprints":["REPLACE_WITH_RELEASE_SIGNING_SHA256_FINGERPRINT"]}}]
+[{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"android_app","package_name":"com.billahgroup.wealthos","sha256_cert_fingerprints":["BB:41:CB:D6:97:A1:E0:A6:58:91:7D:4B:B1:1F:4D:78:91:69:60:C3:3C:EA:4E:7C:75:A0:E4:4D:E0:1E:2A:36"]}}]
