@@ -315,13 +315,32 @@
 <div class="page" id="page-investments">
   <div class="page-header-row">
     <h2 class="page-title">Investment Positions</h2>
-    <button class="btn-primary btn-sm" onclick="openInvestmentBuy()"><i class="fa-solid fa-plus"></i> Buy Investment</button>
+    <div class="page-actions">
+      <button class="btn-secondary btn-sm" id="central-price-btn" onclick="applyCentralPrices()"><i class="fa-solid fa-rotate"></i> Central Server Update</button>
+      <button class="btn-primary btn-sm" onclick="openInvestmentBuy()"><i class="fa-solid fa-plus"></i> Buy Investment</button>
+    </div>
   </div>
   <div class="contract-foundation-note">
     Positions and lots are the canonical source for new investments. Crypto and Business Investments are foundation-only in Sprint 3.
   </div>
   <div id="positions-summary" class="investment-summary"></div>
   <div id="positions-grid" class="positions-grid"></div>
+  <div class="card-panel" id="share-analysis-panel" style="margin-top:20px">
+    <div class="panel-header">
+      <span class="panel-title">Share Analysis</span>
+      <div class="panel-filters">
+        <select class="form-input" id="analysis-profile-select" onchange="changeAnalysisProfile(this.value)" aria-label="Analysis profile"></select>
+      </div>
+    </div>
+    <div id="share-analysis-body"></div>
+  </div>
+  <div class="card-panel" id="sip-panel" style="margin-top:20px">
+    <div class="panel-header">
+      <span class="panel-title">SIP Plans</span>
+      <button class="btn-primary btn-sm" onclick="openSipPlan()"><i class="fa-solid fa-plus"></i> Add SIP</button>
+    </div>
+    <div id="sip-body"></div>
+  </div>
 </div>
 
 <div class="page" id="page-contracts">
@@ -1041,6 +1060,40 @@
   </div>
 </div>
 
+<div class="modal-overlay" id="modal-sip-plan">
+  <div class="modal" style="max-width:640px;">
+    <div class="modal-header">
+      <h3>Add SIP Plan</h3>
+      <button class="modal-close" onclick="closeModal('modal-sip-plan')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group"><label>Symbol</label><input class="form-input" id="sip-symbol" maxlength="40" placeholder="e.g., ABC"></div>
+        <div class="form-group"><label>Name (optional)</label><input class="form-input" id="sip-name" maxlength="160" placeholder="Instrument name"></div>
+      </div>
+      <div class="form-grid">
+        <div class="form-group"><label>Amount (BDT)</label><input class="form-input" type="number" min="0" step="0.01" id="sip-amount"></div>
+        <div class="form-group"><label>Frequency</label>
+          <select class="form-input" id="sip-frequency">
+            <option value="weekly">Weekly</option>
+            <option value="monthly" selected>Monthly</option>
+            <option value="quarterly">Quarterly</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-grid">
+        <div class="form-group"><label>Start / First Due Date</label><input class="form-input" type="date" id="sip-start-date"></div>
+        <div class="form-group"><label>End Date (optional)</label><input class="form-input" type="date" id="sip-end-date"></div>
+      </div>
+      <div class="form-group"><label>Notes</label><input class="form-input" id="sip-note" maxlength="500" placeholder="Optional"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" onclick="closeModal('modal-sip-plan')">Cancel</button>
+      <button class="btn-primary" id="sip-save-btn" onclick="submitSipPlan()">Save SIP</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="modal-investment-sell">
   <div class="modal" style="max-width:640px;">
     <div class="modal-header">
@@ -1719,6 +1772,7 @@
 <script src="js/financial-products.banking.service.js"></script>
 <script src="js/financial-products.completion.service.js"></script>
 <script src="js/investments.service.js"></script>
+<script src="js/share-analysis.service.js"></script>
 <script src="js/valuations.service.js"></script>
 <script src="js/number-format.service.js"></script>
 <script src="js/performance.service.js"></script>
