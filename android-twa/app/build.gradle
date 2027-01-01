@@ -15,7 +15,7 @@ apply plugin: "com.android.application"
 // a Play user updates through Play. Never ship the direct APK to Play.
 android {
     namespace "com.billahgroup.wealthos"
-    compileSdk 36
+    compileSdk 35
     defaultConfig {
         applicationId "com.billahgroup.wealthos"
         // androidbrowserhelper 2.7.4+ (2.8.0 used here) declares
@@ -23,8 +23,8 @@ android {
         // "uses-sdk:minSdkVersion 21 cannot be smaller than version 24
         // declared in library [com.google.androidbrowserhelper:...]".
         minSdk 24
-        // Play requires targetSdk 36 for new apps/updates (31 Aug 2026).
-        targetSdk 36
+        // Play requires targetSdk 35 for new apps/updates (31 Aug 2026).
+        targetSdk 35
         // CI sets VERSION_CODE to the workflow run number so every release
         // is higher than the last; local builds default to 1.
         versionCode((System.getenv("VERSION_CODE") ?: "1") as Integer)
@@ -86,7 +86,7 @@ dependencies {
     implementation "com.google.androidbrowserhelper:androidbrowserhelper:2.8.0"
     // FileProvider for handing the downloaded update APK to the installer.
     // 1.17 aligns with the AndroidX core pulled in by browserhelper 2.8.0
-    // (compileSdk 36 / minSdk 24 already set); 1.15 mixed Kotlin stdlib
+    // (compileSdk 35 / minSdk 24 already set); 1.15 mixed Kotlin stdlib
     // versions and can fail duplicate-class / metadata checks.
     implementation "androidx.core:core:1.17.0"
     coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:2.1.5"
