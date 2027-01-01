@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Wealth OS</string>
+    <!-- TODO(Manager): replace with the production Vercel domain before release. -->
+    <string name="host_name">REPLACE_WITH_PRODUCTION_DOMAIN</string>
+    <string name="launch_url">https://REPLACE_WITH_PRODUCTION_DOMAIN/?source=android-twa</string>
+</resources>
