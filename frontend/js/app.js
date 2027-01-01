@@ -1,21 +1,42 @@
 /* ════ STATE ════ */
 let _userId = "", _userName = "", _theme = "dark", _sidebarCollapsed = false, _authMode = "login", _profileData = null, _profileAvatarFile = null;
 
+// Custom system: every module can be turned on/off per user in
+// Settings > Feature Management. Off hides it, data is kept.
+// Dashboard + Settings are core and always on.
 const FEATURE_FLAGS = [
-  { key: 'goals', label: 'Goals', page: 'goals', icon: 'fa-bullseye' },
-  { key: 'budgets', label: 'Budgets', page: 'budget', icon: 'fa-scale-balanced' },
-  { key: 'daan', label: 'Daan Fund', page: 'daan', icon: 'fa-hand-holding-heart' },
-  { key: 'loans', label: 'Loans', page: 'loans', icon: 'fa-handshake' },
-  { key: 'recurring', label: 'Recurring Rules', page: 'recurring', icon: 'fa-arrows-rotate' },
-  { key: 'documents', label: 'Documents', page: 'documents', icon: 'fa-folder-open' },
-  { key: 'notifications', label: 'Notifications', page: 'notifications', icon: 'fa-bell' }
+  { key: 'assets', label: 'Assets', labelBn: 'সম্পদ', page: 'assets', icon: 'fa-coins' },
+  { key: 'investments', label: 'Share / Investments', labelBn: 'শেয়ার / বিনিয়োগ', page: 'investments', icon: 'fa-chart-simple' },
+  { key: 'transactions', label: 'Transactions', labelBn: 'লেনদেন', page: 'transactions', icon: 'fa-right-left' },
+  { key: 'accounts', label: 'Accounts', labelBn: 'অ্যাকাউন্ট', page: 'wallets', icon: 'fa-building-columns' },
+  { key: 'contracts', label: 'Contracts', labelBn: 'চুক্তি', page: 'contracts', icon: 'fa-file-signature' },
+  { key: 'analytics', label: 'Analytics', labelBn: 'বিশ্লেষণ', page: 'analytics', icon: 'fa-chart-line' },
+  { key: 'valuations', label: 'Valuations', labelBn: 'মূল্যায়ন', page: 'valuations', icon: 'fa-scale-balanced' },
+  { key: 'goals', label: 'Goals', labelBn: 'লক্ষ্য', page: 'goals', icon: 'fa-bullseye' },
+  { key: 'budgets', label: 'Budgets', labelBn: 'বাজেট', page: 'budget', icon: 'fa-scale-balanced' },
+  { key: 'daan', label: 'Daan Fund', labelBn: 'দান ফান্ড', page: 'daan', icon: 'fa-hand-holding-heart' },
+  { key: 'loans', label: 'Loans', labelBn: 'লোন', page: 'loans', icon: 'fa-handshake' },
+  { key: 'apiEntry', label: 'API Entry', labelBn: 'API এন্ট্রি', page: 'loans', icon: 'fa-key' },
+  { key: 'reports', label: 'Reports', labelBn: 'রিপোর্ট', page: 'reports', icon: 'fa-file-chart-column' },
+  { key: 'recurring', label: 'Recurring Rules', labelBn: 'পুনরাবৃত্তি', page: 'recurring', icon: 'fa-arrows-rotate' },
+  { key: 'documents', label: 'Documents', labelBn: 'ডকুমেন্ট', page: 'documents', icon: 'fa-folder-open' },
+  { key: 'notifications', label: 'Notifications', labelBn: 'নোটিফিকেশন', page: 'notifications', icon: 'fa-bell' }
 ];
-const FEATURE_PAGE_MAP = { goals: 'goals', budget: 'budgets', daan: 'daan', loans: 'loans', recurring: 'recurring', documents: 'documents', notifications: 'notifications' };
+const FEATURE_PAGE_MAP = { assets: 'assets', investments: 'investments', transactions: 'transactions', wallets: 'accounts', contracts: 'contracts', analytics: 'analytics', valuations: 'valuations', goals: 'goals', budget: 'budgets', daan: 'daan', loans: 'loans', reports: 'reports', recurring: 'recurring', documents: 'documents', notifications: 'notifications' };
 const FEATURE_NAV_SELECTORS = {
+  assets: "[onclick=\"showPage('assets')\"]",
+  investments: "[onclick=\"showPage('investments')\"]",
+  transactions: "[onclick=\"showPage('transactions')\"]",
+  accounts: "[onclick=\"showPage('wallets')\"]",
+  contracts: "[onclick=\"showPage('contracts')\"]",
+  analytics: "[onclick=\"showPage('analytics')\"]",
+  valuations: "[onclick=\"showPage('valuations')\"]",
   goals: "[onclick=\"showPage('goals')\"], [onclick=\"openGoalForm()\"], [onclick=\"openGoalForm('')\"]",
   budgets: "[onclick=\"showPage('budget')\"]",
   daan: "[onclick=\"showPage('daan')\"]",
   loans: "[onclick=\"showPage('loans')\"]",
+  apiEntry: "#api-entry-section",
+  reports: "[onclick=\"showPage('reports')\"]",
   recurring: "[onclick=\"showPage('recurring')\"], [onclick=\"openRuleForm()\"]",
   documents: "[onclick=\"showPage('documents')\"], [onclick=\"openDocumentUpload()\"]",
   notifications: "[onclick=\"showPage('notifications')\"]"
@@ -168,6 +189,28 @@ function loadFeaturePrefs(){
 
 function saveFeaturePrefs(){
   localStorage.setItem(featurePrefsKey(), JSON.stringify(_featurePrefs || {}));
+  // Sync to the user's own account so every device shows the same setup.
+  if (window.wealthCustom && _userId) {
+    window.wealthCustom.saveFeaturePrefs(_featurePrefs).catch(function(){});
+  }
+}
+
+async function syncFeaturePrefsFromDb(){
+  if (!window.wealthCustom || !_userId) return;
+  try {
+    const remote = await window.wealthCustom.loadFeaturePrefs();
+    if (remote && typeof remote === 'object') {
+      _featurePrefs = Object.assign({}, _featurePrefs, remote);
+      FEATURE_FLAGS.forEach(feature => {
+        if (typeof _featurePrefs[feature.key] !== 'boolean') _featurePrefs[feature.key] = true;
+      });
+      localStorage.setItem(featurePrefsKey(), JSON.stringify(_featurePrefs));
+      applyFeatureVisibility();
+      renderFeatureToggles();
+    } else {
+      saveFeaturePrefs();
+    }
+  } catch(error) { /* offline / migration not applied yet: local prefs stay */ }
 }
 
 function isFeatureEnabled(key){
@@ -334,7 +377,7 @@ function renderFeatureToggles(){
     <label class="settings-toggle-row">
       <span class="settings-toggle-copy">
         <i class="fa-solid ${feature.icon}"></i>
-        <span>${feature.label}</span>
+        <span>${feature.label}${feature.labelBn ? ' / ' + feature.labelBn : ''}</span>
       </span>
       <input type="checkbox" ${isFeatureEnabled(feature.key) ? 'checked' : ''} onchange="setFeatureEnabled('${feature.key}', this.checked)">
     </label>
@@ -528,13 +571,71 @@ function renderSettingsFeatures(target){
     ${settingsSectionHeader('Feature Management', 'Turn modules on or off. Disabled features are hidden but their data is kept.')}
     <div class="settings-card">
       <div>
-        <div class="settings-section-title">Available Modules</div>
-        <div class="settings-copy">Goals, Budgets, Forecasts, Recurring Rules, Documents, and Notifications can be hidden from the interface without deleting existing records.</div>
+        <div class="settings-section-title">Available Modules / মডিউল</div>
+        <div class="settings-copy">Assets, Share/Investments, Transactions, Accounts, Contracts, Analytics, Valuations, Goals, Budget, Daan Fund, Loans, API Entry, Reports, Recurring, Documents, and Notifications — jeta lagbe na, off kore din. Data muche na.</div>
       </div>
       <div class="settings-toggle-list" id="feature-toggle-list"></div>
     </div>
+    <div class="settings-card">
+      <div>
+        <div class="settings-section-title">My Categories / আমার ক্যাটাগরি</div>
+        <div class="settings-copy">Nijer moto category banan — transaction, asset, budget, daan section.</div>
+      </div>
+      <div id="custom-category-list"></div>
+      <div class="form-grid">
+        <div class="form-group"><label>Type / ধরন</label>
+          <select class="form-input" id="custom-category-kind">
+            <option value="transaction">Transaction</option>
+            <option value="asset">Asset</option>
+            <option value="budget">Budget</option>
+            <option value="daan_section">Daan Section</option>
+          </select></div>
+        <div class="form-group"><label>Category name / ক্যাটাগরির নাম</label>
+          <input class="form-input" id="custom-category-name" maxlength="80" placeholder="e.g. Bazar"></div>
+      </div>
+      <button class="btn-primary btn-sm" onclick="addCustomCategoryUI()"><i class="fa-solid fa-plus"></i> Add Category</button>
+      <div class="settings-copy" style="margin-top:12px;">Accounts nijer moto: Accounts page theke nijer account/wallet banano jay.</div>
+      <button class="btn-secondary btn-sm" onclick="showPage('wallets')">Open Accounts</button>
+    </div>
   `;
   renderFeatureToggles();
+  loadCustomCategoriesUI();
+}
+
+async function loadCustomCategoriesUI(){
+  const el = document.getElementById('custom-category-list');
+  if (!el || !window.wealthCustom) return;
+  try {
+    const rows = await window.wealthCustom.listCategories();
+    el.innerHTML = rows.length ? rows.map(row => `
+      <div class="settings-toggle-row">
+        <span class="settings-toggle-copy"><span>${escapeHTML(row.name)}</span>
+        <span class="budget-card-meta">${escapeHTML(row.kind)}</span></span>
+        <button class="btn-secondary btn-sm" onclick="hideCustomCategoryUI('${row.id}')">Hide</button>
+      </div>`).join('')
+      : '<div class="settings-copy">No custom category yet.</div>';
+  } catch(error) {
+    el.innerHTML = '<div class="settings-copy">Custom categories unavailable (migration pending).</div>';
+  }
+}
+
+async function addCustomCategoryUI(){
+  const kind = document.getElementById('custom-category-kind').value;
+  const name = document.getElementById('custom-category-name').value.trim();
+  if (!name) return toast('Category name din', 'info');
+  try {
+    await window.wealthCustom.addCategory(kind, name);
+    document.getElementById('custom-category-name').value = '';
+    toast('Category added', 'success');
+    loadCustomCategoriesUI();
+  } catch(error) { toast(error.message || 'Category add failed', 'error'); }
+}
+
+async function hideCustomCategoryUI(id){
+  try {
+    await window.wealthCustom.hideCategory(id);
+    loadCustomCategoriesUI();
+  } catch(error) { toast(error.message || 'Hide failed', 'error'); }
 }
 
 function renderSettingsNotifications(target){
@@ -3833,6 +3934,7 @@ function bootApp(profile){
   applyTheme(_theme);
   loadFeaturePrefs();
   applyFeatureVisibility();
+  syncFeaturePrefsFromDb();
   renderSettingsPage();
   updateTopbarDate();
   checkMobile();
