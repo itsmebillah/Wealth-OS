@@ -209,7 +209,9 @@
     var confirmedDeposits = Math.max(0, Math.min(tenureMonths, Math.floor(Number(source.currentDepositedAmount || 0) / monthlyDeposit)));
     var schedule = [];
     for (var index = 0; index < tenureMonths; index += 1) {
-      var dueDate = dateAtDepositDay(startDate, index, depositDay);
+      // The first installment is never before the start date.
+      var shift = dateAtDepositDay(startDate, 0, depositDay) < String(startDate) ? 1 : 0;
+      var dueDate = dateAtDepositDay(startDate, index + shift, depositDay);
       var deposit = monthlyDeposit;
       var interest = interestType === "simple"
         ? monthlyDeposit * annualRate / 100 * ((tenureMonths - index) / 12)

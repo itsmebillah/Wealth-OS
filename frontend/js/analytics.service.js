@@ -130,7 +130,7 @@
     if (year && month) { from=new Date(Date.UTC(year,month-1,1));to=new Date(Date.UTC(year,month,0));grain="daily"; }
     else if (year) { from=new Date(Date.UTC(year,0,1));to=new Date(Date.UTC(year,11,31));grain="monthly"; }
     else { to=new Date();from=new Date(Date.UTC(to.getUTCFullYear(),0,1));grain="monthly"; }
-    if (to>new Date()) to=new Date();
+    if (to>new Date() && from<=new Date()) to=new Date();
     return getAnalytics({ fromDate:iso(from),toDate:iso(to),grain:grain });
   }
   function analyticsView(model) {

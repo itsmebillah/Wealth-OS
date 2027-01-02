@@ -354,7 +354,7 @@ function showPage(name) {
   document.getElementById('sidebar').classList.remove('mobile-open');
   document.getElementById('mob-overlay').classList.remove('show');
 
-  if (name === 'dashboard' && _dashData === null) loadDashboard();
+  if (name === 'dashboard') { _dashData = null; loadDashboard(); }
   if (name === 'assets') loadAssetsPage();
   if (name === 'investments') loadInvestmentsPage();
   if (name === 'transactions') loadTransactionsPage();
@@ -4290,6 +4290,7 @@ async function saveTransaction() {
     allocationMethod: allocationMethod
   };
   if (!payload.walletId) return toast('Select a wallet', 'error');
+  if (payload.transactionDate > new Date().toLocaleDateString('en-CA')) return toast('Date cannot be in the future. Use Recurring for planned entries.', 'error');
   if (!payload.transactionDate) return toast('Select a transaction date', 'error');
   if (Number(payload.amount || 0) <= 0) return toast('Enter a valid amount', 'error');
   if (Number(payload.fee || 0) < 0 || Number(payload.tax || 0) < 0) return toast('Fee and tax cannot be negative', 'error');
