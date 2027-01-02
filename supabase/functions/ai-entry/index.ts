@@ -42,6 +42,13 @@ Deno.serve(async (req) => {
 
   if (req.method === "GET" && !query.has("type")) {
     const action = query.get("action") || "profile";
+    if (action === "report" || action === "transactions") {
+      const { data, error } = await sb.rpc("ai_token_manage", {
+        p_token_hash: hash,
+        p: { type: action, month: query.get("month"), from: query.get("from") },
+      });
+      return error ? json({ error: error.message }, 400) : json(data);
+    }
     const { data, error } = await sb.rpc("ai_token_read", {
       p_token_hash: hash,
       p_action: action,
@@ -61,7 +68,9 @@ Deno.serve(async (req) => {
   } else {
     try { body = await req.json(); } catch { return json({ error: "invalid json" }, 400); }
   }
-  const { data, error } = await sb.rpc("ai_token_entry", {
+  const { data, error } = await sb.rpc(
+    ["new_account", "new_category", "edit", "sip_new", "sip_pay"].includes(String(body.type))
+      ? "ai_token_manage" : "ai_token_entry", {
     p_token_hash: hash,
     p: body,
   });
