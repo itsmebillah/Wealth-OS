@@ -499,6 +499,7 @@ function renderSettingsHome(target){
       <div>
         <div class="settings-section-title">Account Session</div>
         <p class="settings-copy">Sign out from this browser. Your Wealth OS data remains saved.</p>
+        ${window.AndroidApp && window.AndroidApp.canUpdate() ? '<button class="btn-secondary btn-sm" style="margin-bottom:10px;" onclick="window.AndroidApp.checkUpdate()">Check for update</button>' : ''}
       </div>
       <button class="btn-secondary settings-logout-btn" onclick="confirmLogout()">
         <i class="fa-solid fa-right-from-bracket"></i> Logout
@@ -559,6 +560,7 @@ function renderSettingsProfile(target){
         <div class="form-group"><label>Token (ekbar-i dekhabe)</label>
           <input class="form-input" id="ai-token-raw" readonly></div>
         <button class="btn-secondary btn-sm" onclick="copyAiTokenUI()">Copy Token</button>
+        <button class="btn-primary btn-sm" onclick="copyForAiUI()">Copy for AI</button>
       </div>
     </div>
   `;
@@ -690,6 +692,50 @@ async function loadAiTokensUI(){
   } catch(error) {
     el.innerHTML = '<div class="settings-copy">AI token unavailable (migration pending).</div>';
   }
+}
+
+function aiInstructionText(token) {
+  const url = window.WEALTH_OS_CONFIG.supabaseUrl + '/functions/v1/ai-entry';
+  return `You can record entries in my Wealth OS finance account.
+
+Endpoint: ${url}
+Headers:
+  x-ai-token: ${token}
+  Content-Type: application/json
+
+FIRST read my account names: GET ${url}?action=accounts
+(also ?action=positions for open shares, ?action=profile)
+
+Add one entry per POST with a JSON body. Every body needs "type" and "date" (YYYY-MM-DD).
+Types and fields:
+- expense, income, deposit, withdrawal, profit, interest, maintenance_fee, adjustment: amount, wallet, note
+- transfer: amount, wallet, to_wallet
+- daan: amount, daan_type (deposit|donation|fee|adjustment), section, wallet
+- loan: amount, loan_type (lent|repayment|borrowed|repaid), person
+- share_buy: symbol, quantity, unitPrice, account, fees, taxes
+- share_sell: symbol, quantity, unitPrice, account, fees, taxes
+- share_dividend: symbol, amount, account
+- share_price: symbol, marketPrice
+
+Example:
+POST ${url}
+{"type":"expense","date":"2027-01-02","amount":250,"wallet":"Cash","note":"Lunch","idempotency_key":"2027-01-02-lunch-250"}
+
+Success: {"ok":true,"id":"...","type":"expense"}. Failure: {"error":"..."}.
+
+Rules:
+- Use wallet/account names exactly as returned. Never invent one.
+- If the amount, date, account, person or type is unclear, ask me. Do not guess.
+- Give each entry a unique idempotency_key and reuse it only when retrying that same entry.
+- Keep this token secret.`;
+}
+async function copyForAiUI() {
+  const token = document.getElementById('ai-token-raw').value;
+  if (!token) return toast('Create a token first.', 'info');
+  try {
+    await navigator.clipboard.writeText(aiInstructionText(token));
+    toast('Instructions copied. Paste them into your AI.', 'success');
+  } catch (error) { toast('Could not copy. Please try again.', 'error'); }
 }
 
 async function createAiTokenUI(){
