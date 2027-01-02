@@ -38,7 +38,7 @@ const FEATURE_NAV_SELECTORS = {
   goals: "[onclick=\"showPage('goals')\"], [onclick=\"openGoalForm()\"], [onclick=\"openGoalForm('')\"]",
   budgets: "[onclick=\"showPage('budget')\"]",
   daan: "[onclick=\"showPage('daan')\"]",
-  loans: "[onclick=\"showPage(\'loans\')\"]",
+  loans: "[onclick=\"showPage('loans')\"]",
   apiEntry: "#api-entry-section",
   reports: "[onclick=\"showPage('reports')\"]",
   recurring: "[onclick=\"showPage('recurring')\"], [onclick=\"openRuleForm()\"]",
@@ -370,7 +370,8 @@ function showPage(name) {
   if (name === 'notifications') loadNotificationsPage();
   if (name === 'documents') loadDocumentsPage();
   if (name === 'reports') loadReportsPage();
-  if (name === 'settings') renderSettingsPage();
+  if (name === 'settings') { renderSettingsPage(); loadApiKeys(); }
+  syncAppMenu(name);
 }
 
 function renderFeatureToggles(){
@@ -1406,7 +1407,7 @@ function renderDashboard(d) {
     : '<span style="color:#CBD5E1">Not enough snapshot history</span>';
   document.getElementById('hero-best').textContent = d.bestAsset ? d.bestAsset.name : 'Not enough assets';
   document.getElementById('hero-worst').textContent = d.worstAsset ? d.worstAsset.name : 'Not enough assets';
-  document.getElementById('hero-cash').textContent  = '৳ ' + fmt(kpi.totalCash);
+  loadPaceCard();
 
   // ── KPI CARDS ──
   syncWalletCacheFromDashboard(d.wallets);
@@ -1422,7 +1423,7 @@ function renderDashboard(d) {
   ];
   const grid = document.getElementById('kpi-grid');
   grid.innerHTML = kpis.map(k => `
-    <div class="kpi-card ${k.breakdown ? 'kpi-card-clickable' : ''}" ${k.breakdown ? `onclick="openKpiBreakdown('${k.breakdown}')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openKpiBreakdown('${k.breakdown}');}" title="Open ${k.label} breakdown"` : ''}>
+    <div style="--kc:${k.color}" class="kpi-card kpi-color ${k.breakdown ? 'kpi-card-clickable' : ''}" ${k.breakdown ? `onclick="openKpiBreakdown('${k.breakdown}')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openKpiBreakdown('${k.breakdown}');}" title="Open ${k.label} breakdown"` : ''}>
       <div class="kpi-icon" style="background:${k.color}22; color:${k.color};">${k.icon}</div>
       <div class="kpi-label">${k.label}</div>
       <div class="kpi-value">${k.raw ? k.val : '৳ ' + fmt(k.val)}</div>
@@ -2171,30 +2172,6 @@ async function renderFirstTimeSetup(d) {
         </div>
       </div>
     </div>`;
-}
-
-/* ════ INIT ════ */
-async function initAuthSession(){
-  updateTopbarDate();
-  checkMobile();
-  showLoggedOutState();
-
-  try {
-    window.wealthSupabase.onAuthStateChange((event, session) => {
-      if(!session){
-        sessionStorage.clear();
-        _dashData = null;
-        showLoggedOutState();
-      }
-    });
-
-    const session = await window.wealthSupabase.getSession();
-    if(!session) return;
-    const profile = await window.wealthSupabase.getCurrentProfile(true);
-    if(profile) bootApp(profile);
-  } catch(error) {
-    showErr('err-auth', error && error.message ? error.message : 'Supabase configuration is incomplete');
-  }
 }
 
 /* ════ ASSETS PAGE ════ */
@@ -3304,6 +3281,7 @@ function openDaanForm() {
   document.getElementById('daan-amount').value = '';
   document.getElementById('daan-section').value = '';
   document.getElementById('daan-note').value = '';
+  fillCashWallet('daan-wallet', 'city');
   openModal('modal-add-daan');
 }
 
@@ -3313,7 +3291,8 @@ async function saveDaanEntry() {
     type: document.getElementById('daan-type').value,
     amount: Number(document.getElementById('daan-amount').value),
     section: document.getElementById('daan-section').value.trim(),
-    note: document.getElementById('daan-note').value.trim()
+    note: document.getElementById('daan-note').value.trim(),
+    walletId: document.getElementById('daan-wallet').value
   };
   if (!payload.date) return toast('Date required', 'error');
   if (!(payload.amount > 0)) return toast('Enter a valid amount', 'error');
@@ -3335,15 +3314,13 @@ async function loadLoansPage() {
   const summaryEl = document.getElementById('loans-summary');
   const balancesEl = document.getElementById('loans-balances');
   const contentEl = document.getElementById('loans-content');
-  const keysEl = document.getElementById('api-keys-content');
   if (!summaryEl || !balancesEl || !contentEl) return;
   const L = daanLoanLabels();
   contentEl.innerHTML = `<div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Loading ${escapeHTML(L.loan)}...</div>`;
   try {
     const svc = daanLoanServiceOrThrow();
-    const [summary, balances, entries, keys] = await Promise.all([
-      svc.summary(), svc.loanBalances(), svc.listLoans(100),
-      svc.listApiKeys().catch(() => [])
+    const [summary, balances, entries] = await Promise.all([
+      svc.summary(), svc.loanBalances(), svc.listLoans(100)
     ]);
     const s = summary || {};
     summaryEl.innerHTML = `
@@ -3374,12 +3351,10 @@ async function loadLoansPage() {
       : emptyStateHTML('fa-handshake', 'No loan entries yet',
           'Record money you lent or borrowed, person by person.',
           '<button class="btn-primary btn-sm" onclick="openLoanForm()"><i class="fa-solid fa-plus"></i> Add Loan Entry</button>');
-    if (keysEl) renderApiKeys(keys || []);
   } catch (error) {
     summaryEl.innerHTML = ''; balancesEl.innerHTML = '';
     contentEl.innerHTML = emptyStateHTML('fa-triangle-exclamation', 'Unable to load loans',
       error && error.message ? error.message : 'Please try again. If this is new, apply the daan/loan migration first.');
-    if (keysEl) keysEl.innerHTML = '';
   }
 }
 
@@ -3389,6 +3364,7 @@ function openLoanForm() {
   document.getElementById('loan-type').value = 'lent';
   document.getElementById('loan-amount').value = '';
   document.getElementById('loan-note').value = '';
+  fillCashWallet('loan-wallet', '');
   openModal('modal-add-loan');
 }
 
@@ -3398,7 +3374,8 @@ async function saveLoanEntry() {
     date: document.getElementById('loan-date').value,
     type: document.getElementById('loan-type').value,
     amount: Number(document.getElementById('loan-amount').value),
-    note: document.getElementById('loan-note').value.trim()
+    note: document.getElementById('loan-note').value.trim(),
+    walletId: document.getElementById('loan-wallet').value
   };
   if (!payload.person) return toast('Person name required', 'error');
   if (!payload.date) return toast('Date required', 'error');
@@ -4182,11 +4159,14 @@ let _dashSeq = 0;
 async function loadDashboard() {
   const seq = ++_dashSeq;
   try {
-    const results = await Promise.all([window.wealthData.getDashboardData(),window.wealthPortfolio.getDashboardDrilldowns().catch(e => { console.warn('dashboard drilldown failed', e); return null; })]);
+    const results = await Promise.all([window.wealthData.getDashboardData(),window.wealthPortfolio.getDashboardDrilldowns().catch(e => { console.warn('dashboard drilldown failed', e); return null; }),
+      window.wealthDaanLoanService.summary().catch(e => { console.warn('loan summary failed', e); return null; })]);
     const data = results[0];
     if (seq !== _dashSeq) return;
     if (data.error) { toast('Dashboard error: ' + data.error, 'error'); return; }
     data.dashboardDrilldown = results[1];
+    // Lent money leaves cash but is still yours: count receivable minus payable.
+    if (results[2]) data.kpi.netWorth = Number(data.kpi.netWorth || 0) + Number(results[2].loan_net || 0);
     _dashData = data;
     renderDashboard(data);
     await loadFinancialProductsInsights('dashboard');
@@ -4501,7 +4481,7 @@ function renderContractCard(contract) {
         </div>
         <span class="contract-status ${escapeHTML(contract.status)}">${escapeHTML(contractStatusLabel(contract.status))}</span>
       </div>
-      ${contract.dataQualityStatus !== 'complete' ? '<div class="contract-form-note">Legacy contract linked safely. Contractual terms need review before editing.</div>' : ''}
+      ${contract.dataQualityStatus !== 'complete' ? '<div class="contract-form-note">Imported contract. Contractual terms need review before editing.</div>' : ''}
       <div class="contract-metrics">
         <div class="contract-metric"><div class="contract-metric-label">${primaryLabel}</div><div class="contract-metric-value">${primaryValue == null ? 'Unavailable' : fmtCurrency(primaryValue)}</div></div>
         <div class="contract-metric"><div class="contract-metric-label">${secondaryLabel}</div><div class="contract-metric-value">${secondaryValue}</div></div>
@@ -4638,7 +4618,9 @@ function updateContractProjection() {
 function updateContractMaturityPreview(){updateContractProjection();}
 function updateFdrMaturityAmount(){updateContractProjection();}
 
+function resetExistingFlag(){ document.getElementById('contract-existing').checked = false; }
 async function openContractForm(contractType, contractId) {
+  resetExistingFlag();
   try {
     await loadContractFundingAccounts();
   } catch (error) {
@@ -4647,7 +4629,7 @@ async function openContractForm(contractType, contractId) {
   }
   const contract = contractId ? _contractsData.find(item => item.id === contractId) : null;
   if (contractId && !contract) return toast('Contract not found', 'error');
-  if (contract && contract.dataQualityStatus !== 'complete') return toast('Legacy contract terms require a dedicated remediation workflow', 'info');
+  if (contract && contract.dataQualityStatus !== 'complete') return toast('This imported contract cannot be edited yet', 'info');
   const type = contract ? contract.contractType : contractType;
   const isEdit = !!contract;
   const isDps = type === 'dps';
@@ -4759,7 +4741,7 @@ async function saveContract() {
   try {
     const result = isEdit
       ? await window.wealthContracts.updateContract(validation.value)
-      : await window.wealthContracts.createContract(validation.value);
+      : await window.wealthContracts.createContract(validation.value, { existing: document.getElementById('contract-existing').checked });
     if (!result.success) return toast(result.message || 'Contract could not be saved', 'error');
     closeModal('modal-contract');
     toast(isEdit ? 'Contract updated' : 'Contract created', 'success');
@@ -4839,7 +4821,7 @@ function renderPositionCard(position) {
       <div><div class="contract-card-type">${escapeHTML(position.instrumentType.replaceAll('_',' '))} &middot; ${escapeHTML(position.symbol)}</div><div class="contract-card-title">${escapeHTML(position.name)}</div></div>
       <span class="contract-status ${escapeHTML(position.status)}">${escapeHTML(contractStatusLabel(position.status))}</span>
     </div>
-    ${position.dataQualityStatus !== 'complete' ? '<div class="contract-form-note">Legacy position linked without invented lot history. Review is required before trading.</div>' : ''}
+    ${position.dataQualityStatus !== 'complete' ? '<div class="contract-form-note">Imported position without lot history. Review is required before trading.</div>' : ''}
     <div class="contract-metrics">
       <div class="contract-metric"><div class="contract-metric-label">Quantity</div><div class="contract-metric-value">${position.quantity}</div></div>
       <div class="contract-metric"><div class="contract-metric-label">Average Cost</div><div class="contract-metric-value">${fmtCurrency(position.averageCost)}</div></div>
@@ -5414,7 +5396,10 @@ async function loadGoalsPage() {
 
 async function quickAddToGoal(goalId) {
   const amt = prompt('Add amount to this goal (BDT):');
-  if (!amt || isNaN(amt) || amt<=0) return;
+  if (!amt || isNaN(amt) || Number(amt)<=0) return;
+  const cash = _dashData && _dashData.kpi ? Number(_dashData.kpi.totalCash) : null;
+  const saved = _goalsData.reduce((sum, g) => sum + Number(g.current || 0), 0);
+  if (cash != null && saved + Number(amt) > cash && !confirm('Goal savings will exceed your available cash. Continue?')) return;
   try {
     const r = await window.wealthData.addToGoal(goalId, amt);
     if (r.success) { toast('Goal updated','success'); loadGoalsPage(); }
@@ -5827,37 +5812,101 @@ async function loadAnalytics(days, btn) {
 window.addEventListener('load', async () => {
   updateTopbarDate();
   checkMobile();
-  showLoggedOutState();
+  const auth = document.getElementById('auth-wrapper');
+  auth.style.visibility = 'hidden';
   try {
-    window.wealthSupabase.onAuthStateChange((event, session) => {
-      if(!session){
-        sessionStorage.clear();
-        _dashData = null;
-        showLoggedOutState();
-      }
+    window.wealthSupabase.onAuthStateChange(event => {
+      if (event !== 'SIGNED_OUT') return;
+      sessionStorage.clear();
+      _dashData = null;
+      showLoggedOutState();
     });
     const session = await window.wealthSupabase.getSession();
-    if(!session) return;
-    const profile = await window.wealthSupabase.getCurrentProfile(true);
-    if(profile) bootApp(profile);
+    if (!session) return showLoggedOutState();
+    let profile = null;
+    try { profile = await window.wealthSupabase.getCurrentProfile(true); }
+    catch (error) { console.warn('profile load failed', error); }
+    // A valid session stays signed in even when the profile request fails.
+    bootApp(profile);
+    if (!profile) toast('Profile could not load. Check your connection.', 'error');
   } catch (error) {
-    showErr('err-auth', error && error.message ? error.message : 'Supabase configuration is incomplete');
+    showLoggedOutState();
+    showErr('err-auth', error && error.message ? error.message : 'Could not restore your session');
+  } finally {
+    auth.style.visibility = '';
   }
 });
 
 
 async function verifyResetOtp(){const email=document.getElementById('reset-email').value.trim();const token=document.getElementById('reset-otp').value.trim();const pass=document.getElementById('reset-new-pass').value;await window.wealthSupabase.verifyOtp(email,token,'recovery');await window.wealthSupabase.updatePassword(pass);showSuccess('reset-success','Password changed.');}
-// Pace warning one card
-(function(){function f(){var a=[...document.querySelectorAll('*')].filter(e=>e.children.length===0&&/BEST ASSET|LOWEST PERFORMER/i.test(e.textContent));if(a.length>=2){var c1=a[0].parentElement,c2=a[1].parentElement;if(c1&&c2&&!c1.dataset.p){c1.dataset.p=1;c2.style.display='none';c1.style.gridColumn='1 / -1';c1.style.background='linear-gradient(135deg,#b45309,#f59e0b)';c1.style.color='#fff';c1.innerHTML='<b>Pace warning:</b> budget pace check করুন।<div style="margin-top:10px;display:flex;gap:8px"><button onclick="showPage(\'budget\')" style="flex:1;border:none;border-radius:999px;padding:10px;font-weight:800">View Budget</button><button onclick="showPage(\'transactions\')" style="flex:1;border:none;border-radius:999px;padding:10px;font-weight:800">Today\'s Expense</button></div>';}}}setInterval(f,1500);})();
-// Personal 3 menu
-(function(){function f(){if(document.getElementById('personal-menu'))return;var d=document.createElement('div');d.id='personal-menu';d.style.cssText='position:fixed;left:12px;right:12px;bottom:14px;z-index:9999;display:flex;gap:8px';d.innerHTML='<button onclick="showPage(\'dashboard\')" style="flex:1;border:none;border-radius:999px;padding:14px;background:linear-gradient(135deg,#dbeafe,#99f6e4);color:#0f766e;font-weight:800">Overview</button><button onclick="showPage(\'investments\')" style="flex:1;border:none;border-radius:999px;padding:14px;background:rgba(255,255,255,.9);color:#555;font-weight:700">Investment & Loan</button><button onclick="showPage(\'analytics\')" style="flex:1;border:none;border-radius:999px;padding:14px;background:rgba(255,255,255,.9);color:#555;font-weight:700">Market Analysis</button>';document.body.appendChild(d);}setInterval(f,1500);})();
-// Pace full, cash remove
-(function(){function f(){document.querySelectorAll('*').forEach(e=>{if(e.children.length===0&&/CASH AVAILABLE/i.test(e.textContent))e.parentElement.style.display='none';if(e.children.length===0&&/Pace warning/i.test(e.textContent)){e.parentElement.style.gridColumn='1 / -1';e.parentElement.style.width='100%';}});}setInterval(f,1000);})();
-// Menu mobile only
-(function(){function f(){var m=document.getElementById('personal-menu');if(m)m.style.display=innerWidth<900?'flex':'none';}setInterval(f,500);})();
-// Hero two parts
-(function(){function f(){document.querySelectorAll('*').forEach(e=>{if(e.children.length===0&&/Pace warning/i.test(e.textContent)){var c=e.parentElement;c.style.cssText='grid-column:1/-1;width:100%;background:linear-gradient(135deg,#b45309,#f59e0b);color:#fff;border-radius:20px;padding:16px;margin-top:16px';}});}setInterval(f,800);})();
-// Budget popup
-(function(){document.addEventListener('click',function(e){if(/View Budget|Today's Expense/.test(e.target.textContent)){e.preventDefault();e.stopPropagation();var d=document.createElement('div');d.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:10000;display:flex;align-items:center;justify-content:center';d.innerHTML='<div style="background:#fff;border-radius:20px;padding:20px;width:90%;max-width:420px"><b>'+e.target.textContent+'</b><p>Budget pace check করুন।</p><button onclick="this.closest(\'div\').parentElement.remove()" style="width:100%;padding:12px;border:none;border-radius:999px;background:#f59e0b;font-weight:800">Close</button></div>';document.body.appendChild(d);}},true);})();
-// Hero gradient
-(function(){function f(){document.querySelectorAll('*').forEach(e=>{if(e.children.length===0&&/TOTAL NET WORTH/i.test(e.textContent)){var c=e.parentElement;c.style.background='linear-gradient(135deg,#7c3aed 0%,#4f46e5 50%,#c026d3 100%)';}});}setInterval(f,800);})();
+
+/* ════ PACE, QUICK VIEW, APP MENU ════ */
+let _pace = null;
+
+async function fillCashWallet(id, preferred) {
+  const el = document.getElementById(id);
+  try {
+    const wallets = await window.wealthData.getWallets();
+    el.innerHTML = '<option value="">No account (ledger only)</option>' +
+      wallets.map(w => `<option value="${escapeHTML(w.id)}">${escapeHTML(w.name)}</option>`).join('');
+    const match = preferred && wallets.find(w => String(w.name).toLowerCase().includes(preferred));
+    if (match) el.value = match.id;
+  } catch (error) {
+    toast('Accounts could not load', 'error');
+  }
+}
+
+async function loadApiKeys() {
+  if (!window.wealthDaanLoanService) return;
+  try { renderApiKeys(await window.wealthDaanLoanService.listApiKeys()); }
+  catch (error) { console.warn('api keys', error); }
+}
+
+async function loadPaceCard() {
+  const text = document.getElementById('pace-text');
+  const bar = document.getElementById('pace-fill');
+  if (!text || !bar) return;
+  try {
+    const db = window.wealthSupabase.client;
+    const today = localDateString(new Date());
+    const [budget, spend] = await Promise.all([
+      db.rpc('current_budget_tracking_summary', { p_period_type: 'monthly', p_as_of: today }),
+      db.from('transactions').select('amount,fee,tax,description,transaction_type,contract_id,cash_link')
+        .eq('transaction_date', today).in('transaction_type', ['expense', 'maintenance_fee', 'withdrawal'])
+    ]);
+    if (budget.error) throw budget.error;
+    if (spend.error) throw spend.error;
+    const row = (budget.data || [])[0] || {};
+    const total = Number(row.total_budget_amount || 0);
+    const used = Number(row.total_actual_amount || 0);
+    const items = (spend.data || []).filter(t => !t.contract_id && !t.cash_link);
+    _pace = { total, used, items };
+    const now = new Date();
+    const due = now.getDate() / new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+    const pct = total > 0 ? used / total : 0;
+    text.textContent = total <= 0 ? 'No monthly budget set yet.'
+      : `${Math.round(pct * 100)}% used, ${Math.round(due * 100)}% of the month gone. ${pct > due ? 'Spending is ahead of pace.' : 'You are on pace.'}`;
+    bar.style.width = Math.min(100, pct * 100) + '%';
+  } catch (error) {
+    console.warn('pace', error);
+    text.textContent = 'Budget pace could not load.';
+  }
+}
+
+function openQuickView(kind) {
+  if (!_pace) return toast('Still loading. Try again.', 'info');
+  const rows = kind === 'budget'
+    ? [['Budget', _pace.total], ['Spent', _pace.used], ['Remaining', _pace.total - _pace.used]]
+    : _pace.items.map(t => [t.description || t.transaction_type, Number(t.amount) + Number(t.fee || 0) + Number(t.tax || 0)]);
+  if (kind !== 'budget' && rows.length) rows.push(['Total', rows.reduce((sum, r) => sum + r[1], 0)]);
+  document.getElementById('quick-title').textContent = kind === 'budget' ? 'This month’s budget' : 'Today’s expense';
+  document.getElementById('quick-body').innerHTML = rows.length
+    ? rows.map(r => `<div class="quick-row"><span>${escapeHTML(r[0])}</span><strong>${fmtCurrency(r[1])}</strong></div>`).join('')
+    : '<p>No expense recorded today.</p>';
+  openModal('modal-quick');
+}
+
+function syncAppMenu(page) {
+  const group = { dashboard: 'overview', investments: 'invest', loans: 'invest', contracts: 'invest', analytics: 'market' }[page];
+  document.querySelectorAll('#app-menu button').forEach(b => b.classList.toggle('active', b.dataset.group === group));
+}
