@@ -22,7 +22,10 @@ async function sha256Hex(text: string): Promise<string> {
 
 Deno.serve(async (req) => {
   const auth = req.headers.get("authorization") || "";
+  const query = new URL(req.url).searchParams;
+  // Link mode: chat AIs cannot send headers, so GET may carry ?token=.
   const token = req.headers.get("x-ai-token") ||
+    (req.method === "GET" ? query.get("token") : null) ||
     (auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "");
   if (!token) return json({ error: "x-ai-token required" }, 401);
 
@@ -32,8 +35,13 @@ Deno.serve(async (req) => {
   );
   const hash = await sha256Hex(token);
 
-  if (req.method === "GET") {
-    const action = new URL(req.url).searchParams.get("action") || "profile";
+  // Link previews and prefetches must never create an entry.
+  const preview = /prefetch|preview/i.test(req.headers.get("sec-purpose") || req.headers.get("purpose") || "") ||
+    /WhatsApp|facebookexternalhit|TelegramBot|Slackbot|Twitterbot|Discordbot|SkypeUriPreview/i
+      .test(req.headers.get("user-agent") || "");
+
+  if (req.method === "GET" && !query.has("type")) {
+    const action = query.get("action") || "profile";
     const { data, error } = await sb.rpc("ai_token_read", {
       p_token_hash: hash,
       p_action: action,
@@ -41,10 +49,18 @@ Deno.serve(async (req) => {
     if (error) return json({ error: error.message }, 401);
     return json({ ok: true, action, data });
   }
-  if (req.method !== "POST") return json({ error: "GET or POST only" }, 405);
+  if (req.method !== "POST" && req.method !== "GET") return json({ error: "GET or POST only" }, 405);
 
   let body: Record<string, unknown>;
-  try { body = await req.json(); } catch { return json({ error: "invalid json" }, 400); }
+  if (req.method === "GET") {
+    if (preview) return json({ ok: false, message: "Preview only. Nothing was saved." });
+    body = Object.fromEntries([...query].filter(([key]) => key !== "token"));
+    // Same link = same entry. "ref" tells apart two identical real entries.
+    body.idempotency_key = "link-" + await sha256Hex(
+      JSON.stringify(Object.entries(body).sort()));
+  } else {
+    try { body = await req.json(); } catch { return json({ error: "invalid json" }, 400); }
+  }
   const { data, error } = await sb.rpc("ai_token_entry", {
     p_token_hash: hash,
     p: body,
