@@ -5855,3 +5855,5 @@ async function verifyResetOtp(){const email=document.getElementById('reset-email
 (function(){function f(){document.querySelectorAll('*').forEach(e=>{if(e.children.length===0&&/CASH AVAILABLE/i.test(e.textContent))e.parentElement.style.display='none';if(e.children.length===0&&/Pace warning/i.test(e.textContent)){e.parentElement.style.gridColumn='1 / -1';e.parentElement.style.width='100%';}});}setInterval(f,1000);})();
 // Menu mobile only
 (function(){function f(){var m=document.getElementById('personal-menu');if(m)m.style.display=innerWidth<900?'flex':'none';}setInterval(f,500);})();
+// Hero two parts
+(function(){function f(){document.querySelectorAll('*').forEach(e=>{if(e.children.length===0&&/Pace warning/i.test(e.textContent)){var c=e.parentElement;c.style.cssText='grid-column:1/-1;width:100%;background:linear-gradient(135deg,#b45309,#f59e0b);color:#fff;border-radius:20px;padding:16px;margin-top:16px';}});}setInterval(f,800);})();
