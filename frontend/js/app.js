@@ -4909,15 +4909,15 @@ function renderShareAnalysisBody() {
   const worst=[...a.holdings].sort((x,y)=>(x.roi||999)-(y.roi||999))[0];
   const aiLine=a.holdings.length?`AI: ${a.unrealizedProfit>=0?'Portfolio লাভে আছে':'Portfolio ক্ষতিতে আছে'}, সেরা ${best.symbol}, দুর্বল ${worst.symbol}. Equity ${a.equityPercent.toFixed(1)}%, target ${a.targetEquityPercent}%.`:'AI: এখনো কোনো share নেই।';
   target.innerHTML = `
-    <div class="investment-summary">
+    <div class="investment-summary" style="background:linear-gradient(135deg,#0f2a5c,#7c3aed);color:#fff;border-radius:16px;padding:16px">
       <div><span>Profile</span><strong>${escapeHTML(a.profile.label)}</strong></div>
       <div><span>Equity Share / Target</span><strong>${a.equityPercent.toFixed(1)}% / ${a.targetEquityPercent}%</strong></div>
       <div><span>Unrealized Profit</span><strong>${fmtCurrency(a.unrealizedProfit)}</strong></div>
       <div><span>Total Value</span><strong>${fmtCurrency(totalValue)}</strong></div>
       <div><span>Winners / Losers</span><strong>${a.winners} / ${a.losers}</strong></div>
     </div>
-    ${rows ? `<div class="investment-summary" style="margin-top:12px">${rows}</div>` : ''}
-    <div class="contract-foundation-note" style="margin-top:12px">${escapeHTML(aiLine)}</div>
+    ${rows ? `<div class="investment-summary" style="margin-top:12px;background:linear-gradient(135deg,#064e3b,#0ea5e9);color:#fff;border-radius:16px;padding:16px">${rows}</div>` : ''}
+    <div style="margin-top:12px;background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff;border-radius:16px;padding:16px;font-weight:700">${escapeHTML(aiLine)}</div>
     ${a.notes.map(note => `<div class="contract-foundation-note" style="margin-top:12px">${escapeHTML(note)}</div>`).join('')}
     <div class="contract-foundation-note" style="margin-top:12px" id="central-price-status">Central server prices: checking…</div>`;
   window.wealthShareAnalysis.centralStatus().then(status => {
