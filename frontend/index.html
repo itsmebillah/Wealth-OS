@@ -177,6 +177,11 @@
     </div>
   </nav>
 
+  <nav id="app-menu" aria-label="App menu">
+  <button type="button" data-group="overview" onclick="showPage('dashboard')">Overview</button>
+  <button type="button" data-group="invest" onclick="showPage('investments')">Investment &amp; Loan</button>
+  <button type="button" data-group="market" onclick="showPage('investments');document.getElementById('share-analysis-panel').scrollIntoView()">Market Analysis</button>
+</nav>
   <div id="main-area">
     <div id="topbar">
       <button class="topbar-btn" id="mob-menu-btn" onclick="toggleMobileMenu()" style="display:none;">
@@ -213,18 +218,17 @@
       <span id="hero-growth-val">&mdash;</span> this month
     </div>
   </div>
-  <div class="hero-right">
-    <div class="hero-stat-card">
-      <span class="hsc-label">Best Asset</span>
-      <span class="hsc-val" id="hero-best">&mdash;</span>
-    </div>
-    <div class="hero-stat-card">
-      <span class="hsc-label">Lowest Performer</span>
-      <span class="hsc-val danger" id="hero-worst">&mdash;</span>
-    </div>
-    <div class="hero-stat-card">
-      <span class="hsc-label">Cash Available</span>
-      <span class="hsc-val success" id="hero-cash">&mdash;</span>
+  <div class="hero-perf">
+    <span>Best Asset <strong id="hero-best">&mdash;</strong></span>
+    <span>Lowest Performer <strong id="hero-worst">&mdash;</strong></span>
+  </div>
+  <div class="pace-card">
+    <strong>Budget pace</strong>
+    <p id="pace-text">Loading…</p>
+    <div class="pace-bar"><div id="pace-fill"></div></div>
+    <div class="pace-actions">
+      <button type="button" onclick="openQuickView('budget')">View Budget</button>
+      <button type="button" onclick="openQuickView('today')">Today’s Expense</button>
     </div>
   </div>
 </div>
@@ -328,6 +332,7 @@
 <div class="page" id="page-investments">
   <div class="page-header-row">
     <h2 class="page-title">Investment Positions</h2>
+    <button class="btn-secondary btn-sm" onclick="showPage('loans')">Loans</button>
     <div class="page-actions">
       <button class="btn-secondary btn-sm" id="central-price-btn" onclick="applyCentralPrices()"><i class="fa-solid fa-rotate"></i> Central Server Update</button>
       <button class="btn-primary btn-sm" onclick="openInvestmentBuy()"><i class="fa-solid fa-plus"></i> Buy Investment</button>
@@ -501,13 +506,7 @@
   <div id="loans-summary"></div>
   <div id="loans-balances"></div>
   <div id="loans-content"></div>
-  <section class="budget-section" id="api-entry-section" style="margin-top:22px;">
-    <div class="page-header-row">
-      <div class="budget-section-title" style="margin:0;">API Entry Keys</div>
-      <button class="btn-primary btn-sm" onclick="openApiKeyForm()"><i class="fa-solid fa-key"></i> Create Key</button>
-    </div>
-    <div id="api-keys-content"></div>
-  </section>
+
 </div>
 
 <div class="page" id="page-reports">
@@ -567,6 +566,13 @@
   <div class="settings-wrap">
     <div id="settings-content"></div>
   </div>
+  <section class="budget-section" id="api-entry-section" style="margin-top:22px;">
+    <div class="page-header-row">
+      <div class="budget-section-title" style="margin:0;">API Entry Keys</div>
+      <button class="btn-primary btn-sm" onclick="openApiKeyForm()"><i class="fa-solid fa-key"></i> Create Key</button>
+    </div>
+    <div id="api-keys-content"></div>
+  </section>
 </div>
     </div>
   </div>
@@ -955,6 +961,7 @@
       <div id="contract-live-summary" class="investment-summary"></div>
       <div><h4>Monthly Projection Schedule</h4><div id="contract-live-schedule" class="banking-schedule-list"></div></div>
       <details id="contract-advanced-settings"><summary><strong>Advanced Settings</strong></summary><div class="form-grid" style="margin-top:16px;"><div class="form-group"><label>Branch</label><input class="form-input" id="contract-branch" maxlength="160"></div><div class="form-group"><label>Account / Certificate Number</label><input class="form-input" id="contract-account-number" maxlength="120"></div><div class="form-group"><label>Current Deposited Amount (BDT)</label><input class="form-input" type="number" id="contract-current-deposited" min="0" step="0.01" value="0"></div><div class="form-group"><label>Deposit Day</label><input class="form-input" type="number" id="contract-deposit-day" min="1" max="31" value="1"></div><div class="form-group"><label>Deposit Mode</label><select class="form-input" id="contract-deposit-mode"><option value="manual">Manual</option><option value="automatic">Automatic</option></select></div><div class="form-group"><label>Grace Period (Days)</label><input class="form-input" id="contract-grace-days" type="number" min="0" value="0"></div><div class="form-group"><label>Tax Rate (%)</label><input class="form-input" id="contract-tax-rate" type="number" min="0" step="0.01" value="0"></div><div class="form-group"><label>Excise Duty</label><input class="form-input" id="contract-excise-duty" type="number" min="0" step="0.01" value="0"></div><div class="form-group"><label>Processing Fee</label><input class="form-input" id="contract-processing-fee" type="number" min="0" step="0.01" value="0"></div><div class="form-group"><label>Interest Type</label><select class="form-input" id="contract-interest-type"><option value="compound">Compound</option><option value="simple">Simple</option></select></div><div class="form-group"><label>Compounding</label><select class="form-input" id="contract-compounding"><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option><option value="yearly">Yearly</option></select></div></div><div class="form-group"><label>Notes</label><textarea class="form-input" id="contract-notes" maxlength="2000"></textarea></div></details>
+      <label><input type="checkbox" id="contract-existing"> Already opened earlier (do not deduct cash now)</label>
       <div class="contract-form-note" id="contract-form-note"></div>
     </div>
     <div class="modal-footer">
@@ -1371,7 +1378,8 @@
           <label>Section</label>
           <input class="form-input" id="daan-section" placeholder="e.g. Zakat">
         </div>
-        <div class="form-group">
+        <div class="form-group"><label>Cash account</label><select class="form-input" id="daan-wallet"></select></div>
+      <div class="form-group">
           <label>Note</label>
           <input class="form-input" id="daan-note" placeholder="Optional note">
         </div>
@@ -1413,7 +1421,8 @@
           <label>Amount (BDT)</label>
           <input class="form-input" type="number" min="0" step="any" id="loan-amount" placeholder="0">
         </div>
-        <div class="form-group">
+        <div class="form-group"><label>Cash account</label><select class="form-input" id="loan-wallet"></select></div>
+      <div class="form-group">
           <label>Note</label>
           <input class="form-input" id="loan-note" placeholder="Optional note">
         </div>
@@ -1742,7 +1751,7 @@
         <select class="form-input" id="doc-entity-id"></select>
       </div>
       <div class="form-group" style="display:none;">
-        <label>Legacy Asset Link</label>
+        <label>Linked Asset</label>
         <select class="form-input" id="doc-asset"><option value="">&mdash; None &mdash;</option></select>
       </div>
       <div class="form-group">
@@ -1775,6 +1784,10 @@
   </div>
 </div>
 
+<div class="modal-overlay" id="modal-quick"><div class="modal">
+  <div class="modal-header"><h3 id="quick-title"></h3><button class="modal-close" onclick="closeModal('modal-quick')">&times;</button></div>
+  <div class="modal-body" id="quick-body"></div>
+</div></div>
 <script src="js/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="js/asset-ranking.js"></script>
