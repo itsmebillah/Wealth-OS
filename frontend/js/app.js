@@ -4903,15 +4903,21 @@ function renderShareAnalysisBody() {
   if (!target || !window.wealthShareAnalysis) return;
   const a = window.wealthShareAnalysis.analyze(
     _positionsData, _analysisProfileKey, _analysisTargetEquity);
-  const rows = a.holdings.map(h => `<div><span>${escapeHTML(h.symbol)} · ${h.allocation.toFixed(1)}%</span><strong>${fmtCurrency(h.value)} (${h.roi == null ? 'N/A' : formatROI(h.roi)})</strong></div>`).join('');
+  const rows = a.holdings.map(h => `<div><span>${escapeHTML(h.symbol)} · ${h.allocation.toFixed(1)}%</span><strong style="color:${(h.profit||0)>=0?'#22c55e':'#ef4444'}">${fmtCurrency(h.value)} (${h.roi == null ? 'N/A' : formatROI(h.roi)})</strong></div>`).join('');
+  const totalValue=a.holdings.reduce((x,h)=>x+(h.value||0),0);
+  const best=[...a.holdings].sort((x,y)=>(y.roi||-999)-(x.roi||-999))[0];
+  const worst=[...a.holdings].sort((x,y)=>(x.roi||999)-(y.roi||999))[0];
+  const aiLine=a.holdings.length?`AI: ${a.unrealizedProfit>=0?'Portfolio লাভে আছে':'Portfolio ক্ষতিতে আছে'}, সেরা ${best.symbol}, দুর্বল ${worst.symbol}. Equity ${a.equityPercent.toFixed(1)}%, target ${a.targetEquityPercent}%.`:'AI: এখনো কোনো share নেই।';
   target.innerHTML = `
     <div class="investment-summary">
       <div><span>Profile</span><strong>${escapeHTML(a.profile.label)}</strong></div>
       <div><span>Equity Share / Target</span><strong>${a.equityPercent.toFixed(1)}% / ${a.targetEquityPercent}%</strong></div>
       <div><span>Unrealized Profit</span><strong>${fmtCurrency(a.unrealizedProfit)}</strong></div>
+      <div><span>Total Value</span><strong>${fmtCurrency(totalValue)}</strong></div>
       <div><span>Winners / Losers</span><strong>${a.winners} / ${a.losers}</strong></div>
     </div>
     ${rows ? `<div class="investment-summary" style="margin-top:12px">${rows}</div>` : ''}
+    <div class="contract-foundation-note" style="margin-top:12px">${escapeHTML(aiLine)}</div>
     ${a.notes.map(note => `<div class="contract-foundation-note" style="margin-top:12px">${escapeHTML(note)}</div>`).join('')}
     <div class="contract-foundation-note" style="margin-top:12px" id="central-price-status">Central server prices: checking…</div>`;
   window.wealthShareAnalysis.centralStatus().then(status => {
