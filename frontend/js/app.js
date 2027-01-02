@@ -632,7 +632,7 @@ function renderSettingsFeatures(target){
       </div>
       <button class="btn-primary btn-sm" onclick="addCustomCategoryUI()"><i class="fa-solid fa-plus"></i> Add Category</button>
       <div class="settings-copy" style="margin-top:12px;">Accounts nijer moto: Accounts page theke nijer account/wallet banano jay.</div>
-      <button onclick="localStorage.setItem('setupDismissed',1);this.closest('.setup-panel').remove()" style="background:none;border:none;color:#888">×</button><button class="btn-secondary btn-sm" onclick="showPage('wallets')">Open Accounts</button>
+      <button onclick="dismissSetup(this)" style="background:none;border:none;color:#888">×</button><button class="btn-secondary btn-sm" onclick="showPage('wallets')">Open Accounts</button>
     </div>
   `;
   renderFeatureToggles();
@@ -2066,14 +2066,22 @@ function renderWalletDetail(detail) {
     </div>`;
 }
 
-function renderFirstTimeSetup(d) {
+async function dismissSetup(btn) {
+  btn.closest('.setup-panel').remove();
+  const r = await window.wealthSupabase.client.auth.updateUser({ data: { setup_dismissed: true } });
+  if (r.error) toast('Could not save that. The panel may show again.', 'error');
+}
+
+async function renderFirstTimeSetup(d) {
   const el = document.getElementById('first-time-setup');
   if (!el) return;
   const hasWallet = d.wallets && d.wallets.length > 0;
   const hasAsset = d.topAssets && d.topAssets.length > 0;
   const hasGoal = d.goalsProgress && d.goalsProgress.length > 0;
   const hasTxn = d.recentTxn && d.recentTxn.length > 0;
-  if (localStorage.getItem('setupDismissed')||(hasWallet && hasAsset && hasTxn)) {
+  const auth = await window.wealthSupabase.client.auth.getSession();
+  const meta = auth.data.session ? auth.data.session.user.user_metadata || {} : {};
+  if (meta.setup_dismissed||(hasWallet && hasAsset && hasTxn)) {
     el.innerHTML = '';
     return;
   }
@@ -2085,7 +2093,7 @@ function renderFirstTimeSetup(d) {
           <div class="setup-panel-title">Finish setting up Wealth OS</div>
           <div class="setup-panel-copy">Start with a financial account, then add assets, transactions, and goals as your records grow.</div>
         </div>
-        <button onclick="localStorage.setItem('setupDismissed',1);this.closest('.setup-panel').remove()" style="background:none;border:none;color:#888">×</button><button class="btn-secondary btn-sm" onclick="showPage('wallets')"><i class="fa-solid fa-building-columns"></i> Accounts</button>
+        <button onclick="dismissSetup(this)" style="background:none;border:none;color:#888">×</button><button class="btn-secondary btn-sm" onclick="showPage('wallets')"><i class="fa-solid fa-building-columns"></i> Accounts</button>
       </div>
       <div class="setup-steps">
         <div class="setup-step ${hasWallet ? 'done' : ''}">
@@ -2920,7 +2928,7 @@ async function loadBudgetPage() {
   }
 }
 
-function renderBudgetPage() {
+async function renderBudgetPage() {
   const summaryEl = document.getElementById('budget-summary');
   const contentEl = document.getElementById('budget-content');
   if (!_budgetTracking.length) {
@@ -2962,7 +2970,11 @@ function renderBudgetPage() {
     ['asset_type', 'Asset Type Budgets'],
     ['wallet', 'Wallet Budgets']
   ];
-  contentEl.innerHTML = groups.map(([scope, title]) => {
+  const periodIds = [...new Set(_budgetTracking.map(row => row.budgetPeriodId).filter(Boolean))];
+  const periods = periodIds.length ? await window.wealthSupabase.client.from('budget_periods').select('name').in('id', periodIds) : { data: [] };
+  const names = (periods.data || []).map(p => p.name).filter(Boolean);
+  const heading = names.length ? `<div class="panel-title" style="margin-bottom:12px;">${names.map(escapeHTML).join(', ')}</div>` : '';
+  contentEl.innerHTML = heading + groups.map(([scope, title]) => {
     const rows = _budgetTracking.filter(row => row.scopeType === scope);
     if (!rows.length) return '';
     return `
