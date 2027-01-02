@@ -6,6 +6,7 @@
   var runtimeSupabaseAnonKey = typeof window.WEALTH_OS_SUPABASE_ANON_KEY === "string" ? window.WEALTH_OS_SUPABASE_ANON_KEY : "";
 
   window.WEALTH_OS_CONFIG = {
+    googleClientId: globalConfig.googleClientId || "",
     supabaseUrl: typeof globalConfig.supabaseUrl === "string" && globalConfig.supabaseUrl
       ? globalConfig.supabaseUrl
       : (runtimeSupabaseUrl || defaultSupabaseUrl),
