@@ -2431,6 +2431,7 @@
     client: client,
     signIn: signIn,
     signUp: signUp,
+    resendSignupOtp: async function(email){var r=await ensureClient().auth.resend({type:'signup',email:email}); if(r.error) throw r.error;},
     sendPasswordResetEmail: sendPasswordResetEmail,
     updatePassword: updatePassword, verifyOtp: async function(email,token,type){var r=await ensureClient().auth.verifyOtp({email:email,token:token,type:type}); if(r.error) throw r.error; return r.data;},
     updateProfile: updateProfile,
