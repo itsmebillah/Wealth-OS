@@ -2299,3 +2299,11 @@ html,body{height:100%;font-family:'Inter',sans-serif;background:var(--bg);color:
 /* Quick Add only inside the signed-in app */
 body:not(:has(#app-wrapper.show)) #fab,
 body:not(:has(#app-wrapper.show)) #fab-menu{display:none!important;}
+
+/* Upcoming Product Events on phones */
+@media (max-width:600px){
+  .upcoming-product-events-card .panel-header{flex-direction:column;align-items:stretch;}
+  .upcoming-product-events-card .panel-header > span{align-self:flex-start;}
+  .upcoming-product-events-card .product-timeline-row > div,
+  .upcoming-product-events-card .product-timeline-row b{min-width:0;overflow-wrap:anywhere;}
+}
