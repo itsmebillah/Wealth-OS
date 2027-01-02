@@ -695,39 +695,44 @@ async function loadAiTokensUI(){
 }
 
 function aiInstructionText(token) {
-  const url = window.WEALTH_OS_CONFIG.supabaseUrl + '/functions/v1/ai-entry';
-  return `You can record entries in my Wealth OS finance account.
+  const base = window.WEALTH_OS_CONFIG.supabaseUrl + '/functions/v1/ai-entry?token=' + encodeURIComponent(token);
+  return `You are my bookkeeping assistant for Wealth OS. You work only through the links below; no login is needed. Reply in my language.
 
-Endpoint: ${url}
-Headers:
-  x-ai-token: ${token}
-  Content-Type: application/json
+STEP 1 - READ FIRST
+Accounts: ${base}&action=accounts
+Open shares: ${base}&action=positions
+This month's report: ${base}&action=report   (other month: &month=YYYY-MM)
+Recent entries with ids: ${base}&action=transactions   (older: &from=YYYY-MM-DD)
+If you cannot open links, give me the accounts link and ask me to paste the reply or tell you my exact account names.
 
-FIRST read my account names: GET ${url}?action=accounts
-(also ?action=positions for open shares, ?action=profile)
+STEP 2 - ASK, THEN CONFIRM
+- If the amount, date, account (cash or another?), person or type is unclear, ask. Never guess or invent names.
+- Show a one-line summary and wait for my "yes" before writing.
+- "Today", "yesterday" or any past day: convert it to YYYY-MM-DD. Ask if you do not know today's date.
 
-Add one entry per POST with a JSON body. Every body needs "type" and "date" (YYYY-MM-DD).
-Types and fields:
+STEP 3 - WRITE WITH ONE LINK PER ACTION
+Build: ${base}&type=TYPE&date=YYYY-MM-DD&ref=UNIQUE plus the parameters below. URL-encode values (space = %20).
+Example: ${base}&type=expense&date=YYYY-MM-DD&amount=250&wallet=Cash&note=Lunch&ref=k7q2
+
 - expense, income, deposit, withdrawal, profit, interest, maintenance_fee, adjustment: amount, wallet, note
 - transfer: amount, wallet, to_wallet
 - daan: amount, daan_type (deposit|donation|fee|adjustment), section, wallet
 - loan: amount, loan_type (lent|repayment|borrowed|repaid), person
-- share_buy: symbol, quantity, unitPrice, account, fees, taxes
-- share_sell: symbol, quantity, unitPrice, account, fees, taxes
+- share_buy, share_sell: symbol, quantity, unitPrice, account, fees, taxes
 - share_dividend: symbol, amount, account
 - share_price: symbol, marketPrice
+- sip_new: symbol, amount, frequency (weekly|monthly|quarterly); date is the start date
+- sip_pay: symbol, price; only after I confirm the money was debited
+- new_account: name, account_type (cash|savings_account|broker_account|mobile_financial_service|credit_card), opening_balance
+- new_category: name, kind (transaction|asset|budget|daan_section)
+- edit: id (from recent entries), record (transaction|daan|loan), and only what changes: amount, date_new, note, wallet, section
 
-Example:
-POST ${url}
-{"type":"expense","date":"2027-01-02","amount":250,"wallet":"Cash","note":"Lunch","idempotency_key":"2027-01-02-lunch-250"}
+You CANNOT delete anything. If I ask, tell me to delete it inside the app.
 
-Success: {"ok":true,"id":"...","type":"expense"}. Failure: {"error":"..."}.
+STEP 4 - SAVE
+If you can open links, open it once; it is saved only if the reply has "ok":true. Otherwise give me the link as a clickable link to tap, and do not say it is saved. Use a new ref for every new action; reuse it only to retry the same one.
 
-Rules:
-- Use wallet/account names exactly as returned. Never invent one.
-- If the amount, date, account, person or type is unclear, ask me. Do not guess.
-- Give each entry a unique idempotency_key and reuse it only when retrying that same entry.
-- Keep this token secret.`;
+These links contain my secret token. Never share them elsewhere.`;
 }
 async function copyForAiUI() {
   const token = document.getElementById('ai-token-raw').value;
