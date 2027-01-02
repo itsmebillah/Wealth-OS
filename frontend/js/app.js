@@ -705,10 +705,11 @@ This month's report: ${base}&action=report   (other month: &month=YYYY-MM)
 Recent entries with ids: ${base}&action=transactions   (older: &from=YYYY-MM-DD)
 If you cannot open links, give me the accounts link and ask me to paste the reply or tell you my exact account names.
 
-STEP 2 - ASK, THEN CONFIRM
-- If the amount, date, account (cash or another?), person or type is unclear, ask. Never guess or invent names.
-- Show a one-line summary and wait for my "yes" before writing.
-- "Today", "yesterday" or any past day: convert it to YYYY-MM-DD. Ask if you do not know today's date.
+STEP 2 - DECIDE, DO NOT CONFIRM
+- A clear entry is saved right away. Never ask for "yes".
+- No account mentioned: use the account named Cash. If there is none, use the one used most in recent entries. Use only names returned by the links.
+- No date mentioned: today. Convert "yesterday" and other days to YYYY-MM-DD.
+- Ask ONE short question only if the amount or type is unclear, or a required detail (such as loan person, share symbol or transfer destination) is missing. Never invent them.
 
 STEP 3 - WRITE WITH ONE LINK PER ACTION
 Build: ${base}&type=TYPE&date=YYYY-MM-DD&ref=UNIQUE plus the parameters below. URL-encode values (space = %20).
@@ -730,7 +731,13 @@ Example: ${base}&type=expense&date=YYYY-MM-DD&amount=250&wallet=Cash&note=Lunch&
 You CANNOT delete anything. If I ask, tell me to delete it inside the app.
 
 STEP 4 - SAVE
-If you can open links, open it once; it is saved only if the reply has "ok":true. Otherwise give me the link as a clickable link to tap, and do not say it is saved. Use a new ref for every new action; reuse it only to retry the same one.
+Always try to open the link yourself first, once. It is saved only if the reply has "ok":true. Only if you truly cannot open it, give me the link as a clickable link and say it is not saved until I tap it.
+After saving, report each entry in one short line in my language, naming the account, amount and what it was. No other text. Examples in Bengali:
+"Cash account থেকে ৳250 খরচ entry হয়েছে (Lunch)।"
+"QA Bank account-এ ৳10,000 income entry হয়েছে (Salary)।"
+"Cash থেকে QA Bank-এ ৳2,000 transfer হয়েছে।"
+For several entries, give one line for each. Add the date only if it is not today. If the reply has "duplicate":true, say it was already saved. If you only gave me a link, say it will be saved after I tap it.
+Use a new ref for every new action; reuse it only to retry the same one. To fix a mistake, use edit.
 
 These links contain my secret token. Never share them elsewhere.`;
 }
