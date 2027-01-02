@@ -29,7 +29,10 @@
   window.loadDaanPage = async function () {
     await daan();
     const [rule, due] = await Promise.all([db().from('daan_rules').select('*').maybeSingle(), db().rpc('daan_due')]);
-    if (rule.error || due.error) return toast('Could not load daan rules.', 'error');
+    if (rule.error || due.error) {
+      console.warn('daan rules', rule.error || due.error);
+      toast('Daan due could not be loaded.', 'error');
+    }
     const r = rule.data || { income_percent: 0, daily_amount: 0, start_date: new Date().toLocaleDateString('en-CA') };
     const d = (due.data || [])[0] || {};
     const el = panel('daan-rules', 'page-daan', `

@@ -12,7 +12,13 @@ function openModal(id){
   if(typeof fabOpen !== 'undefined' && fabOpen) toggleFab();
 }
 
-function closeModal(id){document.getElementById(id).classList.remove('open');}
+function closeModal(id){
+  document.getElementById(id).classList.remove('open');
+  if (document.getElementById('page-dashboard')?.classList.contains('active') && typeof loadDashboard === 'function') {
+    _dashData = null;
+    loadDashboard();
+  }
+}
 
 function toast(msg,type='info',dur=3000){
   const t=document.createElement('div');

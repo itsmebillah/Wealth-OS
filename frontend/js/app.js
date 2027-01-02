@@ -4178,10 +4178,13 @@ async function doLogout(){
   setTimeout(() => { window.location.href = 'index.html'; }, 100);
 }
 
+let _dashSeq = 0;
 async function loadDashboard() {
+  const seq = ++_dashSeq;
   try {
     const results = await Promise.all([window.wealthData.getDashboardData(),window.wealthPortfolio.getDashboardDrilldowns().catch(e => { console.warn('dashboard drilldown failed', e); return null; })]);
     const data = results[0];
+    if (seq !== _dashSeq) return;
     if (data.error) { toast('Dashboard error: ' + data.error, 'error'); return; }
     data.dashboardDrilldown = results[1];
     _dashData = data;
@@ -5746,6 +5749,12 @@ async function loadMonthlyReport() {
   const month = document.getElementById('report-month').value;
   const year = document.getElementById('report-year').value;
   const target = document.getElementById('report-content');
+  if (new Date(Number(year), Number(month || 1) - 1, 1) > new Date()) {
+    target.innerHTML = emptyStateHTML('fa-calendar', 'No data yet', 'This period has not started.');
+    const products = document.getElementById('financial-products-report-content');
+    if (products) products.innerHTML = '';
+    return;
+  }
   target.innerHTML = `<div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Generating...</div>`;
   try {
     const r = await window.wealthData.generateMonthlyReport(year, month);
