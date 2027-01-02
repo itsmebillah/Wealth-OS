@@ -2140,7 +2140,7 @@
       projectedNetWorth: canonicalPortfolio.summary.projectedNetWorth,
       income: Number(incomeStatement.income || 0),
       expense: Number(incomeStatement.expense || 0),
-      netCashFlow: Number(cashFlowReport.netCashFlow || 0),
+      netCashFlow: Number(incomeStatement.income || 0) - Number(incomeStatement.expense || 0),
       profit: Number(incomeStatement.netIncome || 0),
       passiveIncome: passiveIncome,
       transactionCount: Number(cashFlowReport.transactionCount || 0),

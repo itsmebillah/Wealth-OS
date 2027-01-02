@@ -33,7 +33,8 @@
         dateDisplay: formatDisplayDate(txn.transaction_date, false),
         type: displayTransactionType(txn.transaction_type),
         assetName: txn.asset_id ? (assetMap[txn.asset_id] || "—") : "—",
-        walletName: txn.wallet_id ? (walletMap[txn.wallet_id] || "—") : "—",
+        walletName: (txn.wallet_id ? (walletMap[txn.wallet_id] || "—") : "—")
+          + (txn.to_wallet_id ? " → " + (walletMap[txn.to_wallet_id] || "—") : ""),
         description: txn.description || "",
         amount: Number(txn.amount || 0),
         fee: Number(txn.fee || 0)
