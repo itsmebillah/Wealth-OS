@@ -4122,7 +4122,7 @@ async function doLogout(){
 
 async function loadDashboard() {
   try {
-    const results = await Promise.all([window.wealthData.getDashboardData(),window.wealthPortfolio.getDashboardDrilldowns()]);
+    const results = await Promise.all([window.wealthData.getDashboardData(),window.wealthPortfolio.getDashboardDrilldowns().catch(e => { console.warn('dashboard drilldown failed', e); return null; })]);
     const data = results[0];
     if (data.error) { toast('Dashboard error: ' + data.error, 'error'); return; }
     data.dashboardDrilldown = results[1];
