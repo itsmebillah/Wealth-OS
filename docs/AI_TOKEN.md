@@ -54,7 +54,7 @@ AI age `accounts`/`positions` dekhe name miliye entry dite parbe.
 
 ## Deploy (Manager)
 
-1. Migration apply: `20270101000003_ai_token_system.sql`
+1. Migration apply: `20270101000004_ai_token_system.sql`
 2. `supabase functions deploy ai-entry --no-verify-jwt`
    (secrets: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`)
 3. Build pass kore push. Live test: 2 account-e token baniye ekjoner
