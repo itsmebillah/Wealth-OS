@@ -3330,9 +3330,9 @@ async function loadLoansPage() {
         ${daanLoanSummaryCard('Net', s.loan_net, Number(s.loan_net || 0) < 0)}
       </div>
       <p class="budget-card-meta" style="margin:0 0 14px;">Receivable counts as asset, payable as liability in net worth. / পাওনা সম্পদ, দেনা দায় হিসেবে নেট ওয়ার্থে যোগ হয়।</p>`;
-    balancesEl.innerHTML = balances.length
+    balancesEl.innerHTML = balances.filter(b=>Number(b.net||0)!==0).length
       ? `<section class="budget-section"><div class="budget-section-title">Per Person / ব্যক্তি অনুযায়ী</div>
-          <div class="budget-card-grid">${balances.map(b => `
+          <div class="budget-card-grid">${balances.filter(b=>Number(b.net||0)!==0).map(b => `
             <div class="budget-card">
               <div class="budget-card-top"><div class="budget-card-name">${escapeHTML(b.person_name || '')}</div>
               <strong class="${Number(b.net || 0) >= 0 ? 'amt-pos' : 'amt-neg'}">${fmtCurrency(b.net || 0)}</strong></div>
