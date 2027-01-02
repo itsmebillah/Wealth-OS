@@ -43,9 +43,18 @@ final class UpdateChecker {
     private static long lastCheckMs;
     private static long dismissedCode;
     private static boolean busy;
+    private static boolean manual;
     private static File awaitingPermission;
 
     private UpdateChecker() {}
+
+    /** Settings button: ignore the interval and "Later", and report the result. */
+    static void checkNow(Activity activity) {
+        lastCheckMs = 0;
+        dismissedCode = 0;
+        manual = true;
+        onResume(activity);
+    }
 
     static void onResume(Activity activity) {
         if (awaitingPermission != null) {
@@ -64,6 +73,13 @@ final class UpdateChecker {
             JSONObject manifest = fetchManifest();
             activity.runOnUiThread(() -> {
                 busy = false;
+                boolean asked = manual;
+                manual = false;
+                if (asked && (manifest == null
+                        || manifest.optLong("versionCode", 0) <= currentVersionCode(activity))) {
+                    Toast.makeText(activity, manifest == null ? "Could not check for updates"
+                            : "You have the latest version", Toast.LENGTH_LONG).show();
+                }
                 // A failed fetch is not recorded, so the next resume retries.
                 if (manifest == null || activity.isFinishing()
                         || activity.isDestroyed()) {

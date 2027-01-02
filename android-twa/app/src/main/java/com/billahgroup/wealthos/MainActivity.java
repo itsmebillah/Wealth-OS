@@ -39,6 +39,7 @@ public class MainActivity extends Activity {
 
   WebSettings w=web.getSettings(); w.setJavaScriptEnabled(true); w.setDomStorageEnabled(true); w.setDatabaseEnabled(true);
   web.addJavascriptInterface(new Files(),"AndroidFiles");
+  web.addJavascriptInterface(new AppBridge(),"AndroidApp");
   web.setWebViewClient(new WebViewClient(){
    @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest request){
     Uri url=request.getUrl();
@@ -58,6 +59,11 @@ public class MainActivity extends Activity {
    }
   });
   load();
+ }
+
+ private class AppBridge {
+  @JavascriptInterface public boolean canUpdate(){return BuildConfig.UPDATE_ENABLED && !installedFromPlay();}
+  @JavascriptInterface public void checkUpdate(){runOnUiThread(()->{if(canUpdate())UpdateChecker.checkNow(MainActivity.this);});}
  }
 
  private class Files {
