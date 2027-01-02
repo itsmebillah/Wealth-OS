@@ -3781,6 +3781,36 @@ async function finalDeleteAccount(){
   }
 }
 
+let _otpEmail = '';
+function showSignupOtp(email){
+  _otpEmail = email;
+  document.getElementById('signup-otp').value = '';
+  document.getElementById('otp-hint').textContent = 'Enter the code sent to ' + email;
+  hideErr('err-otp');
+  showAuthScreen('s-otp');
+}
+async function verifySignupOtp(){
+  const code = document.getElementById('signup-otp').value.trim();
+  if(!code) return showErr('err-otp','Enter the code from your email');
+  try {
+    await window.wealthSupabase.verifyOtp(_otpEmail, code, 'email');
+    window.location.reload();
+  } catch(error) {
+    showErr('err-otp','That code is wrong or has expired. Try again or resend it.');
+  }
+}
+async function resendSignupOtp(){
+  const btn = document.getElementById('btn-resend-otp');
+  btn.disabled = true;
+  try {
+    await window.wealthSupabase.resendSignupOtp(_otpEmail);
+    toast('A new code has been sent','success');
+  } catch(error) {
+    showErr('err-otp','Could not resend yet. Wait a minute and try again.');
+  }
+  setTimeout(() => { btn.disabled = false; }, 60000);
+}
+
 function toggleAuthMode(event){
   if(event) event.preventDefault();
   _authMode = _authMode === 'login' ? 'signup' : 'login';
@@ -3990,8 +4020,7 @@ async function doLogin(){
       if(!signup.session) {
         btn.disabled = false;
         btn.textContent = defaultText;
-        showErr('err-auth','Account created. Confirm your email if required, then sign in.');
-        if(_authMode === 'signup') toggleAuthMode();
+        showSignupOtp(email);
         return;
       }
     } else {
@@ -4006,7 +4035,8 @@ async function doLogin(){
   } catch(error) {
     btn.disabled = false;
     btn.textContent = defaultText;
-    showErr('err-auth', error && error.message ? error.message : 'Authentication failed');
+    if (/not confirmed/i.test(error && error.message)) showSignupOtp(email);
+    else showErr('err-auth', error && error.message ? error.message : 'Authentication failed');
   }
 }
 
