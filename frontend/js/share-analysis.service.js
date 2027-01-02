@@ -47,14 +47,16 @@
   async function centralStatus() {
     var r = await ensureClient().from("central_market_prices")
       .select("symbol,price,as_of,source")
-      .order("as_of", { ascending: false }).limit(1);
+      .order("symbol", { ascending: true }).limit(100);
     if (r.error) throw r.error;
     var count = await ensureClient().from("central_market_prices")
       .select("id", { count: "exact", head: true });
     if (count.error) throw count.error;
+    var list = r.data || [];
     return {
       total: count.count || 0,
-      latestAsOf: r.data && r.data[0] ? r.data[0].as_of : null
+      latestAsOf: list.reduce(function(m,x){return x.as_of>m?x.as_of:m;},''),
+      list: list
     };
   }
   // Copy central prices into my own open positions (server-side RPC).

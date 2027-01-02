@@ -4916,8 +4916,9 @@ function renderShareAnalysisBody() {
     <div class="contract-foundation-note" style="margin-top:12px" id="central-price-status">Central server prices: checking…</div>`;
   window.wealthShareAnalysis.centralStatus().then(status => {
     const el = document.getElementById('central-price-status');
-    if (el) el.textContent = status.total
-      ? `Central server prices: ${status.total} symbols, latest ${status.latestAsOf || 'n/a'}. Use Central Server Update to copy them into your positions.`
+    if (el) el.innerHTML = status.total
+      ? `Central server prices: ${status.total} symbols, latest ${status.latestAsOf || 'n/a'}. Use Central Server Update to copy them into your positions.` +
+        (status.list||[]).map(x=>`<div style="display:flex;justify-content:space-between;margin-top:6px"><span>${escapeHTML(x.symbol)}</span><strong>${fmtCurrency(x.price)} · ${escapeHTML(x.as_of||'')}</strong></div>`).join('')
       : 'Central server prices: none published yet.';
   }).catch(() => {
     const el = document.getElementById('central-price-status');
