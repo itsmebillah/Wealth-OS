@@ -38,22 +38,6 @@
       error_callback: () => say('Google sign-in was closed or blocked.')
     }).requestAccessToken();
   }
-  async function folderId() {
-    const q = encodeURIComponent("name='Wealth OS' and mimeType='application/vnd.google-apps.folder' and trashed=false");
-    const found = await (await call(`${API}/files?q=${q}&fields=files(id)`)).json();
-    if (found.files.length) return found.files[0].id;
-    const made = await call(API + '/files', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: 'Wealth OS', mimeType: 'application/vnd.google-apps.folder' }) });
-    return (await made.json()).id;
-  }
-  async function upload(file) {
-    const start = await call('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: file.name, parents: [await folderId()] }) });
-    const done = await (await call(start.headers.get('Location'), { method: 'PUT', body: file })).json();
-    const saved = await db().insert({ drive_file_id: done.id, name: file.name, mime_type: file.type, size_bytes: file.size, owner_email: email });
-    if (saved.error) { await trash(done.id); throw new Error('Could not save the file details.'); }
-  }
   const trash = (id) => call(`${API}/files/${id}`, { method: 'PATCH',
     headers: { 'Content-Type': 'application/json' }, body: '{"trashed":true}' });
   async function download(row) {
@@ -95,16 +79,6 @@
     else if (!token) button(box, 'Connect Google Drive', connect);
     else {
       line('Connected: ' + email);
-      const input = document.createElement('input');
-      input.type = 'file'; input.hidden = true;
-      input.onchange = async () => {
-        if (!input.files[0]) return;
-        say('Uploading…', 'info');
-        try { await upload(input.files[0]); say('Uploaded', 'success'); } catch (e) { say(e.message); }
-        render();
-      };
-      box.appendChild(input);
-      button(box, 'Upload to Drive', () => input.click());
       button(box, 'Disconnect', () => google.accounts.oauth2.revoke(token, () => { token = ''; render(); }));
     }
     if (res.error) return void line('Could not load your Drive files.');
